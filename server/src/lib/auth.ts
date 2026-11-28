@@ -3,6 +3,7 @@
  * Exported `auth` is used both as the request handler and to extract sessions.
  */
 import { betterAuth } from 'better-auth';
+import { bearer } from 'better-auth/plugins';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from './prisma.js';
 import { TRUSTED_ORIGINS } from './origins.js';
@@ -46,6 +47,12 @@ export const auth = betterAuth({
   // so the Windows desktop origin (http://tauri.localhost) has to be here as
   // well, not just in the CORS allowlist.
   trustedOrigins: TRUSTED_ORIGINS,
+
+  // The desktop app cannot use the browser's session cookie, so it presents
+  // a session token as `Authorization: Bearer <token>` instead. The token
+  // comes from a one-time code the student redeems after signing in with
+  // Google in the system browser (see routes/desktopAuth.ts).
+  plugins: [bearer()],
 
   emailAndPassword: {
     enabled: true,

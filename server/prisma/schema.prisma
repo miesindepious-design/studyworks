@@ -85,6 +85,9 @@ model User {
   // Phase 5: matches (live results + asynchronous duels)
   matchesAsChallenger GameMatch[] @relation("MatchChallenger")
   matchesAsOpponent   GameMatch[] @relation("MatchOpponent")
+
+  // Desktop sign-in handoff
+  desktopAuthCodes DesktopAuthCode[]
 }
 
 model Session {
@@ -301,6 +304,32 @@ model Flashcard {
   @@index([userId])
   @@index([userId, nextReview])
   @@index([userId, topic])
+}
+
+// ── Desktop sign-in handoff ───────────────────────────────────────────────────
+// A one-time code that carries a Google sign-in from the browser back into the
+// Tauri desktop app.
+//
+// The flow: the desktop app opens Google's sign-in in the system browser, the
+// browser lands on a confirmation page that is already signed in (the session
+// cookie is first-party there), that page mints a code, and the app redeems
+// the code for a session token.
+//
+// The code is short-lived, can only be redeemed once, and is stored hashed —
+// the raw code never touches the database.
+model DesktopAuthCode {
+  id        String    @id @default(cuid())
+  userId    String
+  /// SHA-256 of the code, hex encoded.
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 // ── Practice Questions ────────────────────────────────────────────────────────

@@ -21,6 +21,8 @@ import TutorView from './components/TutorView';
 import MultiplayerQuiz from './components/MultiplayerQuiz';
 import LobbyView from './components/LobbyView';
 import AuthPage from './components/AuthPage';
+import DesktopAuthView from './components/DesktopAuthView';
+import { listenForDesktopCode, completeDesktopSignIn, takePendingDesktopCode } from './lib/desktopAuth';
 import ConfirmModal from './components/ConfirmModal';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useShortcutOverrides } from './hooks/useShortcuts';
@@ -107,6 +109,15 @@ function NotifBanner({ onEnable }: { onEnable: () => void }) {
   );
 }
 
+/**
+ * The browser lands on /desktop-auth after a Google sign-in started from the
+ * desktop app. That page confirms the sign-in and hands it to the app, so it
+ * renders on its own instead of inside the app shell.
+ */
+const isDesktopAuthPage =
+  typeof window !== 'undefined' &&
+  window.location.pathname.replace(/\/+$/, '') === '/desktop-auth';
+
 export default function App() {
   // ── Session ───────────────────────────────────────────────────────────────
   const session = useSession();
@@ -192,6 +203,31 @@ export default function App() {
     if (session.status !== 'authenticated' || db.status !== 'ready') return;
     doPullSync();
   }, [session.status, db.status, doPullSync]);
+
+  // ── Desktop sign-in handoff ────────────────────────────────────────────────
+  // The confirmation page in the browser opens `studyworks://auth/callback?code=...`
+  // after a Google sign-in. The operating system hands that URL to the app,
+  // Rust turns it into a `desktop-auth-code` event, and here the code is
+  // redeemed for a session token — the app is signed in without a password.
+  useEffect(() => {
+    const finishSignIn = async (code: string) => {
+      try {
+        const user = await completeDesktopSignIn(code);
+        session.setUser(user);
+        addToast(`Signed in as ${user.email}`, 'success');
+      } catch (err: any) {
+        addToast(err?.message || 'Could not finish signing in.', 'error');
+      }
+    };
+
+    const unlisten = listenForDesktopCode(finishSignIn);
+
+    // The app may have been started by the deep link itself — then the code
+    // was waiting before the frontend could listen for it.
+    takePendingDesktopCode().then(code => { if (code) finishSignIn(code); });
+
+    return unlisten;
+  }, [session, addToast]);
 
   // ── Handle ?checkout=success|cancel coming back from Stripe ──────────────
   // The server's Stripe Checkout routes redirect to /?checkout=success or
@@ -772,6 +808,12 @@ export default function App() {
     return <OpeningSequence reducedMotion={prefersReducedMotion} productName={productProfile.name} />;
   }
   if (db.status === 'error')   return <LoadingScreen error />;
+
+  // The browser lands here after a Google sign-in started from the desktop
+  // app. It confirms the sign-in and hands it to the app — so it must not
+  // sit behind the app's own auth gate.
+  if (isDesktopAuthPage) return <DesktopAuthView />;
+
   if (session.status === 'unauthenticated') {
     return <AuthPage onAuth={user => { session.setUser(user); }} />;
   }

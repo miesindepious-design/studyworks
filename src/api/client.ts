@@ -8,6 +8,8 @@
  *   Vite proxy at runtime.
  */
 
+import { getDesktopToken } from '../lib/desktopSession';
+
 export class APIError extends Error {
   /**
    * The error response's JSON body, when it was JSON.
@@ -37,11 +39,18 @@ export async function apiFetch<T = unknown>(
   const base = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
   const url  = base ? `${base}${path}` : path;
 
+  // The desktop app authenticates with a session token instead of the
+  // browser's cookie, because the cookie belongs to the API domain and
+  // cannot be read from the app's own origin. In the browser build there is
+  // no token, and the cookie is used as before.
+  const token = getDesktopToken();
+
   const res = await fetch(url, {
     ...options,
     credentials: 'include', // send session cookie
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });

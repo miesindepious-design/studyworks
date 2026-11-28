@@ -6,6 +6,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { TRUSTED_ORIGINS } from './lib/origins.js';
 
 import { authRouter } from './routes/auth.js';
+import { desktopAuthRouter } from './routes/desktopAuth.js';
 import { notesRouter } from './routes/notes.js';
 import { contactsRouter } from './routes/contacts.js';
 import { flashcardsRouter } from './routes/flashcards.js';
@@ -57,6 +58,7 @@ app.get('/api/health', c => c.json({ status: 'ok', timestamp: new Date().toISOSt
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 app.route('/auth',      authRouter);
+app.route('/api/desktop-auth', desktopAuthRouter);
 app.route('/api/notes',     notesRouter);
 app.route('/api/contacts',  contactsRouter);
 app.route('/api/flashcards',flashcardsRouter);

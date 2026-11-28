@@ -1,62 +1,71 @@
 /**
- * desktopAuth.ts — Google sign-in for the Tauri desktop app.
+ * desktopAuth.ts — handing a Google sign-in from the browser to the app.
  *
- * Problem: Google OAuth needs a real https:// redirect URI. Inside Tauri's
- * webview the page origin is tauri://localhost, which Google rejects.
+ * The browser's session cookie cannot reach the Tauri app: it belongs to the
+ * API domain, the app runs on `tauri://localhost`, and third-party cookies
+ * are not dependable. So the sign-in travels back as a one-time code:
  *
- * Solution:
- *   1. We tell Google to redirect to:
- *        https://studyworks-seven.vercel.app/auth/callback/google?desktop=1
- *   2. That page sets the session cookie (normal Better Auth flow).
- *   3. It then redirects to our custom scheme:
- *        studyworks://auth/callback?token=<session_token>
- *   4. Tauri intercepts that URL, fires a deep-link event.
- *   5. We catch it here, store the token, and reload.
- *
- * For now (simpler approach while we don't have the deep-link server-side
- * piece built): open the full Vercel app in the system browser for sign-in,
- * then the user copies a one-time token back — OR we use the email/password
- * path which works fine in the webview.
- *
- * The simplest working approach: redirect the Google button to open the
- * Vercel sign-in page in the system browser. After they sign in there, the
- * session cookie lives on the Vercel domain. API calls from the desktop app
- * go to that same domain, so the cookie IS sent — it's a first-party cookie
- * on the Vercel origin, not on tauri://localhost.
+ *   1. the app opens Google's sign-in in the system browser;
+ *   2. the browser lands on /desktop-auth, where the cookie is first-party,
+ *      and that page mints a code;
+ *   3. the page opens `studyworks://auth/callback?code=...`, which the
+ *      operating system hands to the app;
+ *   4. the app redeems the code for a session token and keeps it.
  */
-
-const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+import { redeemDesktopCode } from '../api/auth';
+import type { AuthUser } from '../api/auth';
+import { setDesktopToken } from './desktopSession';
 
 /** True when running inside the Tauri desktop shell. */
 export const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
 
+/** The deep link the confirmation page opens to hand the code over. */
+export function desktopAuthDeepLink(code: string): string {
+  return `studyworks://auth/callback?code=${encodeURIComponent(code)}`;
+}
+
 /**
- * Start Google sign-in.
- *
- * - Browser build: normal Better Auth social sign-in (redirect in-page).
- * - Desktop build: open the Google auth flow in the system browser.
- *   The user completes sign-in there; the session cookie is set on the
- *   Vercel domain which is the same origin all API calls go to.
+ * Listen for a code handed over by the deep link. The Rust side emits
+ * `desktop-auth-code` for both the cold start (the app was closed) and the
+ * warm case (the app is already open).
  */
-export async function signInWithGoogle(): Promise<void> {
-  if (!isTauri) {
-    // Normal web flow — Better Auth handles everything in-page.
-    const { signIn } = await import('../api/auth');
-    await signIn.social({ provider: 'google', callbackURL: '/' });
-    return;
+export function listenForDesktopCode(onCode: (code: string) => void): () => void {
+  if (!isTauri) return () => {};
+  try {
+    const unlisten = window.__TAURI__.event.listen('desktop-auth-code', (event: any) => {
+      const payload = event?.payload;
+      const code = typeof payload === 'string' ? payload : payload?.code;
+      if (typeof code === 'string' && code) onCode(code);
+    });
+    return () => { try { unlisten(); } catch { /* already gone */ } };
+  } catch {
+    return () => {};
   }
+}
 
-  // Desktop: get the Google auth URL from the server then open it in the
-  // system browser.  The user logs in through Chrome/Edge/Firefox, the
-  // session cookie is set on the Vercel domain, and all subsequent API
-  // calls from the desktop app (which go to that same domain via
-  // VITE_API_URL) will carry that cookie automatically.
-  const authUrl = `${API_BASE}/auth/signin/google?callbackURL=${encodeURIComponent(API_BASE + '/?desktop=1')}`;
+/**
+ * Collect a code that arrived while the app was starting.
+ *
+ * When the desktop app is opened by the deep link itself, the code is there
+ * before the webview exists, so the event that announces it would be lost.
+ * Rust keeps it until the frontend asks for it.
+ */
+export async function takePendingDesktopCode(): Promise<string | null> {
+  if (!isTauri) return null;
+  try {
+    const code = await window.__TAURI__.core.invoke('take_desktop_auth_code');
+    return typeof code === 'string' && code ? code : null;
+  } catch {
+    return null;
+  }
+}
 
-  // @ts-ignore — Tauri's invoke is injected at runtime
-  await window.__TAURI__.core.invoke('open_in_browser', { url: authUrl });
-
-  // Show a prompt telling the user to come back after signing in.
-  // The app will pick up the session on the next API call.
-  window.dispatchEvent(new CustomEvent('sw:desktop-auth-opened'));
+/**
+ * Redeem a code and keep the session token for the app. After this the app
+ * is signed in; every API call carries the token as a bearer credential.
+ */
+export async function completeDesktopSignIn(code: string): Promise<AuthUser> {
+  const result = await redeemDesktopCode(code);
+  setDesktopToken(result.token);
+  return result.user;
 }

@@ -5,6 +5,7 @@
  */
 
 import { apiFetch } from './client';
+import { setDesktopToken } from '../lib/desktopSession';
 
 export interface AuthUser {
   id:            string;
@@ -50,17 +51,21 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
 // Browser build: normal Better Auth social flow — redirect in-page.
 // Desktop build: open the Google auth URL in the system browser so Google
 // gets a real https:// redirect URI (tauri://localhost is rejected by Google).
-// After sign-in the session cookie is set on the Vercel domain, which is the
-// same origin all API calls go to, so the cookie arrives automatically.
+// The browser lands on /desktop-auth, where the session cookie is first-party
+// and a one-time code can be handed to the app (see DesktopAuthView).
 export async function signInWithGoogle(): Promise<void> {
   const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
 
   // The callbackURL the server redirects to after Google confirms the user.
-  // In the desktop app we send them back to the Vercel URL (which sets the
-  // cookie there), then they return to the desktop app manually.
+  // The desktop app sends the browser to the confirmation page, which is
+  // already signed in and can pass the sign-in on to the app.
   const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
-  const callbackURL      = isTauri ? API_BASE + '/?desktop=1'          : window.location.origin;
-  const errorCallbackURL = isTauri ? API_BASE + '/?authError=google'   : `${window.location.origin}?authError=google`;
+  const callbackURL = isTauri
+    ? API_BASE + '/desktop-auth'
+    : window.location.origin + window.location.pathname;
+  const errorCallbackURL = isTauri
+    ? API_BASE + '/desktop-auth?authError=google'
+    : `${window.location.origin}${window.location.pathname}?authError=google`;
 
   const { url } = await apiFetch<{ url: string; redirect: boolean }>('/auth/sign-in/social', {
     method: 'POST',
@@ -78,6 +83,33 @@ export async function signInWithGoogle(): Promise<void> {
   }
 }
 
+// ── Desktop sign-in handoff ───────────────────────────────────────────────────
+// The confirmation page mints a one-time code; the desktop app redeems it for
+// a session token.
+
+export interface DesktopAuthCode {
+  code:      string;
+  email:     string;
+  name:      string | null;
+  expiresAt: string;
+}
+
+/** Ask the server for a one-time code. Needs a signed-in session (cookie). */
+export async function createDesktopCode(): Promise<DesktopAuthCode> {
+  return apiPost<DesktopAuthCode>('/api/desktop-auth/code');
+}
+
+export interface DesktopAuthResult {
+  token:     string;
+  expiresAt: string;
+  user: AuthUser;
+}
+
+/** Exchange a one-time code for a session token. */
+export async function redeemDesktopCode(code: string): Promise<DesktopAuthResult> {
+  return apiPost<DesktopAuthResult>('/api/desktop-auth/redeem', { code });
+}
+
 // ── Sign out ──────────────────────────────────────────────────────────────────
 export async function signOut(): Promise<void> {
   // Better Auth's /auth/sign-out requires a JSON body; an empty body yields
@@ -87,6 +119,8 @@ export async function signOut(): Promise<void> {
     method: 'POST',
     body: JSON.stringify({}),
   });
+  // The desktop app holds its own session token — it goes with the session.
+  setDesktopToken(null);
 }
 
 // ── Get current session ───────────────────────────────────────────────────────

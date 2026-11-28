@@ -92,10 +92,11 @@ export default function AuthPage({ onAuth }: AuthPageProps) {
     try {
       await signInWithGoogle();
       // In the desktop app, signInWithGoogle opens the browser and returns
-      // immediately — show a message so the user knows what to do next.
+      // immediately — the browser finishes the sign-in and then hands it to
+      // the app through the /desktop-auth confirmation page.
       const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
       if (isTauri) {
-        setSuccess('Your browser opened. Sign in with Google there, then come back to this app and click "I\'ve signed in" below.');
+        setSuccess('Your browser opened. Finish signing in with Google there — it will confirm you and open StudyWorks for you.');
         setGoogleLoading(false);
       }
       // Browser build: navigates away, so we never reach here.
@@ -105,17 +106,13 @@ export default function AuthPage({ onAuth }: AuthPageProps) {
     }
   };
 
-  // Desktop-only: after the user signs in through the browser, clicking this
-  // button re-checks the session — the cookie is now live on the Vercel domain.
+  // Desktop-only: the browser hands the sign-in to the app through the
+  // /desktop-auth confirmation page, which opens the app with a one-time
+  // code. There is nothing for the user to do in this window — the app
+  // signs itself in. This button just says so.
   const handleDesktopReturn = async () => {
     reset();
-    setLoading(true);
-    try {
-      // Trigger a session refresh — the parent component will pick it up.
-      window.location.reload();
-    } catch {
-      setLoading(false);
-    }
+    setSuccess('The browser is doing the sign-in. StudyWorks will open and sign you in automatically — you can close this tab afterwards.');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -299,7 +296,7 @@ export default function AuthPage({ onAuth }: AuthPageProps) {
                   onClick={handleDesktopReturn}
                   style={{ width: '100%', marginBottom: '0.75rem' }}
                 >
-                  ✅ I've signed in — open the app
+                  ✅ Done in the browser
                 </button>
               )}
 
