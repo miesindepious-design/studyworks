@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.1',
-    notes: 'Desktop sign-in fixes: the Windows desktop origin is now trusted by the API, Google sign-in opens in the system browser, and the updater has a working signing key so future versions install automatically.',
-    pub_date: '2026-11-28T17:31:44.000Z',
+    version: '0.2.2',
+    notes: 'Google sign-in that works: the browser confirms the sign-in and hands it to the desktop app through a one-time code.',
+    pub_date: '2026-11-28T22:19:58.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzh6QWY2YlRpQjRNMGdjdG9HN1VXZUtQeGtrLzdvQUpiT25DWnkzUGMrd0tkVjJHaHBYQVBxemdWNFFLYld1MGNxU3F6SzFuV0JZQ0VDWHljU2JwNEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1ODcwNDk4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjEKR0xPS0F5SzlpMC9FTkZTSjE0d01LeUZGK1NvWEc2VmxMbVhLWmpZZnVPTmRENm43dHBUdzVsN0tkMC9pSUxLcERsdEhEWEtrNGRYeVhvc1RxbzJQRFE9PQo=',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.1/StudyWorks_0.2.1_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pHWi9SZjA4QS90ZExPczgraUdDSmhXKytzTXBqM2dBczNkWGJsMmU1NDJOTDZDTEV1R0s3OU12TkZoNCtuZzVzYUJzTStYWlpkdTFONzRvandwZkFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTA0MTM1CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjIKWG8vRG91TkJsVnY2OXpLZGhhcTlyMDNtaU9RcWN6d2FjdVZEQjdhd3lBdzUrYjJWWVFDZmNNRHg1WFRjd2hhMjdvOVZFMXpTZEJQMTRzVkl5YXZoQVE9PQo=',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.2/StudyWorks_0.2.2_x64-setup.exe',
       },
     },
   });

@@ -74,6 +74,17 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // The single-instance plugin has to come first. On Windows and Linux
+        // a deep link starts a new process; this plugin hands that process's
+        // command line to the app that is already running (and closes the
+        // new one), so the student ends up with one window that signs in.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            app.deep_link().handle_cli_arguments(argv.into_iter());
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
