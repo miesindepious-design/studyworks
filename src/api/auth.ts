@@ -4,7 +4,7 @@
  * to keep it simple and framework-agnostic.
  */
 
-import { apiFetch } from './client';
+import { apiFetch, apiPost } from './client';
 import { setDesktopToken } from '../lib/desktopSession';
 
 export interface AuthUser {
