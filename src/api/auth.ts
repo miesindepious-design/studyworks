@@ -67,20 +67,33 @@ export async function signInWithGoogle(): Promise<void> {
     ? API_BASE + '/desktop-auth?authError=google'
     : `${window.location.origin}${window.location.pathname}?authError=google`;
 
+  if (isTauri) {
+    // Start the sign-in IN THE SYSTEM BROWSER, on the API's own domain.
+    //
+    // It has to be started there, not here in the Tauri webview: OAuth
+    // protects the callback with a "state" cookie, and the callback is
+    // processed by whichever browser Google sends the student to. The Tauri
+    // webview and the system browser have separate cookie jars, so starting
+    // the sign-in here leaves the callback with no state cookie to match —
+    // Better Auth answers "state_mismatch" and the sign-in cannot complete.
+    //
+    // The confirmation page starts the sign-in itself when it sees
+    // ?start=google, so the state cookie and the callback share one jar.
+    // @ts-ignore — Tauri's invoke is injected at runtime
+    await window.__TAURI__.core.invoke('open_in_browser', {
+      url: API_BASE + '/desktop-auth?start=google',
+    });
+    // Fire an event so AuthPage can show "Return to the app after signing in"
+    window.dispatchEvent(new CustomEvent('sw:desktop-auth-opened'));
+    return;
+  }
+
   const { url } = await apiFetch<{ url: string; redirect: boolean }>('/auth/sign-in/social', {
     method: 'POST',
     body: JSON.stringify({ provider: 'google', callbackURL, errorCallbackURL }),
   });
 
-  if (isTauri) {
-    // Open in the system browser — user completes sign-in there.
-    // @ts-ignore — Tauri's invoke is injected at runtime
-    await window.__TAURI__.core.invoke('open_in_browser', { url });
-    // Fire an event so AuthPage can show "Return to the app after signing in"
-    window.dispatchEvent(new CustomEvent('sw:desktop-auth-opened'));
-  } else {
-    window.location.href = url;
-  }
+  window.location.href = url;
 }
 
 // ── Desktop sign-in handoff ───────────────────────────────────────────────────

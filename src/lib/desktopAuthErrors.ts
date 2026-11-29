@@ -65,6 +65,93 @@ const MESSAGES: Record<string, { title: string; detail: string }> = {
       'Google signed in with an address that does not match the account being linked. ' +
       'Please try again, or sign in with your password.',
   },
+  user_info_is_missing: {
+    title: 'Google did not share your account details',
+    detail:
+      'The sign-in came back without the information StudyWorks needs. ' +
+      'Please try again, and if it keeps happening use your password instead.',
+  },
+  oauth_code_verification_failed: {
+    title: 'Google would not confirm the sign-in',
+    detail:
+      'The sign-in code from Google could not be checked. ' +
+      'Please try again — and if it keeps happening, sign in with your password.',
+  },
+  state_mismatch: {
+    title: 'The browser lost track of the sign-in',
+    detail:
+      'StudyWorks could not match this sign-in to the one it started. ' +
+      'This usually means cookies are blocked for this site, or the sign-in was started in a different browser. ' +
+      'Allow cookies for StudyWorks and try again.',
+  },
+  payload_expired: {
+    title: 'That sign-in link has expired',
+    detail: 'Please start the sign-in again from the desktop app.',
+  },
+  invalid_payload: {
+    title: 'That sign-in link could not be read',
+    detail: 'Please start the sign-in again from the desktop app.',
+  },
+  user_creation_failed: {
+    title: 'The account could not be created',
+    detail:
+      'StudyWorks could not finish setting up the account for this Google address. ' +
+      'Please try again, or sign in with your password.',
+  },
+  email_is_missing: {
+    title: 'Google did not share an email address',
+    detail:
+      'StudyWorks needs an email address to make an account. ' +
+      'Check that your Google account has one, and try again.',
+  },
+  email_not_found: {
+    title: 'Google did not share an email address',
+    detail:
+      'StudyWorks needs an email address to make an account. ' +
+      'Check that your Google account has one, and try again.',
+  },
+  id_is_missing: {
+    title: 'Google did not share an account ID',
+    detail: 'Please try again, or sign in with your password.',
+  },
+  name_is_missing: {
+    title: 'Google did not share a name',
+    detail: 'Please try again, or sign in with your password.',
+  },
+  missing_profile: {
+    title: 'Google did not share your profile',
+    detail: 'Please try again, or sign in with your password.',
+  },
+  invalid_profile: {
+    title: 'Google shared a profile StudyWorks could not read',
+    detail: 'Please try again, or sign in with your password.',
+  },
+  issuer_mismatch: {
+    title: 'That sign-in came from somewhere unexpected',
+    detail: 'Please start the sign-in again from the desktop app.',
+  },
+  issuer_missing: {
+    title: 'That sign-in came from somewhere unexpected',
+    detail: 'Please start the sign-in again from the desktop app.',
+  },
+  no_callback_url: {
+    title: 'The sign-in did not know where to return to',
+    detail: 'Please start the sign-in again from the desktop app.',
+  },
+  oauth_provider_not_found: {
+    title: 'Google sign-in is not available right now',
+    detail: 'Please try again later, or sign in with your password.',
+  },
+  internal_server_error: {
+    title: 'Something went wrong on the server',
+    detail:
+      'The sign-in could not be completed because of a problem on our side. ' +
+      'Please try again — and if it keeps happening, sign in with your password.',
+  },
+  signup_disabled: {
+    title: 'New accounts cannot be made with Google right now',
+    detail: 'Please sign in with your password instead.',
+  },
 };
 
 /**

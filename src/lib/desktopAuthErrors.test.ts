@@ -21,6 +21,17 @@ describe('describeGoogleSignInFailure', () => {
     expect(failure!.title).toMatch(/cancelled/i);
   });
 
+  it('explains a lost state cookie', () => {
+    const failure = describeGoogleSignInFailure(new URLSearchParams('error=state_mismatch'));
+    expect(failure!.title).toMatch(/lost track/i);
+    expect(failure!.detail).toMatch(/cookies/i);
+  });
+
+  it('explains a server-side failure', () => {
+    const failure = describeGoogleSignInFailure(new URLSearchParams('error=internal_server_error'));
+    expect(failure!.title).toMatch(/server/i);
+  });
+
   it('falls back to the description Google sent', () => {
     const failure = describeGoogleSignInFailure(
       new URLSearchParams('error=some_new_code&error_description=Something+specific+went+wrong'),

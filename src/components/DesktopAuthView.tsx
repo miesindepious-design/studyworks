@@ -25,7 +25,7 @@ export default function DesktopAuthView() {
   const [expiresAt,   setExpiresAt]   = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [error,       setError]       = useState('');
-  const [failure,     setFailure]     = useState<{ title: string; detail: string } | null>(null);
+  const [failure,     setFailure]     = useState<{ title: string; detail: string; code: string } | null>(null);
 
   // Ask the server for a code. This only works if the browser is signed in.
   useEffect(() => {
@@ -33,15 +33,29 @@ export default function DesktopAuthView() {
 
     (async () => {
       try {
+        const params = new URLSearchParams(window.location.search);
+
+        // The desktop app sends the browser here with ?start=google. Start
+        // the sign-in from THIS page, not from the Tauri webview: OAuth's
+        // state cookie has to be set in the same cookie jar that receives
+        // the callback, and this page is in the browser that gets it.
+        if (params.get('start') === 'google') {
+          await signInWithGoogle(); // navigates away to Google
+          return;
+        }
+
         // If Google handed us back an error, the sign-in did NOT happen.
         // Say so and stop: minting a code now would hand the desktop app
         // whichever account the browser happened to be signed into before,
         // which looks like a successful sign-in in the wrong account.
-        const params = new URLSearchParams(window.location.search);
         const signInFailure = describeGoogleSignInFailure(params);
         if (signInFailure) {
           if (!cancelled) {
-            setFailure({ title: signInFailure.title, detail: signInFailure.detail });
+            setFailure({
+              title: signInFailure.title,
+              detail: signInFailure.detail,
+              code: signInFailure.code,
+            });
             setState('error');
           }
           return;
@@ -135,6 +149,11 @@ export default function DesktopAuthView() {
               <div className="auth-error" style={{ textAlign: 'center' }}>
                 {failure ? failure.detail : error}
               </div>
+              {failure && (
+                <p className="text-xs text-muted" style={{ textAlign: 'center', marginTop: '0.5rem' }}>
+                  Error code: {failure.code}
+                </p>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"
