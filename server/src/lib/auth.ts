@@ -7,6 +7,7 @@ import { bearer } from 'better-auth/plugins';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from './prisma.js';
 import { TRUSTED_ORIGINS } from './origins.js';
+import { googleProviderOptions } from './googleProvider.js';
 import { Resend } from 'resend';
 
 // Lazy Resend client — only created when an email is actually sent.
@@ -32,10 +33,12 @@ export const auth = betterAuth({
   // Vercel server, so cookies need SameSite=None; Secure to cross that
   // boundary. Without this Better Auth defaults to SameSite=Lax which
   // blocks cross-origin cookie sending entirely.
+  //
+  // (There is deliberately no cross-subdomain cookie here: it would give the
+  // session cookie a `.vercel.app` domain, which would send it to every other
+  // Vercel site the student visits. The desktop app now carries a session
+  // token as a bearer credential instead — see routes/desktopAuth.ts.)
   advanced: {
-    crossSubdomainCookies: {
-      enabled: true,
-    },
     defaultCookieAttributes: {
       sameSite: 'none',
       secure: true,
@@ -75,10 +78,7 @@ export const auth = betterAuth({
   ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
     ? {
         socialProviders: {
-          google: {
-            clientId:     process.env.GOOGLE_CLIENT_ID,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          },
+          google: googleProviderOptions(),
         },
       }
     : {}),
