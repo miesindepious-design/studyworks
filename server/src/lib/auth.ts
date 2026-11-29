@@ -8,6 +8,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { prisma } from './prisma.js';
 import { TRUSTED_ORIGINS } from './origins.js';
 import { googleProviderOptions } from './googleProvider.js';
+import { ACCOUNT_LINKING_OPTIONS } from './accountLinking.js';
 import { Resend } from 'resend';
 
 // Lazy Resend client — only created when an email is actually sent.
@@ -56,6 +57,13 @@ export const auth = betterAuth({
   // comes from a one-time code the student redeems after signing in with
   // Google in the system browser (see routes/desktopAuth.ts).
   plugins: [bearer()],
+
+  account: {
+    // A student who signs up with a password and then picks the same email
+    // in Google has to land in the same account, not in a new one — see
+    // accountLinking.ts for why this is off by default and safe here.
+    accountLinking: ACCOUNT_LINKING_OPTIONS,
+  },
 
   emailAndPassword: {
     enabled: true,

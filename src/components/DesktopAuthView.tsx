@@ -14,6 +14,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createDesktopCode, getSession, signInWithGoogle } from '../api/auth';
 import { desktopAuthDeepLink } from '../lib/desktopAuth';
+import { describeGoogleSignInFailure } from '../lib/desktopAuthErrors';
 
 type State = 'checking' | 'ready' | 'signed-out' | 'error';
 
@@ -24,6 +25,7 @@ export default function DesktopAuthView() {
   const [expiresAt,   setExpiresAt]   = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [error,       setError]       = useState('');
+  const [failure,     setFailure]     = useState<{ title: string; detail: string } | null>(null);
 
   // Ask the server for a code. This only works if the browser is signed in.
   useEffect(() => {
@@ -31,6 +33,20 @@ export default function DesktopAuthView() {
 
     (async () => {
       try {
+        // If Google handed us back an error, the sign-in did NOT happen.
+        // Say so and stop: minting a code now would hand the desktop app
+        // whichever account the browser happened to be signed into before,
+        // which looks like a successful sign-in in the wrong account.
+        const params = new URLSearchParams(window.location.search);
+        const signInFailure = describeGoogleSignInFailure(params);
+        if (signInFailure) {
+          if (!cancelled) {
+            setFailure({ title: signInFailure.title, detail: signInFailure.detail });
+            setState('error');
+          }
+          return;
+        }
+
         const session = await getSession();
         if (!session?.user) {
           if (!cancelled) setState('signed-out');
@@ -113,15 +129,31 @@ export default function DesktopAuthView() {
 
           {state === 'error' && (
             <>
-              <h1 className="auth-title" style={{ textAlign: 'center' }}>Sign-in could not be confirmed</h1>
-              <div className="auth-error" style={{ textAlign: 'center' }}>{error}</div>
+              <h1 className="auth-title" style={{ textAlign: 'center' }}>
+                {failure ? failure.title : 'Sign-in could not be confirmed'}
+              </h1>
+              <div className="auth-error" style={{ textAlign: 'center' }}>
+                {failure ? failure.detail : error}
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', marginTop: '1rem' }}
+                onClick={() => {
+                  // Start a fresh sign-in — the old URL still carries the
+                  // failure, so it has to be replaced, not reloaded.
+                  window.location.href = window.location.origin + window.location.pathname;
+                }}
+              >
+                Sign in again
+              </button>
               <button
                 type="button"
                 className="btn btn-secondary"
-                style={{ width: '100%', marginTop: '1rem' }}
-                onClick={() => window.location.reload()}
+                style={{ width: '100%', marginTop: '0.5rem' }}
+                onClick={() => { signInWithGoogle().catch(err => setError(err?.message || 'Sign-in failed.')); }}
               >
-                Try again
+                Continue with Google
               </button>
             </>
           )}
