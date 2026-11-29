@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.3',
-    notes: 'Google sign-in that works: the browser confirms the sign-in and hands it to the desktop app through a one-time code.',
-    pub_date: '2026-11-29T01:58:47.000Z',
+    version: '0.2.4',
+    notes: 'Google sign-in that works: the sign-in is started in the browser, so the OAuth state cookie and the callback share one cookie jar. A Google account that already has a StudyWorks account now joins it instead of failing, and a failed sign-in says what went wrong instead of signing you in as the wrong account.',
+    pub_date: '2026-11-29T19:00:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzFtRUk0M2IybmEyc1VtSTdWY0xucG11T0hWRi9nZFR1dEpBeDlpeFBCazJZZVh4ck1oQ0x0VUxMeTU1RXV5NFBsY1c4V2hnbU1VZW91Q05qTFlkaWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTE3MTQzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjMKMU9sVXJqcGRYcnIydER5bjl5ejJ4N3h4YzkvUmE2ejk2YkVHTkdLTTZwS1JSS1hYMWxIa2JoczN5Uk1qQ2JEN1QzQlVQMTYzbUhHc3pTMWR5UW01Qmc9PQo=',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.3/StudyWorks_0.2.3_x64-setup.exe',
+        signature: 'ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUhOcFoyNWhkSFZ5WlNCbWNtOXRJSFJoZFhKcElITmxZM0psZENCclpYa0tVbFZSZFRVNVNHMW5VVGtyTHpWcU1FdHljemN5UWpSTmQzbFNTVzU0Y0hRdmIxUk5UbEJtU1ZoVVptMWFWMEZPTVcxQ1lsZGxNMVpoU21SUGIwTkZheTkzWVUxeFVrcExSMUJaTUhCcVltcGhOMnhHT0ZjeVREUmlkVFZ2U0RWNU9FRm5QUXAwY25WemRHVmtJR052YlcxbGJuUTZJSFJwYldWemRHRnRjRG94TnprMU9UYzFNakUzQ1dacGJHVTZVM1IxWkhsWGIzSnJjMTh3TGpJdU5GOTROalF0YzJWMGRYQXVaWGhsQ1habGNuTnBiMjQ2TUM0eUxqUUtRMmhtWnpScGRHeFVMMk00Vnk5TlFYaFJXbWd2T1VKWWRuTnNiVzFQUlVaNVFYbGlSRTVVTkVkdmRuWmliUzlqTW01VVFrMVhVemd5UlRkT1dFSkphWEZ1YXpjMmFEQTBUVGxGWjA5UlZrUjJRVWt5UkdjOVBRbz0=',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.4/StudyWorks_0.2.4_x64-setup.exe',
       },
     },
   });

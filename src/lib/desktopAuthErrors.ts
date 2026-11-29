@@ -65,6 +65,13 @@ const MESSAGES: Record<string, { title: string; detail: string }> = {
       'Google signed in with an address that does not match the account being linked. ' +
       'Please try again, or sign in with your password.',
   },
+  // Better Auth puts the apostrophe in the code itself.
+  "email_doesn't_match": {
+    title: 'Google used a different email address',
+    detail:
+      'Google signed in with an address that does not match the account being linked. ' +
+      'Please try again, or sign in with your password.',
+  },
   user_info_is_missing: {
     title: 'Google did not share your account details',
     detail:
