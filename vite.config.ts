@@ -30,6 +30,12 @@ export default defineConfig({
     // Tauri expects a fixed port; fail if it's taken.
     port: 5173,
     strictPort: isTauri,
+    // Don't watch the Rust build output. Cargo rewrites those files while
+    // Vite is watching them, which on Windows ends in EBUSY and takes the
+    // dev server down.
+    watch: {
+      ignored: ['**/src-tauri/**'],
+    },
     // Let Tauri's webview connect from a different origin in dev.
     ...(isTauri ? { host: '127.0.0.1' } : {}),
     proxy: {

@@ -13,8 +13,36 @@
 
 const SW_URL = '/sw.js';
 
+/**
+ * The desktop app loads its frontend from inside the binary, so a service
+ * worker can only ever serve it a stale copy of what it already has — which
+ * is how a fresh desktop release kept showing the previous version's UI.
+ * Any worker left over from before is removed, along with its caches.
+ */
+async function removeServiceWorkers(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations();
+    await Promise.all(registrations.map((r) => r.unregister()));
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+  } catch (err) {
+    console.warn('[StudyWorks] Could not remove the service worker:', err);
+  }
+}
+
 export async function registerServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null;
+
+  // Inside the Tauri shell there is no offline story to protect: the assets
+  // are in the binary. Make sure nothing serves an old copy of them.
+  const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  if (isDesktop) {
+    await removeServiceWorkers();
+    return null;
+  }
 
   try {
     const registration = await navigator.serviceWorker.register(SW_URL, {

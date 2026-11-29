@@ -20,11 +20,29 @@
  * purged in activate().
  */
 
-const CACHE_NAME = 'studyworks-v4'; // v4: versioned manifest icon URLs (?v=2) so Chrome refetches icons on reinstall
+const CACHE_NAME = 'studyworks-v5'; // v5: the desktop app stops using a service worker entirely (it loads its frontend from the binary), so the old cached shell has to go
 const APP_SHELL  = ['/', '/index.html'];
+
+// The Tauri desktop app serves its frontend from inside the binary. A
+// service worker there can only hand the app an old copy of what it already
+// has — which is how a fresh desktop release kept showing the previous
+// version's interface. The desktop shell gets no service worker at all.
+const IS_DESKTOP = self.location.hostname === 'tauri.localhost' || self.location.hostname === 'localhost';
 
 // ── Install: cache app shell ─────────────────────────────────────────────────
 self.addEventListener('install', event => {
+  if (IS_DESKTOP) {
+    // Take ourselves out of the way and drop the stale caches. The browser
+    // fetches this worker script directly (a worker update always bypasses
+    // the worker), so this still runs even when the old worker is the one
+    // serving the page.
+    event.waitUntil(
+      self.registration.unregister().then(() =>
+        caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+      )
+    );
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL))
   );
@@ -33,6 +51,12 @@ self.addEventListener('install', event => {
 
 // ── Activate: clean up old caches ────────────────────────────────────────────
 self.addEventListener('activate', event => {
+  if (IS_DESKTOP) {
+    event.waitUntil(
+      caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+    );
+    return;
+  }
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))

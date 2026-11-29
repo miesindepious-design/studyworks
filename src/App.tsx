@@ -22,7 +22,7 @@ import MultiplayerQuiz from './components/MultiplayerQuiz';
 import LobbyView from './components/LobbyView';
 import AuthPage from './components/AuthPage';
 import DesktopAuthView from './components/DesktopAuthView';
-import { listenForDesktopCode, completeDesktopSignIn, takePendingDesktopCode } from './lib/desktopAuth';
+import { startDesktopAuth, completeDesktopSignIn } from './lib/desktopAuth';
 import ConfirmModal from './components/ConfirmModal';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useShortcutOverrides } from './hooks/useShortcuts';
@@ -122,6 +122,28 @@ export default function App() {
   // ── Session ───────────────────────────────────────────────────────────────
   const session = useSession();
 
+  /** Why the desktop sign-in handoff failed (if it did). */
+  const [desktopAuthError, setDesktopAuthError] = useState<string | null>(null);
+
+  /** Finishes a desktop sign-in once the code has been handed over. */
+  const finishDesktopAuth = useRef<(code: string) => void>(() => {});
+
+  useEffect(() => {
+    finishDesktopAuth.current = async (code: string) => {
+      try {
+        const user = await completeDesktopSignIn(code);
+        session.setUser(user);
+        addToast(`Signed in as ${user.email}`, 'success');
+      } catch (err: any) {
+        // The sign-in screen has no toast host, so the reason is also kept
+        // here and shown on the screen the student is looking at.
+        console.error('[desktop-auth] could not finish signing in:', err);
+        setDesktopAuthError(err?.message || 'Could not finish signing in.');
+        addToast(err?.message || 'Could not finish signing in.', 'error');
+      }
+    };
+  });
+
   // ── IndexedDB layer ───────────────────────────────────────────────────────
   const db = useDB();
 
@@ -210,24 +232,21 @@ export default function App() {
   // Rust turns it into a `desktop-auth-code` event, and here the code is
   // redeemed for a session token — the app is signed in without a password.
   useEffect(() => {
-    const finishSignIn = async (code: string) => {
-      try {
-        const user = await completeDesktopSignIn(code);
-        session.setUser(user);
-        addToast(`Signed in as ${user.email}`, 'success');
-      } catch (err: any) {
-        addToast(err?.message || 'Could not finish signing in.', 'error');
-      }
+    let cleanup: (() => void) | null = null;
+    let cancelled = false;
+
+    startDesktopAuth((code) => {
+      if (!cancelled) finishDesktopAuth.current(code);
+    }).then((stop) => {
+      if (cancelled) stop();
+      else cleanup = stop;
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
     };
-
-    const unlisten = listenForDesktopCode(finishSignIn);
-
-    // The app may have been started by the deep link itself — then the code
-    // was waiting before the frontend could listen for it.
-    takePendingDesktopCode().then(code => { if (code) finishSignIn(code); });
-
-    return unlisten;
-  }, [session, addToast]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Handle ?checkout=success|cancel coming back from Stripe ──────────────
   // The server's Stripe Checkout routes redirect to /?checkout=success or
@@ -815,7 +834,7 @@ export default function App() {
   if (isDesktopAuthPage) return <DesktopAuthView />;
 
   if (session.status === 'unauthenticated') {
-    return <AuthPage onAuth={user => { session.setUser(user); }} />;
+    return <AuthPage onAuth={user => { session.setUser(user); }} desktopAuthError={desktopAuthError} />;
   }
 
   // ── Render ────────────────────────────────────────────────────────────────

@@ -33,9 +33,11 @@ function passwordStrength(pw: string): { score: number; label: string; color: st
 
 interface AuthPageProps {
   onAuth: (user: AuthUser) => void;
+  /** Why the desktop sign-in handoff failed, shown on this screen. */
+  desktopAuthError?: string | null;
 }
 
-export default function AuthPage({ onAuth }: AuthPageProps) {
+export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
   const [mode,  setMode]  = useState<AuthMode>('signin');
   const isSignin = mode === 'signin';
   const isSignup = mode === 'signup';
@@ -255,6 +257,15 @@ export default function AuthPage({ onAuth }: AuthPageProps) {
         }}>
 
           {/* Error / Success */}
+          {desktopAuthError && (
+            <div className="card" style={{ marginBottom: '1.25rem', background: 'var(--danger-soft)', border: '1px solid var(--danger)', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+              <span style={{ flexShrink: 0 }}>🔗</span>
+              <p className="text-sm" style={{ color: 'var(--danger)' }}>
+                {desktopAuthError} — you can sign in again, or use the Google button and let
+                the browser open the app for you.
+              </p>
+            </div>
+          )}
           {error && (
             <div className="card" style={{ marginBottom: '1.25rem', background: 'var(--danger-soft)', border: '1px solid var(--danger)', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
               <span style={{ flexShrink: 0 }}>❌</span>

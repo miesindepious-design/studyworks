@@ -45,7 +45,43 @@ async fn open_in_browser(url: String, _app: tauri::AppHandle) -> Result<(), Stri
 /// any. Returns it once — a code can only be redeemed once anyway.
 #[tauri::command]
 fn take_desktop_auth_code(state: tauri::State<'_, PendingDesktopCode>) -> Option<String> {
-    state.0.lock().ok().and_then(|mut slot| slot.take())
+    let code = state.0.lock().ok().and_then(|mut slot| slot.take());
+    eprintln!("[deep-link] take_desktop_auth_code -> {:?}", code);
+    code
+}
+
+/// Remove the webview's service worker cache.
+///
+/// The desktop app serves its frontend from inside the binary, so a service
+/// worker in the webview can only ever hand the app an old copy of what it
+/// already has — which is how a fresh desktop release kept showing the
+/// previous version's interface. Only the worker's own cache is removed; the
+/// app's data (notes, cards) lives in IndexedDB and is left alone.
+fn clear_webview_service_worker_cache() {
+    #[cfg(windows)]
+    {
+        let Ok(local) = std::env::var("LOCALAPPDATA") else {
+            return;
+        };
+        let worker_cache = std::path::Path::new(&local)
+            .join("com.studyworks.desktop")
+            .join("EBWebView")
+            .join("Default")
+            .join("Service Worker");
+        if worker_cache.exists() {
+            match std::fs::remove_dir_all(&worker_cache) {
+                Ok(()) => eprintln!("[sw] removed the webview's service worker cache"),
+                Err(err) => eprintln!("[sw] could not remove the service worker cache: {err}"),
+            }
+        }
+    }
+}
+
+/// Temporary diagnostic channel: lets the frontend report what it sees in
+/// the app's own log, so the handoff can be traced end to end.
+#[tauri::command]
+fn log_frontend(msg: String) {
+    eprintln!("[frontend] {msg}");
 }
 
 /// Check for and install updates.
@@ -73,6 +109,11 @@ async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // The desktop app has no use for a service worker — see the function's
+    // comment. This runs before the webview exists, so nothing holds the
+    // files open.
+    clear_webview_service_worker_cache();
+
     tauri::Builder::default()
         // The single-instance plugin has to come first. On Windows and Linux
         // a deep link starts a new process; this plugin hands that process's
@@ -91,6 +132,8 @@ pub fn run() {
         .plugin(tauri_plugin_deep_link::init())
         .manage(PendingDesktopCode::default())
         .setup(|app| {
+            eprintln!("[deep-link] setup: argv = {:?}", std::env::args().collect::<Vec<_>>());
+
             // Make sure the `studyworks://` scheme is registered. The
             // installer does this for released builds; a dev build has to do
             // it for itself.
@@ -101,22 +144,30 @@ pub fn run() {
             // The app was launched by the deep link itself: the code is here
             // already, and the frontend may not be listening yet — so it is
             // kept as well as announced.
-            if let Ok(Some(urls)) = handle.deep_link().get_current() {
-                for url in urls {
-                    if let Some(code) = desktop_auth_code(url.as_str()) {
-                        if let Ok(mut slot) = handle.state::<PendingDesktopCode>().0.lock() {
-                            *slot = Some(code.clone());
+            match handle.deep_link().get_current() {
+                Ok(Some(urls)) => {
+                    eprintln!("[deep-link] current urls = {:?}", urls);
+                    for url in urls {
+                        if let Some(code) = desktop_auth_code(url.as_str()) {
+                            eprintln!("[deep-link] cold start code = {code}");
+                            if let Ok(mut slot) = handle.state::<PendingDesktopCode>().0.lock() {
+                                *slot = Some(code.clone());
+                            }
+                            let _ = handle.emit("desktop-auth-code", code);
                         }
-                        let _ = handle.emit("desktop-auth-code", code);
                     }
                 }
+                Ok(None) => eprintln!("[deep-link] no current url"),
+                Err(err) => eprintln!("[deep-link] get_current failed: {err}"),
             }
 
             // The app was already running: hand the code over straight away.
             let emitter = handle.clone();
             handle.deep_link().on_open_url(move |event| {
                 for url in event.urls() {
+                    eprintln!("[deep-link] open url = {url}");
                     if let Some(code) = desktop_auth_code(url.as_str()) {
+                        eprintln!("[deep-link] warm code = {code}");
                         let _ = emitter.emit("desktop-auth-code", code);
                     }
                 }
@@ -128,7 +179,28 @@ pub fn run() {
             check_for_updates,
             open_in_browser,
             take_desktop_auth_code,
+            log_frontend,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::desktop_auth_code;
+
+    #[test]
+    fn reads_the_code_from_the_deep_link() {
+        assert_eq!(
+            desktop_auth_code("studyworks://auth/callback?code=abc-123_XYZ"),
+            Some("abc-123_XYZ".to_string())
+        );
+    }
+
+    #[test]
+    fn ignores_a_link_without_a_code() {
+        assert_eq!(desktop_auth_code("studyworks://auth/callback"), None);
+        assert_eq!(desktop_auth_code("studyworks://auth/callback?other=1"), None);
+        assert_eq!(desktop_auth_code("studyworks://auth/callback?code="), None);
+    }
 }
