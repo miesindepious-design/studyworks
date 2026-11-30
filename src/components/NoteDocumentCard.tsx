@@ -3,6 +3,7 @@ import type { Note } from '../types';
 import { generatedDocsDB } from '../db/generatedDocs';
 import { downloadBlob } from '../utils/docBuilders';
 
+import { IconBook, IconComponent, IconFile, IconGrid, IconTrash } from '../components/icons';
 /**
  * NoteDocumentCard — the card that replaces the wall of text.
  *
@@ -12,7 +13,9 @@ import { downloadBlob } from '../utils/docBuilders';
  * name, and a button to open it again.
  */
 
-const FORMAT_ICON = { docx: '📘', pdf: '📕', pptx: '📙' } as const;
+const FORMAT_ICON: Record<string, IconComponent> = {
+  docx: IconBook, pdf: IconFile, pptx: IconGrid,
+};
 const FORMAT_NAME = { docx: 'Word document', pdf: 'PDF worksheet', pptx: 'Slide deck' } as const;
 
 interface Props {
@@ -24,6 +27,7 @@ interface Props {
 
 export default function NoteDocumentCard({ note, addToast, onDetach }: Props) {
   const meta = note.document;
+  const FormatIcon = meta ? (FORMAT_ICON[meta.format] ?? IconFile) : IconFile;
   const [present, setPresent] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -79,7 +83,7 @@ export default function NoteDocumentCard({ note, addToast, onDetach }: Props) {
         borderRadius: 'var(--radius)',
       }}
     >
-      <span style={{ fontSize: '1.25rem' }}>{FORMAT_ICON[meta.format] ?? '📄'}</span>
+      <span style={{ fontSize: '1.25rem' }}><FormatIcon size={16} /></span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 700 }}>
           {FORMAT_NAME[meta.format] ?? meta.format}
@@ -95,11 +99,11 @@ export default function NoteDocumentCard({ note, addToast, onDetach }: Props) {
       </div>
       <div style={{ display: 'flex', gap: '0.35rem' }}>
         <button className="btn btn-primary btn-xs" onClick={open} disabled={busy || present === false}>
-          {busy ? '…' : '⬇ Open'}
+          {busy ? '…' : 'Open'}
         </button>
         {onDetach && (
           <button className="btn btn-ghost btn-xs" onClick={detach} disabled={busy} title="Remove this document">
-            🗑
+            <IconTrash size={15} />
           </button>
         )}
       </div>

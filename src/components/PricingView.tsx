@@ -12,6 +12,7 @@
 import { useState, useEffect } from 'react';
 import { getPriceIds, createCheckoutSession } from '../api/billing';
 
+import { IconArrowRight, IconBriefcase, IconCap, IconCheck, IconCompass, IconGem, IconParty, IconStar } from '../components/icons';
 type Tier = 'free' | 'pro';
 type Billing = 'monthly' | 'yearly';
 type UserType = 'student' | 'regular';
@@ -76,13 +77,13 @@ const ROADMAP = [
     phase: 'Phase 1',
     subtitle: 'While in school · 0–6 months',
     color: 'var(--accent)',
-    items: ['✅ All current features shipped', '🎯 Target: 50 paying users', '📈 ~$250 / mo MRR', '📣 Reddit, campus clubs, word of mouth'],
+    items: ['All current features shipped', 'Target: 50 paying users', '~$250 / mo MRR', 'Reddit, campus clubs, word of mouth'],
   },
   {
     phase: 'Phase 2',
     subtitle: 'Post-graduation · 6–24 months',
     color: 'var(--accent-2)',
-    items: ['🚀 Browser extension', '📱 Mobile app (iOS & Android)', '🔗 Notion, Google Drive, Twitter integrations', '🎯 Target: 200–500 users', '📈 $1,600–6,000 MRR'],
+    items: ['Browser extension', 'Mobile app (iOS & Android)', 'Notion, Google Drive, Twitter integrations', 'Target: 200–500 users', '$1,600–6,000 MRR'],
   },
 ];
 
@@ -169,7 +170,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
             <span className="tag primary" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>Current plan</span>
           )}
           <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.25rem' }}>Free</h3>
-          <p className="text-sm text-muted" style={{ marginBottom: '1.25rem' }}>Experience the magic, with smart limits</p>
+          <p className="text-sm text-muted" style={{ marginBottom: '1.25rem' }}>Free with usage limits, Pro without them</p>
 
           <div style={{ marginBottom: '1.5rem' }}>
             <span style={{ fontSize: '2.5rem', fontWeight: 900 }}>$0</span>
@@ -180,14 +181,14 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
           <ul style={{ listStyle: 'none', padding: 0, marginBottom: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {FREE_FEATURES.map(f => (
               <li key={f} className="text-sm" style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-                <span style={{ color: 'var(--success)', flexShrink: 0 }}>✓</span>{f}
+                <span style={{ color: 'var(--success)', flexShrink: 0 }}></span>{f}
               </li>
             ))}
           </ul>
           <ul style={{ listStyle: 'none', padding: 0, marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {FREE_MISSING.map(f => (
               <li key={f} className="text-sm text-muted" style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-                <span style={{ flexShrink: 0 }}>✕</span>{f}
+                <span style={{ flexShrink: 0 }}></span>{f}
               </li>
             ))}
           </ul>
@@ -203,19 +204,19 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
         <div className="card elevated" style={{ border: '2px solid var(--accent)', position: 'relative', overflow: 'visible' }}>
           {/* Recommended pill */}
           <div style={{ position: 'absolute', top: '-13px', left: '50%', transform: 'translateX(-50%)', background: 'var(--sw-accent)', color: 'var(--sw-accent-ink)', padding: '3px 12px', borderRadius: 'var(--sw-r-full)', fontSize: '0.6875rem', fontWeight: 700, whiteSpace: 'nowrap', zIndex: 2, boxShadow: '0 2px 8px -2px color-mix(in srgb, var(--sw-accent) 55%, transparent)' }}>
-            ⭐ Recommended
+           <IconStar size={15} /> Recommended
           </div>
           {currentTier === 'pro' && (
             <span className="tag primary" style={{ marginBottom: '0.75rem', display: 'inline-flex' }}>Current plan</span>
           )}
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>💎 Pro</h3>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}><IconGem size={15} />Pro</h3>
             {/* Student / Regular toggle */}
             <div style={{ display: 'inline-flex', background: 'var(--surface-2)', borderRadius: 'var(--radius)', padding: '3px', gap: '2px' }}>
               {(['student', 'regular'] as const).map(u => (
                 <button key={u} onClick={() => setUserType(u)} style={{ padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-sm)', border: 'none', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', background: userType === u ? 'var(--accent)' : 'transparent', color: userType === u ? '#fff' : 'var(--text-3)', transition: 'all var(--transition)' }}>
-                  {u === 'student' ? '🎓 Student' : '💼 Regular'}
+                  {u === 'student' ? <IconCap size={15} /> : <IconBriefcase size={15} />}
                 </button>
               ))}
             </div>
@@ -226,13 +227,13 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
             <span style={{ fontSize: '2.5rem', fontWeight: 900 }}>{price}</span>
             <span className="text-muted">{priceSub}</span>
           </div>
-          {billing === 'yearly' && <p style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.8125rem', marginBottom: '1.25rem' }}>🎉 Save 52% vs monthly!</p>}
+          {billing === 'yearly' && <p style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.8125rem', marginBottom: '1.25rem' }}><IconParty size={15} />Save 52% vs monthly</p>}
 
           <p className="text-xs" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-3)', marginBottom: '0.75rem' }}>Everything in Free, plus</p>
           <ul style={{ listStyle: 'none', padding: 0, marginBottom: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {PRO_FEATURES.filter(f => f.built).map(f => (
               <li key={f.label} className="text-sm" style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-                <span style={{ color: 'var(--success)', flexShrink: 0 }}>✓</span>{f.label}
+                <span style={{ color: 'var(--success)', flexShrink: 0 }}><IconCheck size={15} /></span>{f.label}
               </li>
             ))}
           </ul>
@@ -240,7 +241,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
           <ul style={{ listStyle: 'none', padding: 0, marginBottom: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {PRO_FEATURES.filter(f => !f.built).map(f => (
               <li key={f.label} className="text-sm text-muted" style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-                <span style={{ flexShrink: 0 }}>🔜</span>{f.label}
+                <span style={{ flexShrink: 0 }}><IconArrowRight size={15} /></span>{f.label}
               </li>
             ))}
           </ul>
@@ -273,7 +274,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
 
       {/* Roadmap */}
       <div>
-        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '1.5rem', textAlign: 'center' }}>🗺️ Roadmap</h2>
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '1.5rem', textAlign: 'center' }}><IconCompass size={20} /> Roadmap</h2>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(340px, 100%), 1fr))' }}>
           {ROADMAP.map(r => (
             <div key={r.phase} className="card" style={{ borderTop: `3px solid ${r.color}` }}>

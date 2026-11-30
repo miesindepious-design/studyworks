@@ -34,7 +34,7 @@ import {
 import { buildMistakes, groupMistakesByTopic, mistakesSummary } from '../utils/errorNotebook';
 import { buildDailyQueue, limitToday, limitSummary } from '../utils/deckSettings';
 import { useDeckSettings } from '../hooks/useDeckSettings';
-import { IconCards, IconTarget } from './icons';
+import { IconCalendar, IconCards, IconCheck, IconComponent, IconNotes, IconQuestion, IconStar, IconTarget } from './icons';
 
 interface Props {
   flashcards: Flashcard[];
@@ -48,10 +48,10 @@ interface Props {
 
 type Tab = 'plan' | 'forecast' | 'mistakes';
 
-const KIND_ICON: Record<PlanKind, string> = {
-  card: '🃏',
-  question: '❓',
-  note: '📝',
+const KIND_ICON: Record<PlanKind, IconComponent> = {
+  card: IconCards,
+  question: IconQuestion,
+  note: IconNotes,
 };
 
 /** The colour chip for a reason, so urgency reads at a glance. */
@@ -130,7 +130,7 @@ export default function StudyPlanView({
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {todayItems.length > 0 && onStartReview && (
             <button className="btn btn-primary" onClick={() => onStartReview(todayItems[0])}>
-              <IconTarget size={15} /> Start reviewing
+              Start reviewing
             </button>
           )}
           <button className="btn btn-secondary" onClick={() => setCurrentView('flashcards')}>
@@ -194,7 +194,7 @@ export default function StudyPlanView({
 
               {todayItems.length === 0 ? (
                 <div className="sw-empty">
-                  <div className="sw-empty-icon">✅</div>
+                  <div className="sw-empty-icon"><IconCheck size={20} /></div>
                   <p className="sw-empty-title">You are all caught up</p>
                   <p className="sw-empty-sub">
                     Nothing is due right now. Come back tomorrow — the gap is what builds memory.
@@ -204,11 +204,13 @@ export default function StudyPlanView({
                 <>
                 {limitNote && (
                   <p className="text-xs text-muted" style={{ marginBottom: '0.75rem' }}>
-                    ⏳ {limitNote}
+                    {limitNote}
                   </p>
                 )}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                  {todayItems.map(item => (
+                  {todayItems.map(item => {
+                    const KindIcon = KIND_ICON[item.kind];
+                    return (
                     <button
                       key={`${item.kind}-${item.id}`}
                       className="sw-plan-item"
@@ -216,7 +218,7 @@ export default function StudyPlanView({
                       onClick={() => onStartReview?.(item)}
                       aria-label={`Review: ${item.title}`}
                     >
-                      <span style={{ fontSize: '1rem', flexShrink: 0 }}>{KIND_ICON[item.kind]}</span>
+                      <span style={{ fontSize: '1rem', flexShrink: 0 }}><KindIcon size={16} /></span>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span className="sw-plan-item-title" style={{ display: 'block' }}>
                           {item.title}
@@ -230,7 +232,8 @@ export default function StudyPlanView({
                         {reasonLabel(item.reason)}
                       </span>
                     </button>
-                  ))}
+                    );
+                  })}
                 </div>
                 </>
               )}
@@ -313,7 +316,7 @@ export default function StudyPlanView({
                 </>
               ) : (
                 <div className="sw-empty">
-                  <div className="sw-empty-icon">📅</div>
+                  <div className="sw-empty-icon"><IconCalendar size={20} /></div>
                   <p className="sw-empty-title">Nothing scheduled</p>
                   <p className="sw-empty-sub">
                     Once you review a card or a question, its next due date shows up here.
@@ -335,7 +338,7 @@ export default function StudyPlanView({
 
               {mistakes.length === 0 ? (
                 <div className="sw-empty">
-                  <div className="sw-empty-icon">🌟</div>
+                  <div className="sw-empty-icon"><IconStar size={20} /></div>
                   <p className="sw-empty-title">No mistakes logged</p>
                   <p className="sw-empty-sub">
                     Anything you get wrong shows up here so you can come back to it.
@@ -347,7 +350,9 @@ export default function StudyPlanView({
                     <div key={topic}>
                       <p className="sw-label" style={{ marginBottom: '0.4rem' }}>{topic}</p>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                        {items.map(m => (
+                        {items.map(m => {
+                          const MistakeKindIcon = KIND_ICON[m.kind] ?? IconQuestion;
+                          return (
                           <div
                             key={`${m.kind}-${m.id}`}
                             style={{
@@ -360,7 +365,7 @@ export default function StudyPlanView({
                               background: 'var(--surface-2)',
                             }}
                           >
-                            <span style={{ flexShrink: 0 }}>{KIND_ICON[m.kind]}</span>
+                            <span style={{ flexShrink: 0 }}><MistakeKindIcon size={14} /></span>
                             <span style={{ flex: 1, minWidth: 0 }}>
                               <span style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600 }}>
                                 {m.question}
@@ -373,7 +378,8 @@ export default function StudyPlanView({
                               {m.isLeech ? 'Tough' : `${m.wrongCount}× wrong`}
                             </span>
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   ))}

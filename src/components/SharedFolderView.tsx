@@ -12,6 +12,7 @@
 import { useEffect, useState } from 'react';
 import { getPublicShare, type PublicShare } from '../api/phase2';
 
+import { IconFolder, IconLock, IconPen } from '../components/icons';
 export default function SharedFolderView({ token }: { token: string }) {
   const [data, setData] = useState<PublicShare | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export default function SharedFolderView({ token }: { token: string }) {
     return (
       <div style={wrap}>
         <div style={{ textAlign: 'center', maxWidth: 420 }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>🔒</div>
+          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}><IconLock size={15} /></div>
           <h1 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Share unavailable</h1>
           <p style={{ color: '#888' }}>{error}</p>
           <a href="/" style={linkBtn}>Go to StudyWorks →</a>
@@ -48,13 +49,13 @@ export default function SharedFolderView({ token }: { token: string }) {
           <div style={{ fontSize: '0.75rem', color: '#7c8299', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Shared folder · {data.role === 'editor' ? 'study group' : 'read-only'}
           </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>📁 {data.folderName}</h1>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}><IconFolder size={15} />{data.folderName}</h1>
           <p style={{ color: '#7c8299', fontSize: '0.875rem' }}>{data.noteCount} note{data.noteCount === 1 ? '' : 's'}</p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
           {data.role === 'editor' && (
             <a href={`/?collab=${encodeURIComponent(token)}`} style={editBtn}>
-              ✍️ Edit together
+              <IconPen size={15} /> Edit together
             </a>
           )}
           <a href="/" style={linkBtn}>StudyWorks</a>

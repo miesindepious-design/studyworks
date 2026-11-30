@@ -491,9 +491,7 @@
   padding: 16px 20px;
   border-radius: var(--sw-r-lg);
   border: 1px solid color-mix(in srgb, var(--sw-gold) 32%, transparent);
-  background:
-    radial-gradient(420px 200px at 6% 0%, color-mix(in srgb, var(--sw-gold) 15%, transparent), transparent 70%),
-    var(--sw-gold-soft);
+  background: var(--sw-gold-soft);
 }
 .pro-banner-icon {
   width: 36px; height: 36px;
@@ -553,10 +551,7 @@
   margin-bottom: 18px;
   padding: 20px 22px;
   border-radius: var(--sw-r-lg);
-  background:
-    radial-gradient(520px 240px at 8% -40%, color-mix(in srgb, var(--sw-accent) 14%, transparent), transparent 70%),
-    radial-gradient(420px 240px at 92% 140%, color-mix(in srgb, var(--sw-info) 10%, transparent), transparent 70%),
-    var(--sw-panel);
+  background: var(--sw-panel);
   border: 1px solid var(--sw-line);
   box-shadow: var(--sw-shadow-sm);
   position: relative;

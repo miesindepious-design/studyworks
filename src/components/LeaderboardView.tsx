@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getRatingLeaderboard, getXpLeaderboard, type LeaderboardRow, type RatingRow } from '../api/progression';
 
+import { IconFlag, IconMedal, IconSparkles, IconTarget, IconTrophy } from '../components/icons';
 type Tab = 'xp' | 'rating';
 
 export interface LeaderboardViewProps {
@@ -15,12 +16,18 @@ export interface LeaderboardViewProps {
   initialTab?: Tab;
 }
 
-function medal(rank: number): string {
-  if (rank === 0) return '🥇';
-  if (rank === 1) return '🥈';
-  if (rank === 2) return '🥉';
-  return `${rank + 1}`;
-}
+/**
+ * The medal for a rank, and its colour.
+ *
+ * The top three get a medal in gold, silver and bronze; everyone else
+ * gets their number. The number is the honest answer — the medal is a
+ * bonus for the first three.
+ */
+const MEDALS: Record<number, { color: string }> = {
+  0: { color: '#C9973F' },
+  1: { color: '#9AA0A6' },
+  2: { color: '#B0764A' },
+};
 
 export default function LeaderboardView({ initialTab = 'xp' }: LeaderboardViewProps) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -58,10 +65,10 @@ export default function LeaderboardView({ initialTab = 'xp' }: LeaderboardViewPr
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🏆 Leaderboard</h3>
+          <h3 className="sw-panel-title"><IconTrophy size={15} />Leaderboard</h3>
           <p className="sw-panel-sub">
             {tab === 'xp'
-              ? 'Everything you have done, added up.'
+              ? 'Your review counts, ranked.'
               : 'Quiz battles and duels only — this one is about winning.'}
           </p>
         </div>
@@ -72,13 +79,13 @@ export default function LeaderboardView({ initialTab = 'xp' }: LeaderboardViewPr
           className={`btn btn-sm ${tab === 'xp' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setTab('xp')}
         >
-          ⚡ XP
+          <IconSparkles size={15} />XP
         </button>
         <button
           className={`btn btn-sm ${tab === 'rating' ? 'btn-primary' : 'btn-ghost'}`}
           onClick={() => setTab('rating')}
         >
-          🎯 Rating
+          <IconTarget size={15} />Rating
         </button>
         {tab === 'xp' && (
           <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.35rem' }}>
@@ -106,7 +113,7 @@ export default function LeaderboardView({ initialTab = 'xp' }: LeaderboardViewPr
 
       {!loading && !rows.length && !error && (
         <div className="sw-empty">
-          <div className="sw-empty-icon">🏁</div>
+          <div className="sw-empty-icon"><IconFlag size={20} /></div>
           <p className="sw-empty-title">Nobody on the board yet</p>
           <p className="sw-empty-sub">
             {tab === 'xp'
@@ -148,7 +155,9 @@ export default function LeaderboardView({ initialTab = 'xp' }: LeaderboardViewPr
                   color: 'var(--text-2)',
                 }}
               >
-                {medal(index)}
+                {MEDALS[index]
+                  ? <IconMedal size={18} style={{ color: MEDALS[index].color }} />
+                  : index + 1}
               </span>
               <span
                 style={{

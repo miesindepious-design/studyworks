@@ -219,10 +219,10 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     cta: 'Create a note',
     keywords: ['new note', 'create note', 'write', 'add note', 'make a note', 'composition'],
     aliases: ['write a note', 'new memo'],
-    summary: 'Notes are your main workspace. Hit "+ New Note" at the top of the Notes page and the editor opens with title, body and tags.',
+    summary: 'Notes are your main workspace. Hit "New note" at the top of the Notes page and the editor opens with title, body and tags.',
     steps: [
       'Open Notes from the sidebar (or press ⌘2).',
-      'Click "+ New Note".',
+      'Click "New note".',
       'Type a title, write the body, add tags, then Save.',
     ],
   },
@@ -306,7 +306,7 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     summary: '"Save from URL" pulls the title, description and a preview out of a link and turns it into a note you can edit.',
     steps: [
       'Open Notes.',
-      'Click "🔗 Save from URL".',
+      'Click "Save from URL".',
       'Paste the link and save — the page details are filled in for you.',
     ],
   },
@@ -319,7 +319,7 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     aliases: ['add file', 'document', 'scan'],
     summary: 'You can attach a PDF, PPTX, image or audio file to a note. Importing a PDF or PPTX also offers to turn it into flashcards.',
     steps: [
-      'Open Notes and click "📥 Import".',
+      'Open Notes and click "Import".',
       'Choose a PDF, PPTX, image or audio file.',
       'The file is attached to the note — for PDFs and decks you can generate cards from it.',
     ],
@@ -359,10 +359,10 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     view: 'notes',
     keywords: ['template', 'templates', 'premade', 'starter'],
     aliases: ['note template', 'blank note'],
-    summary: 'The ▾ button next to "+ New Note" opens the template menu — pre-shaped notes for lecture summaries, essays, research and more.',
+    summary: 'The chevron button next to "New note" opens the template menu — pre-shaped notes for lecture summaries, essays, research and more.',
     steps: [
       'Open Notes.',
-      'Click the ▾ next to "+ New Note".',
+      'Click the chevron next to "New note".',
       'Pick a template and it opens pre-filled.',
     ],
   },
@@ -390,7 +390,7 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     summary: 'Focus mode hides the library and gives you the editor alone — nothing else on screen to pull you off the task.',
     steps: [
       'Open Notes.',
-      'Click "🧘 Focus Mode" in the toolbar.',
+      'Click "Focus" in the toolbar.',
       'Click "← Back to library" when you are done.',
     ],
   },

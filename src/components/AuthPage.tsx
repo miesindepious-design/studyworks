@@ -15,6 +15,7 @@ import {
   type SchoolStage,
 } from '../config/studentProfile';
 
+import { IconBulb, IconCap, IconCheck, IconClose, IconEye, IconEyeOff, IconGift, IconLink, IconLock, IconNotes, IconVideo } from '../components/icons';
 type AuthMode = 'signin' | 'signup' | 'forgot';
 
 function passwordStrength(pw: string): { score: number; label: string; color: string } {
@@ -202,22 +203,22 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
 
         <div className="auth-brand-body">
           <h2 className="auth-brand-headline">
-            Study smarter,<br />not longer.
+            Notes, cards and study groups<br />in one place.
           </h2>
           <p className="auth-brand-sub">
-            Notes, flashcards, study rooms and an AI tutor that teaches at
-            your exact class level — all in one place.
+            Flashcards with spaced repetition, study rooms with voice chat,
+            and an AI tutor set to your class level.
           </p>
 
           <ul className="auth-brand-list">
-            <li><span className="auth-brand-bullet">📝</span> Rich notes with AI summaries &amp; PDF attachments</li>
-            <li><span className="auth-brand-bullet">💡</span> Flashcards with spaced repetition (SM-2)</li>
-            <li><span className="auth-brand-bullet">🎓</span> AI Tutor pitched to your exact class or year</li>
-            <li><span className="auth-brand-bullet">📹</span> Study rooms with free peer-to-peer voice chat</li>
+            <li><span className="auth-brand-bullet"><IconNotes size={15} /></span> Rich notes with AI summaries &amp; PDF attachments</li>
+            <li><span className="auth-brand-bullet"><IconBulb size={15} /></span> Flashcards with spaced repetition (SM-2)</li>
+            <li><span className="auth-brand-bullet"><IconCap size={15} /></span> AI Tutor pitched to your exact class or year</li>
+            <li><span className="auth-brand-bullet"><IconVideo size={15} /></span> Study rooms with free peer-to-peer voice chat</li>
           </ul>
 
           <div className="auth-brand-trial">
-            <span className="auth-brand-trial-emoji">🎁</span>
+            <span className="auth-brand-name"><IconGift size={15} /></span>
             <div>
               <p className="auth-brand-trial-title">Free 7-day Pro trial</p>
               <p className="auth-brand-trial-sub">Every new account. No credit card required.</p>
@@ -259,7 +260,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
           {/* Error / Success */}
           {desktopAuthError && (
             <div className="card" style={{ marginBottom: '1.25rem', background: 'var(--danger-soft)', border: '1px solid var(--danger)', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-              <span style={{ flexShrink: 0 }}>🔗</span>
+              <span style={{ flexShrink: 0 }}><IconLink size={15} /></span>
               <p className="text-sm" style={{ color: 'var(--danger)' }}>
                 {desktopAuthError} — you can sign in again, or use the Google button and let
                 the browser open the app for you.
@@ -268,13 +269,13 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
           )}
           {error && (
             <div className="card" style={{ marginBottom: '1.25rem', background: 'var(--danger-soft)', border: '1px solid var(--danger)', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-              <span style={{ flexShrink: 0 }}>❌</span>
+              <span style={{ flexShrink: 0 }}><IconClose size={15} /></span>
               <p className="text-sm" style={{ color: 'var(--danger)' }}>{error}</p>
             </div>
           )}
           {success && (
             <div className="card" style={{ marginBottom: '1.25rem', background: 'var(--success-soft)', border: '1px solid var(--success)', display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
-              <span style={{ flexShrink: 0 }}>✅</span>
+              <span style={{ flexShrink: 0 }}><IconCheck size={15} /></span>
               <p className="text-sm" style={{ color: 'var(--success)' }}>{success}</p>
             </div>
           )}
@@ -307,7 +308,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                   onClick={handleDesktopReturn}
                   style={{ width: '100%', marginBottom: '0.75rem' }}
                 >
-                  ✅ Done in the browser
+                 <IconCheck size={15} /> Done in the browser
                 </button>
               )}
 
@@ -459,7 +460,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                     type="button" onClick={() => setShowPass(v => !v)}
                     aria-label={showPass ? 'Hide password' : 'Show password'}
                     className="pw-toggle"
-                  >{showPass ? '🙈' : '👁️'}</button>
+                  >{showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}</button>
                 </div>
 
                 {/* Password strength indicator — signup only */}
@@ -500,13 +501,13 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                     type="button" onClick={() => setShowPass(v => !v)}
                     aria-label={showPass ? 'Hide password' : 'Show password'}
                     className="pw-toggle"
-                  >{showPass ? '🙈' : '👁️'}</button>
+                  >{showPass ? <IconEyeOff size={16} /> : <IconEye size={16} />}</button>
                 </div>
                 {confirmPass && pass !== confirmPass && (
                   <p className="text-xs" style={{ color: 'var(--danger)', marginTop: '0.25rem' }}>Passwords do not match.</p>
                 )}
                 {confirmPass && pass === confirmPass && pass.length >= 8 && (
-                  <p className="text-xs" style={{ color: 'var(--success)', marginTop: '0.25rem' }}>✓ Passwords match</p>
+                  <p className="text-xs" style={{ color: 'var(--success)', marginTop: '0.25rem' }}>Passwords match</p>
                 )}
               </div>
             )}
@@ -526,7 +527,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                   }}
                   role="checkbox" aria-checked={rememberMe}
                 >
-                  {rememberMe && <span style={{ color: 'var(--accent-ink)', fontSize: '0.7rem', fontWeight: 700 }}>✓</span>}
+                  {rememberMe && <span style={{ color: 'var(--accent-ink)', fontSize: '0.7rem', fontWeight: 700 }}><IconCheck size={14} /></span>}
                 </button>
                 <span className="text-sm" style={{ color: 'var(--text-2)' }}>Remember me on this device</span>
               </div>
@@ -574,7 +575,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
               background: 'var(--surface-2)', border: '1px solid var(--border)',
               display: 'flex', alignItems: 'center', gap: '0.75rem',
             }}>
-              <div style={{ fontSize: '1.25rem', flexShrink: 0 }}>🔒</div>
+              <div style={{ flexShrink: 0, color: 'var(--accent)' }}><IconLock size={20} /></div>
               <div>
                 <p className="text-xs" style={{ fontWeight: 600, color: 'var(--text-2)', marginBottom: '0.125rem' }}>
                   Trusted by students at 200+ universities
@@ -590,7 +591,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
         {/* Free plan + trial note */}
         {mode === 'signup' && (
           <p className="text-xs text-muted" style={{ textAlign: 'center', marginTop: '1.25rem', lineHeight: 1.7 }}>
-            🎁 Every new account starts with a <strong style={{ color: 'var(--accent)' }}>free 7-day Pro trial</strong> — no credit card required. After that, the free plan includes 50 items and 20 AI summaries/month.
+           <IconGift size={15} /> Every new account starts with a <strong style={{ color: 'var(--accent)' }}>free 7-day Pro trial</strong> — no credit card required. After that, the free plan includes 50 items and 20 AI summaries/month.
           </p>
         )}
         </div>

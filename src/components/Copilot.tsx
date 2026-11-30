@@ -20,7 +20,7 @@ import {
   type CopilotActionId,
   type CopilotArticle,
 } from '../config/copilot';
-import { IconArrowRight, IconChevronRight, IconSearch, IconSparkles } from './icons';
+import { IconClose, IconSparkles } from './icons';
 
 interface Props {
   open: boolean;
@@ -97,7 +97,6 @@ export default function Copilot({
         title="Ask the Copilot"
       >
         <span className="sw-copilot-fab-ring" aria-hidden="true" />
-        <IconSparkles size={18} />
         <span className="sw-copilot-fab-label">Ask</span>
       </button>
 
@@ -117,12 +116,10 @@ export default function Copilot({
                 <p className="sw-copilot-sub">Find a feature, or get a task done</p>
               </div>
               <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Copilot">
-                <IconChevronRight size={16} />
-              </button>
+                </button>
             </header>
 
             <div className="sw-copilot-search">
-              <IconSearch size={15} />
               <input
                 ref={inputRef}
                 value={query}
@@ -137,11 +134,11 @@ export default function Copilot({
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
                 >
-                  ✕
+                  <IconClose size={15} />
                 </button>
               )}
             </div>
-
+      <IconClose size={15} />
             <div className="sw-copilot-body">
               {!hasQuery && (
                 <>
@@ -169,7 +166,6 @@ export default function Copilot({
                         className="sw-copilot-suggestion"
                         onClick={() => setQuery(s)}
                       >
-                        <IconChevronRight size={14} />
                         <span>{s}</span>
                       </button>
                     ))}
@@ -210,8 +206,7 @@ export default function Copilot({
                       )}
                       <div className="sw-copilot-card-foot">
                         <button type="button" className="sw-btn primary sm" onClick={() => run(article)}>
-                          {ctaFor(article)} <IconArrowRight size={14} />
-                        </button>
+                          {ctaFor(article)} </button>
                         {article.view && (
                           <span className="sw-copilot-where">
                             in {viewLabel(article.view)}

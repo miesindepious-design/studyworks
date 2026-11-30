@@ -7,6 +7,7 @@
  */
 import { useProgression } from '../game/ProgressionContext';
 
+import { IconTree } from '../components/icons';
 export interface FocusForestProps {
   /** Trees to draw (defaults to the number of completed sessions). */
   count?: number;
@@ -52,7 +53,7 @@ export default function FocusForest({ count, max = 24 }: FocusForestProps) {
     return (
       <div className="sw-panel">
         <div className="sw-panel-head">
-          <h3 className="sw-panel-title">🌳 Focus forest</h3>
+          <h3 className="sw-panel-title"><IconTree size={15} />Focus forest</h3>
         </div>
         <p className="sw-panel-sub">
           Finish a focus session and a tree appears here. Keep the forest growing.
@@ -67,7 +68,7 @@ export default function FocusForest({ count, max = 24 }: FocusForestProps) {
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🌳 Focus forest</h3>
+          <h3 className="sw-panel-title"><IconTree size={15} />Focus forest</h3>
           <p className="sw-panel-sub">
             {total} focus session{total === 1 ? '' : 's'} completed
             {total > shown && ` · showing the last ${shown}`}
@@ -82,7 +83,7 @@ export default function FocusForest({ count, max = 24 }: FocusForestProps) {
           alignItems: 'flex-end',
           gap: '0.25rem',
           padding: '0.75rem 0.25rem 0.25rem',
-          background: 'linear-gradient(180deg, transparent 60%, rgba(52,211,153,.08))',
+          background: 'transparent',
           borderRadius: 'var(--radius-lg)',
         }}
       >

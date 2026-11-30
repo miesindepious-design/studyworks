@@ -5,6 +5,7 @@
 
 import type { Note } from '../types';
 
+import { IconLink } from '../components/icons';
 interface RenderLinkedContentProps {
   content:     string;
   notes:       Note[];
@@ -87,7 +88,7 @@ function parseLinks(
         }}
         title={linkedNote ? `Open: ${linkedNote.title}` : `Note "${linkTitle}" not found`}
       >
-        🔗 {linkTitle}{!linkedNote && ' (not found)'}
+        <IconLink size={14} /> {linkTitle}{!linkedNote && ' (not found)'}
       </button>
     );
     last = regex.lastIndex;

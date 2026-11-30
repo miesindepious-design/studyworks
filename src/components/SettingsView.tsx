@@ -27,11 +27,7 @@ import {
 import { buildExportPayload, downloadJSON, openPrintableExport } from '../utils/dataExport';
 import AnkiPanel from './AnkiPanel';
 import { getDigestPreferences, saveDigestPreferences, sendDigestNow, DIGEST_DAY_NAMES } from '../api/digest';
-import {
-  IconBell, IconPeople, IconTimer, IconSparkles, IconTutor,
-  IconDownload, IconLock, IconSearch,
-  IconTarget,
-} from './icons';
+import { IconAlert, IconBell, IconBook, IconBot, IconCap, IconDevice, IconDownload, IconFile, IconFolder, IconInbox, IconLayers, IconLock, IconMonitor, IconMoon, IconMouse, IconNotes, IconPalette, IconPeople, IconSave, IconSearch, IconSettings, IconSparkles, IconStar, IconTarget, IconTimer, IconTrash, IconTutor, IconUpload } from './icons';
 
 interface SettingsViewProps {
   notif: UseNotificationsResult;
@@ -287,7 +283,7 @@ export default function SettingsView({
         });
         setServerManaged(result.serverManaged);
         setServerHasApiKey(result.hasApiKey);
-        onAddToast(result.serverManaged ? '🖥️ Using backend-managed AI key.' : apiKey ? '🔒 AI key saved (encrypted on server).' : '✅ AI settings saved.', 'success');
+        onAddToast(result.serverManaged ? 'Using backend-managed AI key.' : apiKey ? 'AI key saved (encrypted on server).' : 'AI settings saved.', 'success');
       } catch (serverErr: any) {
         onAddToast(`Saved locally; server save failed: ${serverErr.message}`, 'error');
       }
@@ -307,7 +303,7 @@ export default function SettingsView({
       setTestingAI(true);
       try {
         const r = await serverAI.testAIKey({});
-        onAddToast(r.ok ? '✅ StudyWorks AI is working! (via server proxy)' : `AI test failed: ${r.error}`, r.ok ? 'success' : 'error');
+        onAddToast(r.ok ? 'StudyWorks AI is working! (via server proxy)' : `AI test failed: ${r.error}`, r.ok ? 'success' : 'error');
       } catch (err: any) {
         onAddToast(`AI test failed: ${err.message}`, 'error');
       } finally {
@@ -323,7 +319,7 @@ export default function SettingsView({
         model:    aiConfig.model,
         apiKey:   aiConfig.apiKey,
       });
-      onAddToast(r.ok ? `✅ Key works! (${r.model ?? aiConfig.model})` : `AI test failed: ${r.error}`, r.ok ? 'success' : 'error');
+      onAddToast(r.ok ? `Key works! (${r.model?? aiConfig.model})` : `AI test failed: ${r.error}`, r.ok ? 'success' : 'error');
     } catch (err: any) {
       onAddToast(`AI test failed: ${err.message}`, 'error');
     } finally {
@@ -334,7 +330,7 @@ export default function SettingsView({
   const handleEnable = async () => {
     const result = await notif.request();
     if (result === 'granted') {
-      onAddToast('🔔 Notifications enabled!', 'success');
+      onAddToast('Notifications enabled!', 'success');
     } else if (result === 'denied') {
       onAddToast('Notifications blocked. Allow them in your browser settings.', 'error');
     } else {
@@ -345,7 +341,7 @@ export default function SettingsView({
   const handleTest = async () => {
     setTesting(true);
     setTimeout(() => {
-      notif.notify('📝 Test Reminder — StudyWorks', {
+      notif.notify('Test Reminder — StudyWorks', {
         body: 'This is a test notification. Reminders will look like this.',
         tag:  'test-notif',
       });
@@ -362,10 +358,10 @@ export default function SettingsView({
   };
 
   const permLabel: Record<string, string> = {
-    granted:     '✅ Granted',
-    denied:      '❌ Blocked',
-    default:     '⏳ Not asked yet',
-    unsupported: '🚫 Not supported',
+    granted:     'Granted',
+    denied:      'Blocked',
+    default:     'Not asked yet',
+    unsupported: 'Not supported',
   };
 
   const profileSummary = describeProfile(profile);
@@ -424,7 +420,7 @@ export default function SettingsView({
           <div className="sw-settings-head">
             <HeroDock
               side="right"
-              chipIcon="⚙️"
+              chipIcon={<IconSettings size={15} />}
               chipLabel="Settings"
               chipMeta={displayName || undefined}
               bannerClassName="sw-settings-hero"
@@ -433,18 +429,17 @@ export default function SettingsView({
                 <span className="sw-label">Your workspace</span>
                 <h1 className="sw-settings-title">Settings</h1>
                 <p className="sw-settings-sub">
-                  Shape StudyWorks around the way you actually study.
+                  Preferences for your account.
                 </p>
                 <div className="sw-id-tags" style={{ marginTop: '0.875rem' }}>
-                  <span className="tag">🎓 {profileSummary}</span>
-                  <span className="tag">⭐ {tier === 'pro' ? 'Pro plan' : 'Free plan'}</span>
-                  <span className="tag">📚 {totalItems} items</span>
+                  <span className="tag"><IconCap size={15} />{profileSummary}</span>
+                  <span className="tag"><IconStar size={15} /> {tier === 'pro' ? 'Pro plan' : 'Free plan'}</span>
+                  <span className="tag"><IconBook size={15} />{totalItems} items</span>
                 </div>
               </div>
             </HeroDock>
 
             <div className="sw-settings-search">
-              <IconSearch size={15} />
               <input
                 type="search"
                 name="sw-settings-search"
@@ -491,11 +486,10 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🎓 Student Profile</span>
+                    <span className="card-title"><IconCap size={15} />Student Profile</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>The one place your study level is set</p>
                   </div>
-                  <span className="sw-glyph" aria-hidden="true"><IconPeople size={14} /></span>
-                </div>
+                  <span className="sw-glyph" aria-hidden="true"><IconPeople size={14} /></span>                </div>
 
                 <div className="sw-id">
                   <div className="sw-id-avatar">{initials}</div>
@@ -610,7 +604,7 @@ export default function SettingsView({
                     onClick={handleSaveProfile}
                     disabled={savingProfile || !profile.schoolStage}
                   >
-                    {savingProfile ? 'Saving…' : '💾 Save student profile'}
+                    {savingProfile ? 'Saving…' : 'Save student profile'}
                   </button>
                   {!profile.schoolStage && (
                     <p className="text-xs text-muted">
@@ -629,11 +623,10 @@ export default function SettingsView({
               <div className="card sw-dark-card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">⏱️ Study Timer</span>
+                    <span className="card-title">Study Timer</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>Pomodoro rhythm for deep work</p>
                   </div>
-                  <span className="sw-glyph" aria-hidden="true"><IconTimer size={14} /></span>
-                </div>
+                  <span className="sw-glyph" aria-hidden="true"><IconTimer size={14} /></span>                </div>
 
                 <div className="sw-timer-card">
                   <FocusDial
@@ -689,11 +682,10 @@ export default function SettingsView({
               <div className="card sw-solid-card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🎯 Daily goal</span>
+                    <span className="card-title"><IconTarget size={15} />Daily goal</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>Hours of focus you aim for each day</p>
                   </div>
-                  <span className="sw-glyph" aria-hidden="true"><IconTarget size={14} /></span>
-                </div>
+                  <span className="sw-glyph" aria-hidden="true"><IconTarget size={14} /></span>                </div>
 
                 <div className="sw-goal-hero">
                   <span className="sw-goal-hero-value">{goalHoursLabel}</span>
@@ -768,14 +760,13 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🧱 Daily Limits</span>
+                    <span className="card-title"><IconLayers size={15} />Daily Limits</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>
                       A small amount every day beats a mountain once
                     </p>
                   </div>
                   <div className="sw-card-aside">
-                    <span className="sw-glyph" aria-hidden="true"><IconTarget size={14} /></span>
-                  </div>
+                    <span className="sw-glyph" aria-hidden="true"><IconTarget size={14} /></span>                  </div>
                 </div>
 
                 <p className="card-note" style={{ margin: '0 0 1rem' }}>
@@ -882,7 +873,7 @@ export default function SettingsView({
                         return (
                           <div key={d.folderId} className="sw-settings-deck">
                             <div className="sw-settings-deck-head">
-                              <span className="sw-settings-deck-name">📁 {d.name || 'Folder'}</span>
+                              <span className="sw-settings-deck-name"><IconFolder size={15} /> {d.name || 'Folder'}</span>
                               <button
                                 type="button"
                                 className="btn btn-ghost btn-xs"
@@ -946,12 +937,11 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🔔 Notifications &amp; Reminders</span>
+                    <span className="card-title"><IconBell size={15} />Notifications &amp; Reminders</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>Gentle nudges, never noise</p>
                   </div>
                   <div className="sw-card-aside">
-                    <span className="sw-glyph" aria-hidden="true"><IconBell size={14} /></span>
-                    <span className="sw-card-status" style={{ color: permColor[notif.permission] }}>
+                    <span className="sw-glyph" aria-hidden="true"><IconBell size={14} /></span>                    <span className="sw-card-status" style={{ color: permColor[notif.permission] }}>
                       {permLabel[notif.permission]}
                     </span>
                   </div>
@@ -966,11 +956,11 @@ export default function SettingsView({
                   </div>
                   {notif.permission !== 'granted' && notif.permission !== 'denied' && notif.supported ? (
                     <button className="btn btn-primary btn-sm" onClick={handleEnable}>
-                      🔔 Enable
+                      <IconBell size={15} /> Enable
                     </button>
                   ) : notif.permission === 'granted' ? (
                     <button className="btn btn-secondary btn-sm" onClick={handleTest} disabled={testing}>
-                      {testing ? 'Sending…' : '🧪 Test'}
+                      {testing ? 'Sending…' : 'Test'}
                     </button>
                   ) : (
                     <span className="tag danger">Blocked</span>
@@ -991,7 +981,7 @@ export default function SettingsView({
                   <div className="sw-mini" style={{ marginTop: '0.75rem', borderColor: 'var(--danger)' }}>
                     <div className="sw-mini-title" style={{ color: 'var(--danger)' }}>Notifications are blocked</div>
                     <div className="sw-mini-body">
-                      Click the 🔒 icon in your browser's address bar → Notifications → Allow.
+                      Click the <IconLock size={15} /> icon in your browser's address bar → Notifications → Allow.
                     </div>
                   </div>
                 )}
@@ -1003,13 +993,13 @@ export default function SettingsView({
 
                 <div className="sw-mini-grid" style={{ marginTop: '0.875rem' }}>
                   {[
-                    { icon: '📝', title: 'Note reminders', desc: 'Set a "Revisit" date on any note via the ⏰ button.' },
-                    { icon: '👥', title: 'Contact reminders', desc: 'Schedule a follow-up when adding or editing a person.' },
-                    { icon: '🌙', title: 'Background checks', desc: 'Service worker checks hourly even when the app is closed.' },
-                    { icon: '🖱️', title: 'Click to navigate', desc: 'Clicking a notification opens the relevant view directly.' },
+                    { icon: IconNotes,  title: 'Note reminders', desc: 'Set a "Revisit" date on any note via the button.' },
+                    { icon: IconPeople, title: 'Contact reminders', desc: 'Schedule a follow-up when adding or editing a person.' },
+                    { icon: IconMoon,   title: 'Background checks', desc: 'Service worker checks hourly even when the app is closed.' },
+                    { icon: IconMouse,  title: 'Click to navigate', desc: 'Clicking a notification opens the relevant view directly.' },
                   ].map(item => (
                     <div key={item.title} className="sw-mini">
-                      <div className="sw-mini-icon">{item.icon}</div>
+                      <div className="sw-mini-icon"><item.icon size={15} /></div>
                       <div className="sw-mini-title">{item.title}</div>
                       <div className="sw-mini-body">{item.desc}</div>
                     </div>
@@ -1026,14 +1016,13 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">📬 Weekly digest</span>
+                    <span className="card-title"><IconInbox size={15} />Weekly digest</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>
                       One email a week: what you studied, what is waiting
                     </p>
                   </div>
                   <div className="sw-card-aside">
-                    <span className="sw-glyph" aria-hidden="true"><IconBell size={14} /></span>
-                    <span className="sw-card-status" style={{ color: digestOn ? 'var(--success)' : 'var(--muted-foreground)' }}>
+                    <span className="sw-glyph" aria-hidden="true"><IconBell size={14} /></span>                    <span className="sw-card-status" style={{ color: digestOn ? 'var(--success)' : 'var(--muted-foreground)' }}>
                       {digestOn ? 'On' : 'Off'}
                     </span>
                   </div>
@@ -1127,7 +1116,7 @@ export default function SettingsView({
                           }
                         }}
                       >
-                        {digestSending ? 'Sending…' : '📧 Send it'}
+                        {digestSending ? 'Sending…' : 'Send it'}
                       </button>
                     </div>
                   </>
@@ -1143,11 +1132,10 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🎨 Appearance</span>
+                    <span className="card-title"><IconPalette size={15} />Appearance</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>Pick a mood for your study space</p>
                   </div>
-                  <span className="sw-glyph" aria-hidden="true"><IconSparkles size={14} /></span>
-                </div>
+                  <span className="sw-glyph" aria-hidden="true"><IconSparkles size={14} /></span>                </div>
 
                 <div className="sw-theme-grid">
                   {([
@@ -1224,20 +1212,19 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">📱 Install App</span>
+                    <span className="card-title"><IconDevice size={15} />Install App</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>A native-like app, no app store</p>
                   </div>
-                  <span className="sw-glyph" aria-hidden="true"><IconDownload size={14} /></span>
-                </div>
+                  <span className="sw-glyph" aria-hidden="true"><IconDownload size={14} /></span>                </div>
 
                 <div className="sw-mini-grid">
                   {[
-                    { platform: '🖥️ Desktop', sub: 'Chrome / Edge', steps: ['Click the ⊞ icon in the address bar', 'Click "Install"'] },
-                    { platform: '📱 iOS', sub: 'Safari', steps: ['Tap the Share button', 'Tap "Add to Home Screen"'] },
-                    { platform: '🤖 Android', sub: 'Chrome', steps: ['Tap the ⋮ menu', 'Tap "Install app"'] },
+                    { icon: IconMonitor, platform: 'Desktop', sub: 'Chrome / Edge', steps: ['Click the ⊞ icon in the address bar', 'Click "Install"'] },
+                    { icon: IconDevice, platform: 'iOS', sub: 'Safari', steps: ['Tap the Share button', 'Tap "Add to Home Screen"'] },
+                    { icon: IconBot, platform: 'Android', sub: 'Chrome', steps: ['Tap the ⋮ menu', 'Tap "Install app"'] },
                   ].map(p => (
                     <div key={p.platform} className="sw-mini">
-                      <div className="sw-mini-title">{p.platform}</div>
+                      <div className="sw-mini-title"><p.icon size={14} />{p.platform}</div>
                       <div className="sw-mini-body" style={{ marginTop: 2 }}>{p.sub}</div>
                       <ol style={{ paddingLeft: '1.05rem', margin: '7px 0 0', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                         {p.steps.map(s => <li key={s} className="text-xs text-muted">{s}</li>)}
@@ -1256,12 +1243,11 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">⌨️ Keyboard Shortcuts</span>
-                    <p className="card-note" style={{ margin: '4px 0 0' }}>Rebind anything — it applies instantly</p>
+                    <span className="card-title">Keyboard Shortcuts</span>
+                    <p className="card-note" style={{ margin: '4px 0 0' }}>Rebind any shortcut</p>
                   </div>
                   <div className="sw-card-aside">
-                    <span className="sw-glyph" aria-hidden="true"><IconSearch size={14} /></span>
-                    <button className="btn btn-secondary btn-sm" onClick={onShowShortcuts}>View all</button>
+                    <span className="sw-glyph" aria-hidden="true"><IconSearch size={14} /></span>                    <button className="btn btn-secondary btn-sm" onClick={onShowShortcuts}>View all</button>
                   </div>
                 </div>
 
@@ -1289,19 +1275,19 @@ export default function SettingsView({
               <div className="card">
                 <div className="card-header">
                   <div>
-                    <span className="card-title">🤖 AI Features</span>
+                    <span className="card-title"><IconBot size={15} />AI Features</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>Summaries, flashcards, practice questions and Smart Q&amp;A</p>
                   </div>
                   <div className="sw-card-aside">
                     <span className="sw-glyph" aria-hidden="true"><IconTutor size={14} /></span>
                     <span className={`tag ${aiConfig.enabled && (aiConfig.apiKey || serverHasApiKey) ? 'success' : ''}`}>
-                      {serverManaged ? '🖥️ Backend managed' : serverHasApiKey ? '🔒 Saved on server' : aiConfig.enabled && aiConfig.apiKey ? '✅ Active' : '⏸️ Not configured'}
+                      {serverManaged ? 'Backend managed' : serverHasApiKey ? 'Saved on server' : aiConfig.enabled && aiConfig.apiKey ? 'Active' : 'Not configured'}
                     </span>
                   </div>
                 </div>
 
                 <p className="card-note">
-                  Connect an AI provider to unlock real AI summaries, flashcard generation,
+                  Connect an AI provider to use AI summaries, flashcard generation,
                   practice questions, and Smart Q&amp;A. {serverManaged
                     ? 'This instance uses a backend-managed key, so you don’t need to enter one.'
                     : 'Your key is stored encrypted on the server, works on every plan, and follows you across devices.'}
@@ -1316,7 +1302,7 @@ export default function SettingsView({
                       <li>Sign in with your Google account.</li>
                       <li>Click <strong>Get API key</strong> → <strong>Create API key</strong>.</li>
                       <li>Pick or create a project, then copy the <code>AIza…</code> key.</li>
-                      <li>Paste it below and press <strong>💾 Save AI Settings</strong>.</li>
+                      <li>Paste it below and press <strong><IconSave size={15} /> Save AI Settings</strong>.</li>
                     </ol>
                   </details>
                 )}
@@ -1335,7 +1321,7 @@ export default function SettingsView({
                       aria-pressed={aiConfig.provider === p.id}
                     >
                       <div className="sw-provider-name">
-                        {p.id === 'gemini' ? '🌟' : '⚡'} {p.label}
+                        {p.id === 'gemini' ? <IconStar size={14} /> : <IconSparkles size={14} />} {p.label}
                         {p.id === 'gemini' && <span className="tag success" style={{ marginLeft: '0.5rem', fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>Recommended</span>}
                       </div>
                       <div className="sw-provider-note">{p.free}</div>
@@ -1347,7 +1333,7 @@ export default function SettingsView({
 
                   {/* AI Tutor level — read-only pointer to the Student Profile card. */}
                   <div className="sw-mini">
-                    <div className="sw-mini-title">🎓 AI Tutor level</div>
+                    <div className="sw-mini-title"><IconCap size={15} />AI Tutor level</div>
                     <div className="sw-mini-body" style={{ marginTop: 6 }}>
                       Lessons are pitched at <strong style={{ color: 'var(--text-2)' }}>{levelLabel}</strong>
                       {profile.schoolStage ? ` · ${profileSummary}` : ''}.
@@ -1375,10 +1361,10 @@ export default function SettingsView({
                   <label className="form-label" style={{ display: 'block', marginBottom: '0.375rem' }}>
                     API Key
                     {serverManaged && (
-                      <span className="tag success" style={{ marginLeft: '0.5rem', fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>🖥️ Backend managed</span>
+                      <span className="tag success" style={{ marginLeft: '0.5rem', fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}><IconMonitor size={15} />Backend managed</span>
                     )}
                     {!serverManaged && aiConfig.apiKey === '(saved on server)' && (
-                      <span className="tag success" style={{ marginLeft: '0.5rem', fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}>🔒 Saved on server</span>
+                      <span className="tag success" style={{ marginLeft: '0.5rem', fontSize: '0.65rem', padding: '0.1rem 0.4rem' }}><IconLock size={14} /> Saved on server</span>
                     )}
                     <a
                       href={PROVIDERS.find(p => p.id === aiConfig.provider)?.getKeyUrl}
@@ -1403,7 +1389,7 @@ export default function SettingsView({
                       disabled={serverManaged}
                     />
                     <button className="btn btn-secondary btn-sm" onClick={() => setShowKey(s => !s)} disabled={serverManaged}>
-                      {showKey ? '🙈 Hide' : '👁️ Show'}
+                      {showKey ? 'Hide' : 'Show'}
                     </button>
                   </div>
                   {serverManaged && (
@@ -1443,9 +1429,9 @@ export default function SettingsView({
                     {showPrompts && (
                       <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '0.75rem' }}>
                         {[
-                          { key: 'customSummaryPrompt'   as const, label: '✨ Summary prompt',         def: DEFAULT_PROMPTS.summary,   hint: 'Controls how AI summarises your notes.' },
-                          { key: 'customFlashcardPrompt' as const, label: '📝 Flashcard prompt',       def: DEFAULT_PROMPTS.flashcard, hint: 'Use {{count}} for the card count. Must request JSON with "flashcards" array.' },
-                          { key: 'customQAPrompt'        as const, label: '🤖 Q&A system instruction', def: DEFAULT_PROMPTS.qa,        hint: 'Added after the base instruction. Controls answer style.' },
+                          { key: 'customSummaryPrompt'   as const, label: 'Summary prompt',         def: DEFAULT_PROMPTS.summary,   hint: 'Controls how AI summarises your notes.' },
+                          { key: 'customFlashcardPrompt' as const, label: 'Flashcard prompt',       def: DEFAULT_PROMPTS.flashcard, hint: 'Use {{count}} for the card count. Must request JSON with "flashcards" array.' },
+                          { key: 'customQAPrompt'        as const, label: 'Q&A system instruction', def: DEFAULT_PROMPTS.qa,        hint: 'Added after the base instruction. Controls answer style.' },
                         ].map(p => (
                           <div key={p.key}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.375rem' }}>
@@ -1475,11 +1461,11 @@ export default function SettingsView({
                     with the other cards on the board. */}
                 <div className="sw-card-foot">
                   <button className="btn btn-primary" onClick={handleSaveAI} disabled={savingAI}>
-                    {savingAI ? 'Saving…' : '💾 Save AI Settings'}
+                    {savingAI ? 'Saving…' : 'Save AI Settings'}
                   </button>
                   {aiConfig.apiKey && (
                     <button className="btn btn-secondary" onClick={handleTestAI} disabled={testingAI}>
-                      {testingAI ? 'Testing…' : '🧪 Test Connection'}
+                      {testingAI ? 'Testing…' : 'Test Connection'}
                     </button>
                   )}
                 </div>
@@ -1488,7 +1474,7 @@ export default function SettingsView({
                 {aiConfig.provider === 'gemini' && (
                   <div className="sw-mini" style={{ marginTop: '1rem' }}>
                     <div className="sw-mini-body">
-                      🌟 <strong>Gemini free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
+                     <IconStar size={15} /> <strong>Gemini free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
                       Perfect for all StudyWorks features at zero cost.
                       <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ marginLeft: '0.375rem', color: 'var(--sw-accent)' }}>Get your free key →</a>
                     </div>
@@ -1497,7 +1483,7 @@ export default function SettingsView({
                 {aiConfig.provider === 'openai' && (
                   <div className="sw-mini" style={{ marginTop: '1rem' }}>
                     <div className="sw-mini-body">
-                      ⚡ <strong>OpenAI cost estimate:</strong> GPT-4o Mini ≈ $0.00015/1K tokens.
+                     <IconSparkles size={15} /> <strong>OpenAI cost estimate:</strong> GPT-4o Mini ≈ $0.00015/1K tokens.
                       A typical summary costs &lt;$0.001. Smart Q&amp;A with 10 notes ≈ $0.002.
                     </div>
                   </div>
@@ -1529,9 +1515,8 @@ export default function SettingsView({
             >
               <div className="card sw-settings-data-card">
                 <div className="sw-settings-data-head">
-                  <span className="sw-settings-band-icon"><IconLock size={17} /></span>
-                  <div className="sw-settings-band-body">
-                    <span className="card-title">💾 Data &amp; Storage</span>
+                  <span className="sw-settings-band-icon"><IconLock size={17} /></span>                  <div className="sw-settings-band-body">
+                    <span className="card-title"><IconSave size={15} />Data &amp; Storage</span>
                     <p className="card-note" style={{ margin: '4px 0 0' }}>
                       All data is stored locally in <strong>IndexedDB</strong>. Export regularly to back up your library.
                     </p>
@@ -1546,7 +1531,7 @@ export default function SettingsView({
                   </div>
                   <div className="sw-stat-tile">
                     <div className="sw-stat-tile-label">Plan</div>
-                    <div className="sw-stat-tile-value">{tier === 'pro' ? '⭐ Pro' : '🆓 Free'}</div>
+                    <div className="sw-stat-tile-value">{tier === 'pro' ? 'Pro' : 'Free'}</div>
                   </div>
                   <div className="sw-stat-tile">
                     <div className="sw-stat-tile-label">Items stored</div>
@@ -1588,18 +1573,18 @@ export default function SettingsView({
 
                 <div className="sw-settings-data-foot">
                   <p className="text-xs text-muted">
-                    ⚠️ Storage is managed by your browser. Large file attachments (PDFs, audio) consume quota fastest.
+                   <IconAlert size={15} /> Storage is managed by your browser. Large file attachments (PDFs, audio) consume quota fastest.
                     Export your library regularly to avoid data loss.
                   </p>
                   <div className="sw-settings-band-actions">
                     <button className="btn btn-danger" onClick={handleClearCache}>
-                      🗑️ Clear all local data
+                      <IconTrash size={15} />Clear all local data
                     </button>
                     <button className="btn btn-secondary" onClick={handleExportJSON}>
-                      📤 Export as JSON
+                      <IconUpload size={15} />Export as JSON
                     </button>
                     <button className="btn btn-primary" onClick={handleExportPDF} title="Opens a printable view — use your browser's Save as PDF">
-                      📄 Export as PDF
+                      <IconFile size={15} />Export as PDF
                     </button>
                   </div>
                 </div>

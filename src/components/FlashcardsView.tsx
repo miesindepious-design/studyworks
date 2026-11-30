@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { Flashcard, Folder, PracticeQuestion } from '../types';
 import { matchesSmartFilter } from '../utils/smartFolders';
 import { recordReview } from '../db/streaks';
@@ -45,6 +45,7 @@ interface FlashcardsViewProps {
 // ef to 2.5 and never updated it; the new shared version is correct.
 import { sm2 as sm2Impl } from '../utils/sm2';
 
+import { IconAlert, IconBrain, IconBulb, IconChart, IconCheck, IconClose, IconFlame, IconFolder, IconParty, IconPencil, IconQuestion, IconSearch, IconShield, IconSparkles, IconTarget, IconTrash } from '../components/icons';
 // Local wrapper that adds the `difficulty` label on top of the SRS state.
 function sm2(card: Flashcard, quality: 0 | 1 | 2 | 3): Partial<Flashcard> {
   const r = sm2Impl(card, quality);
@@ -55,11 +56,18 @@ function sm2(card: Flashcard, quality: 0 | 1 | 2 | 3): Partial<Flashcard> {
 }
 
 const DIFF_COLOR: Record<string, string> = { easy: '#DDF3E6', medium: '#FFF3CC', hard: '#FFD9CC' };
+/**
+ * The four recall ratings.
+ *
+ * The label and the colour already carry the meaning, so the button needs
+ * no third signal. A face would be a fourth thing to look at, and a
+ * drawn face at 14px is a smudge.
+ */
 const RATE_BTNS = [
-  { label: 'Again', emoji: '😰', quality: 0 as const, color: 'var(--danger)' },
-  { label: 'Hard',  emoji: '😓', quality: 1 as const, color: '#f97316' },
-  { label: 'Good',  emoji: '🙂', quality: 2 as const, color: 'var(--info)' },
-  { label: 'Easy',  emoji: '😄', quality: 3 as const, color: 'var(--success)' },
+  { label: 'Again', quality: 0 as const, color: 'var(--danger)' },
+  { label: 'Hard',  quality: 1 as const, color: '#f97316' },
+  { label: 'Good',  quality: 2 as const, color: 'var(--info)' },
+  { label: 'Easy',  quality: 3 as const, color: 'var(--success)' },
 ];
 
 export default function FlashcardsView({
@@ -107,7 +115,7 @@ export default function FlashcardsView({
   const [showStats, setShowStats]       = useState(false);
   // The persisted session history, loaded when the statistics panel opens.
   const [sessionHistory, setSessionHistory] = useState<SessionStat[]>([]);
-  const [celebrate, setCelebrate]         = useState<{ emoji: string; title: string; subtitle?: string } | null>(null);
+  const [celebrate, setCelebrate]         = useState<{ icon: ReactNode; title: string; subtitle?: string } | null>(null);
 
   // ── Review ────────────────────────────────────────────────────────────────
   const [studyMode, setStudyMode]         = useState<StudyMode>('browse');
@@ -337,7 +345,7 @@ export default function FlashcardsView({
       cardShownAtRef.current = Date.now();
     }
     if (reviewIndex + 1 >= reviewCards.length) {
-      setCelebrate({ emoji: '🎉', title: 'Session complete!', subtitle: `${reviewCards.length} card${reviewCards.length > 1 ? 's' : ''} reviewed. Nice work!` });
+      setCelebrate({ icon: <IconParty size={22} />, title: 'Session complete', subtitle: `${reviewCards.length} card${reviewCards.length > 1 ? 's' : ''} reviewed.` });
       recordSession('review');
       setStudyMode('browse'); setReviewIndex(0);
       award('flashcard_session');
@@ -371,7 +379,7 @@ export default function FlashcardsView({
     // The hand-off question has been done — carry on with the normal queue.
     setPracticeFocusId(null);
     if (practiceReviewIdx + 1 >= duePracticeQuestions.length) {
-      setCelebrate({ emoji: '🧠', title: 'Practice complete!', subtitle: `${duePracticeQuestions.length} question${duePracticeQuestions.length > 1 ? 's' : ''} reviewed.` });
+      setCelebrate({ icon: <IconBrain size={22} />, title: 'Practice complete', subtitle: `${duePracticeQuestions.length} question${duePracticeQuestions.length > 1 ? 's' : ''} reviewed.` });
       setStudyMode('browse');
       setPracticeReviewIdx(0);
     } else {
@@ -512,7 +520,7 @@ export default function FlashcardsView({
   const intensiveAllDone = intensiveOriginalLenRef.current > 0 && intensiveMastered >= intensiveOriginalLenRef.current;
   useEffect(() => {
     if (studyMode === 'intensive' && intensiveAllDone) {
-      setCelebrate({ emoji: '🔥', title: 'Intensive complete!', subtitle: `${intensiveOriginalLenRef.current} cards mastered. You crushed it!` });
+      setCelebrate({ icon: <IconFlame size={22} />, title: 'Intensive complete', subtitle: `${intensiveOriginalLenRef.current} cards mastered.` });
       recordSession('intensive');
       exitIntensive();
     }
@@ -666,36 +674,36 @@ export default function FlashcardsView({
             onClick={() => setShowImport(v => !v)}
             title="Bring cards in from Quizlet, Notion or Google Docs"
           >
-            {showImport ? '✕ Close import' : '📥 Import cards'}
+            {showImport ? 'Close import' : 'Import cards'}
           </button>
           {tier === 'pro' && practiceQuestions.length > 0 && (
             <button className="btn btn-secondary" onClick={() => { setShowPractice(o => !o); setStudyMode('browse'); }}>
-              {showPractice ? '✕ Hide Practice' : '❓ Practice Qs'}
+              {showPractice ? 'Hide Practice' : 'Practice Qs'}
             </button>
           )}
           {tier === 'pro' && flashcards.length > 0 && studyMode === 'browse' && (
             <button className="btn btn-secondary" data-copilot="start-review" onClick={startReview}>
-              🧠 Spaced Review
+             <IconBrain size={15} /> Spaced Review
               {dueCards.length > 0 && <span className="badge badge-danger" style={{ marginLeft: 4 }}>{dueCards.length}</span>}
             </button>
           )}
           {tier === 'pro' && practiceQuestions.length > 0 && studyMode === 'browse' && (
             <button className="btn btn-secondary" onClick={startPracticeReview}>
-              ❓ Practice Review
+             <IconQuestion size={15} /> Practice Review
               {duePracticeQuestions.length > 0 && <span className="badge badge-danger" style={{ marginLeft: 4 }}>{duePracticeQuestions.length}</span>}
             </button>
           )}
           {tier === 'pro' && studyMode === 'browse' && filteredCards.length > 0 && (
             <button className="btn btn-secondary" onClick={startIntensive}>
-              🎯 Intensive
+              <IconTarget size={15} />Intensive
             </button>
           )}
-          {flashcards.length > 0 && <button className="btn btn-secondary" onClick={() => setShowStats(s => !s)} title="Statistics">📊</button>}
-          {studyMode === 'review' && <button className="btn btn-secondary" onClick={() => setStudyMode('browse')}>✕ Exit Review</button>}
-          {studyMode === 'practice-review' && <button className="btn btn-secondary" onClick={() => setStudyMode('browse')}>✕ Exit Practice Review</button>}
-          {studyMode === 'intensive' && <button className="btn btn-secondary" onClick={exitIntensive}>✕ Exit Intensive</button>}
+          {flashcards.length > 0 && <button className="btn btn-secondary" onClick={() => setShowStats(s => !s)} title="Statistics"><IconChart size={15} /></button>}
+          {studyMode === 'review' && <button className="btn btn-secondary" onClick={() => setStudyMode('browse')}>Exit Review</button>}
+          {studyMode === 'practice-review' && <button className="btn btn-secondary" onClick={() => setStudyMode('browse')}>Exit Practice Review</button>}
+          {studyMode === 'intensive' && <button className="btn btn-secondary" onClick={exitIntensive}>Exit Intensive</button>}
           <button className="btn btn-primary" onClick={() => { if (!editingCard) setFormOpen(o => !o); }}>
-            {formOpen ? '✕ Close' : '+ New Card'}
+            {formOpen ? 'Close' : 'New card'}
           </button>
         </div>
       </div>
@@ -704,8 +712,8 @@ export default function FlashcardsView({
       {showStats && flashcards.length > 0 && (
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">
-            <span className="card-title">📊 Statistics</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setShowStats(false)}>✕</button>
+            <span className="card-title"><IconChart size={15} />Statistics</span>
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowStats(false)}></button>
           </div>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
             {[
@@ -782,7 +790,7 @@ export default function FlashcardsView({
       {/* Limit warning */}
       {tier === 'free' && totalItems >= 40 && (
         <div className="limit-warning">
-          <span style={{ fontSize: '1.25rem' }}>⚠️</span>
+          <span style={{ fontSize: '1.25rem' }}><IconAlert size={16} /></span>
           <p>Approaching your 50 item limit!</p>
           <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
         </div>
@@ -805,7 +813,7 @@ export default function FlashcardsView({
       {(formOpen || editingCard) && (
         <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
           <div className="card-header">
-            <span className="card-title">{editingCard ? '✏️ Edit Flashcard' : '✚ New Flashcard'}</span>
+            <span className="card-title">{editingCard ? 'Edit Flashcard' : 'New Flashcard'}</span>
             {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
@@ -862,9 +870,14 @@ export default function FlashcardsView({
       {studyMode === 'review' && tier === 'pro' && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h3 style={{ fontWeight: 700 }}>🧠 Review Session</h3>
+            <h3 style={{ fontWeight: 700 }}><IconBrain size={15} />Review Session</h3>
             <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8125rem', fontWeight: 600 }}>
-              {RATE_BTNS.map(b => <span key={b.label} style={{ color: b.color }}>{b.emoji} {sessionStats[b.label.toLowerCase() as keyof typeof sessionStats]}</span>)}
+              {RATE_BTNS.map(b => (
+                <span key={b.label} style={{ color: b.color, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <span aria-hidden="true" style={{ width: '7px', height: '7px', borderRadius: '50%', background: b.color }} />
+                  {sessionStats[b.label.toLowerCase() as keyof typeof sessionStats]}
+                </span>
+              ))}
             </div>
           </div>
           <p className="text-sm text-muted" style={{ marginBottom: '1rem' }}>Card {reviewIndex + 1} of {reviewCards.length} · {dueCards.length} due today</p>
@@ -914,7 +927,7 @@ export default function FlashcardsView({
               <div style={{ display: 'flex', justifyContent: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
                 {RATE_BTNS.map(b => (
                   <button key={b.label} className={`rate-btn ${b.label.toLowerCase()}`} onClick={() => rateCard(b.quality)}>
-                    {b.emoji} {b.label}
+                    {b.label}
                   </button>
                 ))}
               </div>
@@ -927,7 +940,7 @@ export default function FlashcardsView({
       {studyMode === 'practice-review' && tier === 'pro' && currentPracticeQuestion && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h3 style={{ fontWeight: 700 }}>❓ Practice Review</h3>
+            <h3 style={{ fontWeight: 700 }}><IconQuestion size={15} /> Practice Review</h3>
             <span className="tag">{duePracticeQuestions.length} due</span>
           </div>
           <p className="text-sm text-muted" style={{ marginBottom: '1rem' }}>
@@ -956,8 +969,8 @@ export default function FlashcardsView({
                       }}
                     >
                       {opt}
-                      {showResult && isCorrect && <span style={{ marginLeft: 'auto' }}>✓</span>}
-                      {showResult && isChosen && !isCorrect && <span style={{ marginLeft: 'auto' }}>✕</span>}
+                      {showResult && isCorrect && <span style={{ marginLeft: 'auto' }}></span>}
+                      {showResult && isChosen && !isCorrect && <span style={{ marginLeft: 'auto' }}></span>}
                     </button>
                   );
                 })}
@@ -999,11 +1012,11 @@ export default function FlashcardsView({
             <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'center', gap: '0.75rem' }}>
               <button className="btn btn-secondary" onClick={() => ratePractice(false)}
                 style={{ borderColor: 'var(--danger)', color: 'var(--danger)', minWidth: '140px' }}>
-                ✕ I got it wrong
+                <IconClose size={15} /> I got it wrong
               </button>
               <button className="btn btn-primary" onClick={() => ratePractice(true)}
                 style={{ minWidth: '140px' }}>
-                ✓ I got it right
+                I got it right
               </button>
             </div>
           )}
@@ -1017,9 +1030,14 @@ export default function FlashcardsView({
       {studyMode === 'intensive' && tier === 'pro' && currentIntensiveCard && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <h3 style={{ fontWeight: 700 }}>🎯 Intensive</h3>
+            <h3 style={{ fontWeight: 700 }}><IconTarget size={15} />Intensive</h3>
             <div style={{ display: 'flex', gap: '0.75rem', fontSize: '0.8125rem', fontWeight: 600 }}>
-              {RATE_BTNS.map(b => <span key={b.label} style={{ color: b.color }}>{b.emoji} {sessionStats[b.label.toLowerCase() as keyof typeof sessionStats]}</span>)}
+              {RATE_BTNS.map(b => (
+                <span key={b.label} style={{ color: b.color, display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <span aria-hidden="true" style={{ width: '7px', height: '7px', borderRadius: '50%', background: b.color }} />
+                  {sessionStats[b.label.toLowerCase() as keyof typeof sessionStats]}
+                </span>
+              ))}
             </div>
           </div>
           <p className="text-sm text-muted" style={{ marginBottom: '1rem' }}>
@@ -1060,7 +1078,7 @@ export default function FlashcardsView({
               <div style={{ display: 'flex', justifyContent: 'center', gap: '0.625rem', flexWrap: 'wrap' }}>
                 {RATE_BTNS.map(b => (
                   <button key={b.label} className="btn btn-secondary" onClick={() => rateIntensive(b.quality)} style={{ borderColor: b.color, color: b.color, minWidth: '90px' }}>
-                    {b.emoji} {b.label}
+                    {b.label}
                   </button>
                 ))}
               </div>
@@ -1073,12 +1091,12 @@ export default function FlashcardsView({
       {showPractice && tier === 'pro' && practiceQuestions.length > 0 && studyMode === 'browse' && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div className="card-header" style={{ marginBottom: '0.75rem' }}>
-            <span className="card-title">❓ Practice Questions</span>
+            <span className="card-title"><IconQuestion size={15} />Practice Questions</span>
             <span className="tag">{qIdx + 1} / {practiceQuestions.length}</span>
           </div>
           {practiceQuestions[qIdx].type === 'multiple-choice' && practiceQuestions[qIdx].options?.length ? (
             <div className="card" style={{ padding: '1.75rem', position: 'relative' }}>
-              <button className="btn btn-danger btn-xs" onClick={() => deletePQ(practiceQuestions[qIdx].id)} style={{ position: 'absolute', top: '1rem', right: '1rem' }}>🗑️</button>
+              <button className="btn btn-danger btn-xs" onClick={() => deletePQ(practiceQuestions[qIdx].id)} style={{ position: 'absolute', top: '1rem', right: '1rem' }}><IconTrash size={15} /></button>
               <span className="tag primary" style={{ marginBottom: '1rem', display: 'inline-flex' }}>multiple-choice</span>
               <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, marginBottom: '1.25rem' }}>{practiceQuestions[qIdx].question}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
@@ -1087,7 +1105,7 @@ export default function FlashcardsView({
                   return (
                     <button key={i} onClick={() => setShowAnswer(true)} className="btn btn-secondary" style={{ justifyContent: 'flex-start', textAlign: 'left', borderColor: isCorrect ? 'var(--success)' : undefined, background: isCorrect ? '#d1fae5' : undefined, color: isCorrect ? '#065f46' : undefined }}>
                       <span style={{ fontWeight: 700, marginRight: '0.5rem' }}>{String.fromCharCode(65 + i)}.</span>{opt}
-                      {isCorrect && <span style={{ marginLeft: 'auto' }}>✓</span>}
+                      {isCorrect && <span style={{ marginLeft: 'auto' }}><IconCheck size={15} /></span>}
                     </button>
                   );
                 })}
@@ -1098,7 +1116,7 @@ export default function FlashcardsView({
             <div className={`flip-card${showAnswer ? ' flipped' : ''}`} onClick={() => setShowAnswer(a => !a)} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && setShowAnswer(a => !a)}>
               <div className="flip-inner">
                 <div className="flip-face front" style={{ minHeight: '200px', position: 'relative' }}>
-                  <button className="btn btn-danger btn-xs" onClick={e => { e.stopPropagation(); deletePQ(practiceQuestions[qIdx].id); }} style={{ position: 'absolute', top: '1rem', right: '1rem' }}>🗑️</button>
+                  <button className="btn btn-danger btn-xs" onClick={e => { e.stopPropagation(); deletePQ(practiceQuestions[qIdx].id); }} style={{ position: 'absolute', top: '1rem', right: '1rem' }}><IconTrash size={15} /></button>
                   <span className="tag primary" style={{ marginBottom: '0.75rem' }}>{practiceQuestions[qIdx].type}</span>
                   <h3 style={{ fontSize: '1.125rem', fontWeight: 700 }}>{practiceQuestions[qIdx].question}</h3>
                   {practiceQuestions[qIdx].type === 'true-false' && (
@@ -1141,16 +1159,16 @@ export default function FlashcardsView({
             onClick={() => { setFilterLeech(v => !v); setCurrentCard(0); }}
             title={`Cards rated "Again" ${LEECH_THRESHOLD}+ times — usually a sign the wording needs fixing, not you`}
           >
-            🩹 Tough cards {leechCards.length > 0 && `(${leechCards.length})`}
+           <IconShield size={15} /> Tough cards {leechCards.length > 0 && `(${leechCards.length})`}
           </button>
           <button className="btn btn-secondary btn-sm" onClick={() => { setBulkMode(m => !m); setSelected(new Set()); }}>
-            {bulkMode ? '✕ Cancel' : '☑ Select'}
+            {bulkMode ? 'Cancel' : 'Select'}
           </button>
-          {bulkMode && selected.size > 0 && <button className="btn btn-danger btn-sm" onClick={bulkDelete}>🗑️ Delete {selected.size}</button>}
+          {bulkMode && selected.size > 0 && <button className="btn btn-danger btn-sm" onClick={bulkDelete}><IconTrash size={15} />Delete {selected.size}</button>}
           <span className="text-sm text-muted" style={{ marginLeft: 'auto' }}>
             {dueCards.length > 0
               ? `${dueCards.length} due today${goals.dailyFlashcards ? ` · goal ${goals.dailyFlashcards}` : ''}`
-              : 'All caught up 🎉'}
+              : 'All caught up'}
           </span>
         </div>
       )}
@@ -1162,7 +1180,7 @@ export default function FlashcardsView({
             <div key={c.id} className="card" onClick={() => toggleSelect(c.id)} style={{ cursor: 'pointer', border: selected.has(c.id) ? '2px solid var(--accent)' : '1px solid var(--border)', background: selected.has(c.id) ? 'var(--accent-soft)' : undefined }}>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
                 <div style={{ width: '18px', height: '18px', borderRadius: '4px', border: `2px solid ${selected.has(c.id) ? 'var(--accent)' : 'var(--border)'}`, background: selected.has(c.id) ? 'var(--accent)' : undefined, flexShrink: 0, marginTop: '2px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {selected.has(c.id) && <span style={{ color: '#fff', fontSize: '0.7rem' }}>✓</span>}
+                  {selected.has(c.id) && <span style={{ color: '#fff', fontSize: '0.7rem' }}><IconCheck size={14} /></span>}
                 </div>
                 <div style={{ minWidth: 0 }}>
                   <p className="text-sm" style={{ fontWeight: 600 }}>{c.question}</p>
@@ -1198,10 +1216,10 @@ export default function FlashcardsView({
                       className="btn btn-ghost btn-xs"
                       title="Rewrite this card with AI — it keeps failing, so the wording is probably the problem"
                       onClick={() => openFix(card)}
-                    >🪄</button>
+                    ><IconSparkles size={15} /></button>
                   )}
-                  <button className="btn btn-ghost btn-xs" onClick={() => startEdit(card)}>✏️</button>
-                  <button className="btn btn-danger btn-xs" onClick={() => deleteFlashcard(card.id)}>🗑️</button>
+                  <button className="btn btn-ghost btn-xs" onClick={() => startEdit(card)}><IconPencil size={14} /></button>
+                  <button className="btn btn-danger btn-xs" onClick={() => deleteFlashcard(card.id)}><IconTrash size={15} /></button>
                 </div>
                 {card.difficulty && (
                   <span style={{ position: 'absolute', top: '0.875rem', left: '0.875rem', background: DIFF_COLOR[card.difficulty] || '#e5e7eb', padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 600 }}>
@@ -1213,7 +1231,7 @@ export default function FlashcardsView({
                     title={`This card was rewritten with AI on ${new Date(card.fixedAt).toLocaleDateString()}. If it still keeps failing, edit it by hand.`}
                     style={{ position: 'absolute', bottom: '0.875rem', right: '0.875rem', background: 'rgba(113,128,150,.15)', color: 'var(--muted-foreground)', padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 700 }}
                   >
-                    🩹 fixed
+                    <IconShield size={14} /> fixed
                   </span>
                 ) : isLeech(card) && (
                   <span
@@ -1221,13 +1239,13 @@ export default function FlashcardsView({
                     onClick={e => { e.stopPropagation(); openFix(card); }}
                     style={{ position: 'absolute', bottom: '0.875rem', right: '0.875rem', background: 'rgba(251,113,133,.15)', color: 'var(--danger)', padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-full)', fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer' }}
                   >
-                    🩹 tough card
+                    <IconShield size={15} />tough card
                   </span>
                 )}
                 <div style={{ marginTop: '2rem', display: 'flex', flexWrap: 'wrap', gap: '0.25rem', justifyContent: 'center', marginBottom: '0.75rem' }}>
                   {card.topic && <span className="tag accent">{card.topic}</span>}
                   {card.tags.map(t => <span key={t} className="tag">{t}</span>)}
-                  {card.folderId && card.folderId !== 'default' && <span className="tag">📁 {folders.find(f => f.id === card.folderId)?.name}</span>}
+                  {card.folderId && card.folderId !== 'default' && <span className="tag"><IconFolder size={15} />{folders.find(f => f.id === card.folderId)?.name}</span>}
                 </div>
                 <p className="text-xs text-muted" style={{ marginBottom: '0.75rem' }}>
                   Card {currentCard + 1} of {filteredCards.length}{filteredCards.length !== flashcards.length && ' (filtered)'} · click to flip
@@ -1258,14 +1276,14 @@ export default function FlashcardsView({
       {/* Empty states */}
       {flashcards.length === 0 && studyMode === 'browse' && (
         <div className="empty-state">
-          <div className="empty-state-icon">💡</div>
+          <div className="empty-state-icon"><IconBulb size={26} /></div>
           <h3>No flashcards yet</h3>
           <p>Create your first card with the "+ New Card" button above.</p>
         </div>
       )}
       {flashcards.length > 0 && filteredCards.length === 0 && !bulkMode && studyMode === 'browse' && (
         <div className="empty-state">
-          <div className="empty-state-icon">🔍</div>
+          <div className="empty-state-icon"><IconSearch size={26} /></div>
           <h3>No cards match the filters</h3>
           <p>Try changing the folder or difficulty filter above.</p>
         </div>
@@ -1273,7 +1291,7 @@ export default function FlashcardsView({
 
       {celebrate && (
         <Celebration
-          emoji={celebrate.emoji}
+          icon={celebrate.icon}
           title={celebrate.title}
           subtitle={celebrate.subtitle}
           onClose={() => setCelebrate(null)}
@@ -1287,8 +1305,8 @@ export default function FlashcardsView({
         <div className="modal-backdrop" onClick={closeFix}>
           <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Fix this card with AI" onClick={e => e.stopPropagation()} style={{ maxWidth: '680px', width: '94%' }}>
             <div className="modal-header">
-              <span className="modal-title">🪄 Fix this card with AI</span>
-              <button className="btn btn-ghost btn-xs" onClick={closeFix} aria-label="Close">✕</button>
+              <span className="modal-title"><IconSparkles size={15} />Fix this card with AI</span>
+              <button className="btn btn-ghost btn-xs" onClick={closeFix} aria-label="Close"></button>
             </div>
             <div className="modal-body">
               {fixLoading && (
@@ -1336,7 +1354,7 @@ export default function FlashcardsView({
                   <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                     <button className="btn btn-secondary btn-sm" onClick={closeFix}>Keep as is</button>
                     <button className="btn btn-primary btn-sm" onClick={acceptFix} disabled={!fixQuestion.trim() || !fixAnswer.trim()}>
-                      ✓ Apply rewrite
+                      <IconCheck size={15} /> Apply rewrite
                     </button>
                   </div>
                 </div>

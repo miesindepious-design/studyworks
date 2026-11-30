@@ -70,28 +70,42 @@
   --sw-gold:        #E9A319;
   --sw-gold-soft:   #FBEFD4;
 
-  /* Type */
-  --sw-font-head:   'Nunito', 'DM Sans', system-ui, sans-serif;
+  /* Type ────────────────────────────────────────────────────────────────
+     Three faces, each with one job:
+       display  a serif — headlines, page titles, the numbers that matter.
+                This is the app's voice. Everything else is quieter.
+       head     the UI sans at heading weight — section titles, card titles.
+       body     the UI sans — everything the student reads and clicks.
+       mono     numerals, timestamps, code, anything that must align.
+     A serif beside a neutral sans reads as typeset; a rounded sans beside
+     a neutral sans reads as a template. */
+  --sw-font-display:'Newsreader', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --sw-font-head:   'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sw-font-body:   'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sw-font-mono:   'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* The display face is the body face at editorial scale — one type system
-     across the app, so headlines read as a scale change, not a new font. */
-  --sw-font-display:'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
-  /* Depth — warm-tinted, never neutral grey */
-  --sw-shadow-xs:   0 1px 2px rgba(28, 26, 22, .04);
-  --sw-shadow-sm:   0 1px 2px rgba(28, 26, 22, .05), 0 4px 12px -4px rgba(28, 26, 22, .07);
-  --sw-shadow:      0 2px 4px rgba(28, 26, 22, .04), 0 12px 28px -10px rgba(28, 26, 22, .12);
-  --sw-shadow-md:   0 4px 12px rgba(28, 26, 22, .06), 0 24px 48px -18px rgba(28, 26, 22, .16);
-  --sw-shadow-lg:   0 12px 28px rgba(28, 26, 22, .08), 0 40px 80px -28px rgba(28, 26, 22, .20);
+  /* Depth — warm-tinted, never neutral grey.
+     Restraint is the point. A surface that sits on the page should be
+     separated by its border, not by a shadow. Shadow is reserved for
+     things that genuinely float above the page: menus, modals, popovers. */
+  --sw-shadow-xs:   0 1px 1px rgba(28, 26, 22, .04);
+  --sw-shadow-sm:   0 1px 2px rgba(28, 26, 22, .05);
+  --sw-shadow:      0 1px 2px rgba(28, 26, 22, .05), 0 4px 12px -6px rgba(28, 26, 22, .10);
+  --sw-shadow-md:   0 2px 4px rgba(28, 26, 22, .06), 0 12px 28px -10px rgba(28, 26, 22, .14);
+  --sw-shadow-lg:   0 4px 8px rgba(28, 26, 22, .07), 0 24px 56px -20px rgba(28, 26, 22, .18);
 
-  /* Radii */
-  --sw-r-xs:   6px;
-  --sw-r-sm:   10px;
-  --sw-r:      14px;
-  --sw-r-lg:   20px;
-  --sw-r-xl:   24px;
-  --sw-r-2xl:  28px;
+  /* Radii ──────────────────────────────────────────────────────────────
+     A single family of near-square corners, with one exception: pills,
+     which stay fully round because a pill is a deliberate shape rather
+     than a default. Big soft radii on every surface are the clearest
+     sign of a generated layout — they make distinct objects look like
+     the same object. */
+  --sw-r-xs:   3px;
+  --sw-r-sm:   5px;
+  --sw-r:      7px;
+  --sw-r-lg:   10px;
+  --sw-r-xl:   12px;
+  --sw-r-2xl:  16px;
   --sw-r-full: 999px;
 
   /* Motion */
@@ -236,7 +250,7 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
   color: var(--sw-accent-ink);
   flex-shrink: 0;
   box-shadow: 0 3px 10px -2px color-mix(in srgb, var(--sw-accent) 55%, transparent);
@@ -365,10 +379,7 @@
   overflow: hidden;
   border-radius: var(--sw-r-lg);
   border: 1px solid color-mix(in srgb, var(--sw-accent) 36%, transparent);
-  background:
-    radial-gradient(130% 95% at 88% -10%, color-mix(in srgb, var(--sw-accent) 30%, transparent), transparent 58%),
-    radial-gradient(95% 120% at -5% 115%, color-mix(in srgb, var(--sw-accent-2) 16%, transparent), transparent 55%),
-    color-mix(in srgb, var(--sw-rail-2) 82%, transparent);
+  background: color-mix(in srgb, var(--sw-rail-2) 82%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--sw-accent) 22%, transparent),
     0 10px 28px -14px color-mix(in srgb, var(--sw-accent) 55%, transparent);
@@ -391,7 +402,7 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent 6%, color-mix(in srgb, var(--sw-accent) 85%, white 10%) 50%, transparent 94%);
+  background: color-mix(in srgb, var(--sw-accent) 55%, transparent);
   opacity: .85;
 }
 /* Sheen sweep on hover */
@@ -402,7 +413,7 @@
   width: 34%;
   left: -55%;
   transform: skewX(-18deg);
-  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--sw-accent) 16%, transparent), transparent);
+  background: none;
   transition: left .65s var(--sw-ease);
   pointer-events: none;
 }
@@ -418,7 +429,7 @@
   border-radius: 7px;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--sw-gold), color-mix(in srgb, var(--sw-gold) 55%, black));
+  background: var(--sw-gold);
   color: #1A160B;
   box-shadow: 0 0 12px -2px color-mix(in srgb, var(--sw-gold) 60%, transparent);
   flex-shrink: 0;
@@ -553,7 +564,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
   color: var(--sw-accent-ink);
   font-family: var(--sw-font-head);
   font-size: 0.8125rem;
@@ -721,7 +732,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: linear-gradient(140deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
   color: var(--sw-accent-ink);
   font-family: var(--sw-font-head);
   font-size: 0.8125rem;
@@ -776,7 +787,7 @@
   background: var(--sw-panel);
   border: 1px solid var(--sw-line);
   border-radius: var(--sw-r-xl);
-  box-shadow: var(--sw-shadow-sm);
+  box-shadow: none;
   padding: 20px 22px;
   display: flex;
   flex-direction: column;
@@ -1212,13 +1223,14 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
-  border-radius: var(--sw-r-full);
+  padding: 3px 8px;
+  border-radius: var(--sw-r-xs);
   border: 1px solid var(--sw-line);
   background: var(--sw-sunken);
   color: var(--sw-text-2);
   font-size: 0.6875rem;
   font-weight: 600;
+  letter-spacing: 0.01em;
   white-space: nowrap;
 }
 .sw-chip.accent {
@@ -1304,10 +1316,7 @@
   overflow: hidden;
   border-radius: var(--sw-r-lg);
   border: 1px solid var(--sw-line);
-  background:
-    radial-gradient(520px 260px at 8% -30%, color-mix(in srgb, var(--sw-accent) 16%, transparent), transparent 70%),
-    radial-gradient(420px 260px at 95% 130%, color-mix(in srgb, var(--sw-accent-2) 12%, transparent), transparent 70%),
-    var(--sw-panel);
+  background: var(--sw-panel);
   padding: 22px 24px;
   display: flex;
   align-items: center;
@@ -1315,12 +1324,7 @@
   gap: 26px;
   flex-wrap: wrap;
 }
-[data-theme="dark"] .sw-hero {
-  background:
-    radial-gradient(520px 260px at 8% -30%, color-mix(in srgb, var(--sw-accent) 22%, transparent), transparent 70%),
-    radial-gradient(420px 260px at 95% 130%, color-mix(in srgb, var(--sw-accent-2) 12%, transparent), transparent 70%),
-    linear-gradient(140deg, #241C17, #1B1815 60%);
-}
+[data-theme="dark"] .sw-hero { background: #1B1815; }
 .sw-hero-main { min-width: 0; flex: 1; }
 .sw-hero-title {
   font-family: var(--sw-font-head);
@@ -1412,16 +1416,10 @@
   padding: 17px 20px;
   border-radius: var(--sw-r-lg);
   border: 1px solid color-mix(in srgb, var(--sw-gold) 32%, transparent);
-  background:
-    radial-gradient(420px 200px at 6% 0%, color-mix(in srgb, var(--sw-gold) 15%, transparent), transparent 70%),
-    var(--sw-gold-soft);
+  background: var(--sw-gold-soft);
   flex-wrap: wrap;
 }
-[data-theme="dark"] .sw-promo {
-  background:
-    radial-gradient(420px 200px at 6% 0%, color-mix(in srgb, var(--sw-gold) 16%, transparent), transparent 70%),
-    linear-gradient(120deg, #241D10, #1B1815 65%);
-}
+[data-theme="dark"] .sw-promo { background: #241D10; }
 .sw-promo-icon {
   width: 38px; height: 38px;
   border-radius: 11px;
@@ -1553,7 +1551,11 @@
   .sw-topbar { padding: 0 14px; }
   .sw-search { min-width: 0; }
   .sw-search-text { display: none; }
-  .sw-search { width: 34px; padding: 0; justify-content: center; }
+  .sw-search { width: 34px; padding: 0; justify-content: center; gap: 0; }
+  /* The shortcut hint has nowhere to go in an icon-only button, and its
+     width was squeezing the icon itself down to nothing. */
+  .sw-search .sw-kbd { display: none; }
+  .sw-search svg { flex: none; }
   .sw-hero-title { font-size: 1.375rem; }
   .sw-topbar .hamburger { display: grid !important; }
 }
@@ -1916,19 +1918,23 @@
   text-transform: uppercase;
   color: var(--sw-text-3);
 }
+/* The masthead headline is the app's one piece of display type. A serif at
+   this size, set tight, does the work that a gradient and a half-weight
+   second colour were doing before — and it means something. */
 .sw-masthead-title {
   font-family: var(--sw-font-display);
-  font-size: clamp(2rem, 3.4vw, 2.85rem);
-  font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.06;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 500;
+  letter-spacing: -0.026em;
+  line-height: 1.1;
   color: var(--sw-text);
-  margin-top: 12px;
+  margin-top: 10px;
+  max-width: 22ch;
 }
 .sw-masthead-em {
-  color: var(--sw-text-faint);
-  font-weight: 400;
-  margin-left: .26em;
+  color: var(--sw-text-3);
+  font-style: italic;
+  margin-left: .22em;
 }
 .sw-masthead-sub {
   margin-top: 10px;
@@ -1936,15 +1942,31 @@
   color: var(--sw-text-3);
   max-width: 56ch;
 }
-.sw-masthead-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* The meta strip — a set of figures set like a masthead line, not a row of
+   pills. Each figure is a number and a label, separated by a rule. */
+.sw-masthead-meta {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  flex-wrap: wrap;
+}
+.sw-masthead-meta > * {
+  padding: 0 18px;
+  border-left: 1px solid var(--sw-line);
+}
+.sw-masthead-meta > *:first-child {
+  padding-left: 0;
+  border-left: none;
+}
 
 .sw-streak-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   height: 40px;
-  padding: 0 18px;
-  border-radius: var(--sw-r-full);
+  padding: 0 14px;
+  border-radius: var(--sw-r);
   background: var(--sw-sunken);
   border: 1px solid var(--sw-line-soft);
   color: var(--sw-text-2);
@@ -2011,10 +2033,7 @@
   padding: 30px 34px;
   border-radius: var(--sw-r-2xl);
   color: #F4F6EE;
-  background:
-    radial-gradient(620px 300px at 88% 8%, color-mix(in srgb, var(--sw-accent) 26%, transparent), transparent 68%),
-    radial-gradient(420px 320px at 4% 108%, color-mix(in srgb, var(--sw-accent-2) 16%, transparent), transparent 70%),
-    linear-gradient(112deg, #1D1710 0%, #241C12 52%, #191410 100%);
+  background: #1C1610;
   box-shadow: var(--sw-shadow-md);
 }
 .sw-focus-room::after {
@@ -2540,9 +2559,7 @@
   padding: 24px 28px;
   border-radius: var(--sw-r-2xl);
   border: 1px solid var(--sw-accent-line);
-  background:
-    radial-gradient(520px 240px at 12% 0%, color-mix(in srgb, var(--sw-accent) 16%, transparent), transparent 70%),
-    var(--sw-accent-soft);
+  background: var(--sw-accent-soft);
   flex-wrap: wrap;
 }
 .sw-recall-cards {
@@ -2701,26 +2718,27 @@ select.sw-focus-select option {
 .sw-settings-title {
   font-family: var(--sw-font-display);
   font-size: clamp(2rem, 3.2vw, 2.75rem);
-  font-weight: 700;
-  letter-spacing: -0.05em;
-  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.04;
   color: var(--sw-text);
 }
 .sw-settings-sub {
   margin-top: 8px;
   font-size: 0.9375rem;
   color: var(--sw-text-3);
+  max-width: 58ch;
 }
 
-/* The working settings search. */
+/* The working settings search — a field, not a pill. */
 .sw-settings-search {
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 40px;
-  padding: 0 12px 0 14px;
+  height: 38px;
+  padding: 0 12px 0 13px;
   min-width: 260px;
-  border-radius: var(--sw-r-full);
+  border-radius: var(--sw-r);
   border: 1px solid var(--sw-line);
   background: var(--sw-panel);
   transition: border-color var(--sw-fast) var(--sw-ease),
@@ -2758,12 +2776,21 @@ select.sw-focus-select option {
   font-size: 0.875rem;
 }
 
-/* ── Card grid ────────────────────────────────────────────────────────────── */
+/* ── Card grid ──────────────────────────────────────────────────────────────
+   The settings board used to be a six-column bento of equal-weight cards.
+   A grid of identical tiles reads as a template because it gives every
+   setting the same visual importance — and nothing on a settings page is
+   equally important.
+
+   Now the board is one column. Each card is a labelled section that runs
+   full width, so the page reads top to bottom the way a list of
+   preferences does, and a student can find "Appearance" by scanning
+   headings rather than by scanning tiles. */
 
 .sw-settings-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   align-items: stretch;
 }
 .sw-settings-grid > .sw-settings-cell {
@@ -2771,9 +2798,10 @@ select.sw-focus-select option {
   flex-direction: column;
 }
 .sw-settings-grid > .sw-settings-cell > .card { flex: 1 1 auto; }
-.sw-settings-grid > .sw-span-2 { grid-column: span 2; }
-.sw-settings-grid > .sw-span-3 { grid-column: span 3; }
-.sw-settings-grid > .sw-span-6 { grid-column: span 6; }
+/* The bento spans no longer mean anything — one column, every card. */
+.sw-settings-grid > .sw-span-2,
+.sw-settings-grid > .sw-span-3,
+.sw-settings-grid > .sw-span-6 { grid-column: span 1; }
 /* Search filtering — a non-matching card drops out of the board. */
 .sw-settings-grid > .sw-settings-cell.is-filtered { display: none; }
 
@@ -2786,22 +2814,18 @@ select.sw-focus-select option {
   border-radius: var(--sw-r-xl);
   background: var(--sw-panel);
   border: 1px solid var(--sw-line);
-  box-shadow: var(--sw-shadow-sm);
-  transition: transform var(--sw-t) var(--sw-ease),
-              box-shadow var(--sw-t) var(--sw-ease),
-              border-color var(--sw-t) var(--sw-ease);
+  box-shadow: none;
+  transition: border-color var(--sw-t) var(--sw-ease);
 }
 .sw-settings-grid .card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--sw-shadow);
   border-color: var(--sw-line-strong);
 }
 .sw-settings-grid .card-header { margin-bottom: 1rem; gap: 0.75rem; }
 .sw-settings-grid .card-title {
-  font-family: var(--sw-font-display);
+  font-family: var(--sw-font-head);
   font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.018em;
   color: var(--sw-text);
 }
 .sw-settings-grid .card-note {
@@ -2809,6 +2833,32 @@ select.sw-focus-select option {
   line-height: 1.65;
   color: var(--sw-text-3);
   margin-bottom: 1rem;
+}
+
+/* Section rhythm ──────────────────────────────────────────────────────────
+   With the board in one column, the cards need to read as sections of a
+   document rather than as a stack of tiles. A rule above each card does
+   the separating, and the generous top margin gives each section room to
+   breathe. */
+.sw-settings-grid > .sw-settings-cell + .sw-settings-cell {
+  margin-top: 18px;
+}
+.sw-settings-grid > .sw-settings-cell > .card {
+  position: relative;
+}
+/* A hairline that runs the full width of the card, sitting on its edge —
+   the typographic device that separates chapters in a book. */
+.sw-settings-grid > .sw-settings-cell > .card::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 22px;
+  right: 22px;
+  height: 1px;
+  background: var(--sw-line-soft);
+}
+.sw-settings-grid > .sw-settings-cell:first-child > .card::before {
+  display: none;
 }
 
 /* ── Dark card (focus timer) ──────────────────────────────────────────────── */
@@ -2819,9 +2869,7 @@ select.sw-focus-select option {
 /* ── Accent card (daily goal) ─────────────────────────────────────────────── */
 
 .sw-card-accent {
-  background:
-    radial-gradient(320px 180px at 8% 0%, color-mix(in srgb, var(--sw-accent) 18%, transparent), transparent 70%),
-    color-mix(in srgb, var(--sw-accent) 11%, var(--sw-panel));
+  background: color-mix(in srgb, var(--sw-accent) 11%, var(--sw-panel));
   border-color: var(--sw-accent-line);
 }
 
@@ -2847,7 +2895,7 @@ select.sw-focus-select option {
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--sw-accent-ink);
-  background: linear-gradient(135deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
 }
 .sw-id-name {
   font-family: var(--sw-font-display);
@@ -3390,11 +3438,7 @@ select.sw-focus-select option {
 /* ── Rail card: the streak, in the app's own accent ─────────────────────── */
 
 .sw-settings-rail-card {
-  background:
-    radial-gradient(180px 110px at 100% 0%, color-mix(in srgb, var(--sw-accent-2) 34%, transparent), transparent 70%),
-    linear-gradient(150deg,
-      color-mix(in srgb, var(--sw-accent) 88%, #FFFFFF 12%) 0%,
-      var(--sw-accent) 100%);
+  background: var(--sw-accent);
   border-color: color-mix(in srgb, var(--sw-accent) 60%, transparent);
   color: var(--sw-accent-ink);
   box-shadow: 0 12px 28px -14px color-mix(in srgb, var(--sw-accent) 62%, transparent);
@@ -3498,20 +3542,42 @@ select.sw-focus-select option {
 .page-header.page-header-centered { text-align: center; }
 
 /* ── Cards adopt the panel geometry ───────────────────────────────────────
-   The settings board's cards are 24px-cornered and 20/22 padded; the
-   legacy pages still ran 20px / 16-18. Matching them here is what makes
-   a page and a settings board read as the same product. */
+   Cards are defined by their edge, not by a shadow. The border does the
+   separating; a shadow would make a flat card look like it hovers, and
+   thirty hovering cards look like a template. */
 .card {
   padding: 20px 22px;
   border-radius: var(--sw-r-xl);
+  box-shadow: none;
 }
 .card-header { margin-bottom: 1.1rem; gap: 0.75rem; }
 .card-title {
-  font-family: var(--sw-font-display);
+  font-family: var(--sw-font-head);
   font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.018em;
   color: var(--sw-text);
+}
+
+/* An icon that leads a label needs a hair of space before the words.
+   One rule, so every icon-and-label pair in the app reads the same. */
+.card-title > svg,
+.panel-title > svg,
+.modal-title > svg,
+.sw-panel-title > svg,
+.sw-empty-title > svg,
+.achievements-title > svg,
+.section-title > svg,
+.sw-mini-title > svg,
+.sw-alert-title > svg,
+.sw-brief-heading > svg,
+.sw-promo-title > svg,
+.sw-kp-title > svg,
+.sw-plan-item-title > svg,
+.sw-copilot-title > svg,
+.collab-head-title > svg {
+  margin-right: 0.4rem;
+  vertical-align: -0.14em;
 }
 
 /* ── The tinted corner glyph ──────────────────────────────────────────────
@@ -3547,12 +3613,7 @@ select.sw-focus-select option {
    Shared with the settings page's daily goal block: a full-bleed accent
    surface that carries the page's most important number or plan. */
 .card.sw-solid-card {
-  background:
-    radial-gradient(340px 210px at 86% -6%, color-mix(in srgb, var(--sw-accent-2) 42%, transparent), transparent 68%),
-    linear-gradient(152deg,
-      color-mix(in srgb, var(--sw-accent) 86%, #FFFFFF 14%) 0%,
-      var(--sw-accent) 56%,
-      color-mix(in srgb, var(--sw-accent) 88%, #000000 12%) 100%);
+  background: var(--sw-accent);
   border-color: color-mix(in srgb, var(--sw-accent) 62%, transparent);
   color: var(--sw-accent-ink);
   box-shadow:
@@ -3586,9 +3647,7 @@ select.sw-focus-select option {
 
 /* The dark card variant, usable outside the settings grid too. */
 .card.sw-dark-card {
-  background:
-    radial-gradient(420px 240px at 86% 0%, color-mix(in srgb, var(--sw-accent) 26%, transparent), transparent 68%),
-    linear-gradient(140deg, #1C1610 0%, #241C12 62%, #191410 100%);
+  background: #1C1610;
   border-color: rgba(255, 255, 255, .08);
   color: #F4F6EE;
   --text: #F4F6EE;
@@ -4402,7 +4461,7 @@ select.sw-focus-select option {
 }
 .sw-profile-pop-head { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
 .sw-profile-pop-avatar {
-  background: linear-gradient(140deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
   color: var(--sw-accent-ink, #fff);
   flex-shrink: 0;
 }
@@ -4451,7 +4510,7 @@ select.sw-focus-select option {
 .sw-profile-edit-row { display: flex; align-items: center; gap: 0.9rem; }
 .sw-profile-edit-avatar-wrap { position: relative; flex-shrink: 0; }
 .sw-profile-edit-avatar {
-  background: linear-gradient(140deg, var(--sw-accent), var(--sw-accent-2));
+  background: var(--sw-accent);
   color: var(--sw-accent-ink, #fff);
   border: 2px solid var(--sw-line-soft, var(--border));
 }
@@ -4636,7 +4695,7 @@ select.sw-focus-select option {
   margin-bottom: 1rem;
 }
 .sw-grades-headline {
-  background: linear-gradient(135deg, var(--surface-1), var(--surface-2));
+  background: var(--surface-1);
 }
 
 .sw-grades-form {

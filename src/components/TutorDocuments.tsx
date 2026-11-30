@@ -9,6 +9,7 @@
 
 import { useRef, useState } from 'react';
 
+import { IconBook, IconComponent, IconFile, IconGlobe, IconGrid, IconImage, IconNotes, IconPaperclip, IconSpinner } from '../components/icons';
 export interface AttachedDoc {
   id: string;
   name: string;
@@ -36,8 +37,9 @@ interface Props {
 
 const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,image/*';
 
-const KIND_ICON: Record<string, string> = {
-  pdf: '📕', docx: '📘', pptx: '📙', image: '🖼️', html: '🌐', text: '📄',
+const KIND_ICON: Record<string, IconComponent> = {
+  pdf: IconFile, docx: IconBook, pptx: IconGrid, image: IconImage,
+  html: IconGlobe, text: IconNotes,
 };
 
 export function formatBytes(bytes: number): string {
@@ -76,7 +78,7 @@ export default function TutorDocuments({
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click(); }}
         aria-label="Upload documents for the AI Tutor"
       >
-        <span className="sw-tutor-drop-icon" aria-hidden="true">📎</span>
+        <span className="sw-tutor-drop-icon"><IconPaperclip size={15} /></span>
         <span className="sw-tutor-drop-title">
           {disabled ? 'Connect your AI key to upload documents' : 'Drop a file here, or click to browse'}
         </span>
@@ -101,10 +103,14 @@ export default function TutorDocuments({
 
       {docs.length > 0 && (
         <div className="sw-tutor-doclist">
-          {docs.map(doc => (
+          {docs.map(doc => {
+            const KindIcon = KIND_ICON[doc.kind || 'text'] ?? IconFile;
+            return (
             <div key={doc.id} className={`sw-tutor-doc ${doc.status === 'error' ? 'is-error' : ''}`}>
               <span className="sw-tutor-doc-icon" aria-hidden="true">
-                {doc.status === 'reading' ? '⏳' : (KIND_ICON[doc.kind || 'text'] || '📄')}
+                {doc.status === 'reading'
+                  ? <IconSpinner size={16} />
+                  : <KindIcon size={16} />}
               </span>
               <span className="sw-tutor-doc-body">
                 <span className="sw-tutor-doc-name" title={doc.name}>{doc.name}</span>
@@ -127,10 +133,10 @@ export default function TutorDocuments({
                 title={`Remove ${doc.name}`}
                 aria-label={`Remove ${doc.name}`}
               >
-                ✕
-              </button>
+                </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -146,7 +152,7 @@ export default function TutorDocuments({
               : 'Let the tutor read the document and pull out what you must know'
           }
         >
-          {analyzing ? 'Analyzing…' : `🔍 Analyze ${readyDocs.length} document${readyDocs.length === 1 ? '' : 's'}`}
+          {analyzing ? 'Analyzing…' : `Analyze ${readyDocs.length} document${readyDocs.length === 1? '': 's'}`}
         </button>
       )}
     </div>

@@ -12,6 +12,7 @@ import {
   getInboundAddress, type InboundAddress,
   listTickets, createTicket, type SupportTicket,
 } from '../api/phase2';
+import { IconChat, IconFolder, IconLink, IconMail } from '../components/icons';
 interface Props {
   folders: Folder[];
   tier: string;
@@ -104,7 +105,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
       {panel(0, (
       <div className="card">
         <div className="card-header">
-          <span className="card-title">🔗 Folder Sharing</span>
+          <span className="card-title"><IconLink size={15} />Folder Sharing</span>
           {!isPro && <span className="tag accent text-xs">Pro</span>}
         </div>
         {!isPro ? (
@@ -141,7 +142,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
                   <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'var(--surface-2)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div className="text-sm" style={{ fontWeight: 600 }}>
-                        📁 {folderName(s.folderId)}{' '}
+                        <IconFolder size={15} /> {folderName(s.folderId)}{' '}
                         <span className="tag accent text-xs">{s.role ?? 'viewer'}</span>
                       </div>
                       <div className="text-xs text-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shareUrl(s.token)}</div>
@@ -160,7 +161,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
       {/* ── Email-to-save ── */}
       {panel(60, (
       <div className="card">
-        <div className="card-header"><span className="card-title">📧 Save by Email</span></div>
+        <div className="card-header"><span className="card-title"><IconMail size={15} />Save by Email</span></div>
         {inbound?.enabled && inbound.address ? (
           <>
             <p className="text-sm text-muted" style={{ marginBottom: '0.75rem' }}>Email anything to this address and it becomes a note automatically:</p>
@@ -178,7 +179,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
       {/* ── Support ── */}
       {panel(120, (
       <div className="card">
-        <div className="card-header"><span className="card-title">💬 Contact Support</span></div>
+        <div className="card-header"><span className="card-title"><IconChat size={15} /> Contact Support</span></div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '1rem' }}>
           <input className="input" placeholder="Subject" value={subject} onChange={e => setSubject(e.target.value)} />
           <textarea className="input" placeholder="How can we help?" value={body} onChange={e => setBody(e.target.value)} rows={4} style={{ resize: 'vertical' }} />

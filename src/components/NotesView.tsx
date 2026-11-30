@@ -23,6 +23,7 @@ import DocumentsPanel from './DocumentsPanel';
 import NoteDocumentCard from './NoteDocumentCard';
 import ConfirmModal from './ConfirmModal';
 
+import { IconAlert, IconBookmark, IconBot, IconBrain, IconCards, IconChart, IconCheck, IconCheckSquare, IconClipboard, IconClock, IconClose, IconFile, IconFocus, IconFolder, IconGrid, IconImage, IconInbox, IconLink, IconMusic, IconNotes, IconPaperclip, IconPen, IconPencil, IconPlus, IconPrinter, IconQuestion, IconSearch, IconSparkles, IconSpinner, IconTrash, IconUpload } from '../components/icons';
 type Tier = 'free' | 'pro';
 type SortBy = 'newest' | 'oldest' | 'title';
 type FilterType = 'all' | 'note' | 'article' | 'idea' | 'project';
@@ -363,7 +364,7 @@ export default function NotesView({
       updateNote(noteId, { files: [...(note.files || []), attachment] });
       addToast(
         storageMode === 'cloud'
-          ? `☁️ ${file.name} uploaded to cloud storage.`
+          ? `${file.name} uploaded to cloud storage.`
           : `${file.name} attached (local storage).`,
         'success'
       );
@@ -384,7 +385,7 @@ export default function NotesView({
             // If AI isn't configured, skip the offer — they can still get the
             // note+file but can't generate cards without a key.
             if (!ai.isReady) {
-              addToast(`📄 Extracted ${result.pageCount ?? '?'} pages of text. Configure AI in Settings to generate flashcards.`, 'info');
+              addToast(`Extracted ${result.pageCount ?? '?'} pages of text. Configure AI in Settings to generate flashcards.`, 'info');
               return;
             }
             setPendingPdfText({ noteId, fileName: file.name, text: result.text, truncated: result.truncated });
@@ -439,7 +440,7 @@ export default function NotesView({
               return;
             }
             if (!ai.isReady) {
-              addToast(`📄 Extracted text from ${file.name}. Configure AI in Settings to generate flashcards.`, 'info');
+              addToast(`Extracted text from ${file.name}. Configure AI in Settings to generate flashcards.`, 'info');
               return;
             }
             setPendingPdfText({ noteId, fileName: file.name, text: result.text, truncated: result.truncated });
@@ -560,7 +561,7 @@ export default function NotesView({
   // content. This lets us generate from a PDF even when the note body is
   // empty or just a title.
   const generateFlashcards = async (note: Note, sourceText?: string, hard = false) => {
-    if (!aiUnlocked) { addToast('Connect your free AI Studio key in Settings to unlock AI flashcards.', 'info'); setCurrentView('settings'); return; }
+    if (!aiUnlocked) { addToast('Connect your free AI Studio key in Settings to make AI flashcards.', 'info'); setCurrentView('settings'); return; }
     if (!ai.isReady) { addToast('Configure your API key in Settings first.', 'info'); setCurrentView('settings'); return; }
     setIsGenerating(note.id);
     try {
@@ -593,7 +594,7 @@ export default function NotesView({
   };
 
   const generatePracticeQuestions = async (note: Note) => {
-    if (!aiUnlocked) { addToast('Connect your free AI Studio key in Settings to unlock practice questions.', 'info'); setCurrentView('settings'); return; }
+    if (!aiUnlocked) { addToast('Connect your free AI Studio key in Settings to make practice questions.', 'info'); setCurrentView('settings'); return; }
     if (!ai.isReady) { addToast('Connect your AI Studio key in Settings first.', 'info'); setCurrentView('settings'); return; }
     setIsGenerating(note.id);
     try {
@@ -724,46 +725,46 @@ export default function NotesView({
               aria-selected={tab === 'notes'}
               className={`sw-seg-btn${tab === 'notes' ? ' is-active' : ''}`}
               onClick={() => setTab('notes')}
-            >📝 Notes</button>
+            ><IconNotes size={15} /> Notes</button>
             <button
               role="tab"
               aria-selected={tab === 'documents'}
               className={`sw-seg-btn${tab === 'documents' ? ' is-active' : ''}`}
               onClick={() => setTab('documents')}
-            >📄 Documents <span className="sw-seg-count">{documents.length}</span></button>
+            ><IconFile size={15} /> Documents <span className="sw-seg-count">{documents.length}</span></button>
           </div>
           {tab === 'notes' && (<>
           {ai.isReady
             ? <span className="tag success" title={`Provider: ${ai.config.provider} · Model: ${ai.config.model}`}>
-                🤖 {ai.config.provider === 'gemini' ? 'Gemini' : 'OpenAI'} on
+                <IconBot size={15} /> {ai.config.provider === 'gemini' ? 'Gemini' : 'OpenAI'} on
               </span>
-            : <span className="tag" title="Configure AI in Settings → ⚙️" style={{ cursor: 'pointer' }} onClick={() => setCurrentView('settings')}>
-                🤖 AI off
+            : <span className="tag" title="Configure AI in Settings" style={{ cursor: 'pointer' }} onClick={() => setCurrentView('settings')}>
+                <IconBot size={15} />AI off
               </span>
           }
           {tier === 'pro' && savedSearches.length > 0 && (
-            <button className="btn btn-secondary" onClick={() => setShowSavedSearches(o => !o)}>🔖 Saved Searches</button>
+            <button className="btn btn-secondary" onClick={() => setShowSavedSearches(o => !o)}><IconBookmark size={15} /> Saved Searches</button>
           )}
           {tier === 'pro' && (
-            <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : '🤖 Ask Your Brain'}</button>
+            <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : 'Ask your AI tutor'}</button>
           )}
           {tier === 'pro' && filteredNotes.length > 0 && (
-            <button className="btn btn-secondary" title="Export visible notes as PDF" onClick={async () => { try { await exportNotesToPDF(filteredNotes); addToast('📄 PDF downloaded.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}>🖨️ PDF</button>
+            <button className="btn btn-secondary" title="Export visible notes as PDF" onClick={async () => { try { await exportNotesToPDF(filteredNotes); addToast('PDF downloaded.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={15} /> PDF</button>
           )}
-          <button className="btn btn-secondary" onClick={() => setShowUrlSave(o => !o)}>{showUrlSave ? '✕ Close URL' : '🔗 Save from URL'}</button>
-          <button className="btn btn-primary" onClick={() => importInputRef.current?.click()} title="Import a PDF or PPTX and turn it into flashcards">📥 Import</button>
-          <button className="btn btn-secondary" onClick={() => setFocusMode(f => !f)} title={focusMode ? 'Exit focus mode' : 'Enter focus mode — distraction-free editing'}>{focusMode ? '✕ Exit Focus' : '🧘 Focus Mode'}</button>
+          <button className="btn btn-secondary" onClick={() => setShowUrlSave(o => !o)}>{showUrlSave ? 'Close URL' : 'Save from URL'}</button>
+          <button className="btn btn-primary" onClick={() => importInputRef.current?.click()} title="Import a PDF or PPTX and turn it into flashcards"><IconInbox size={15} />Import</button>
+          <button className="btn btn-secondary" onClick={() => setFocusMode(f => !f)} title={focusMode ? 'Exit focus mode' : 'Enter focus mode — distraction-free editing'}>{focusMode ? 'Exit Focus' : 'Focus Mode'}</button>
           <input ref={importInputRef} type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={handleImport} style={{ display: 'none' }} />
           <div style={{ position: 'relative' }}>
             <button className="btn btn-primary" data-copilot="new-note" onClick={() => { if (!editingNote) setFormOpen(o => !o); }}>
-              {formOpen ? '✕ Close' : '+ New Note'}
+              {formOpen ? 'Close' : 'New note'}
             </button>
             <button
               className="btn btn-primary"
               style={{ paddingInline: '0.5rem', marginLeft: '0.25rem' }}
               title="New from template"
               onClick={() => setShowTemplateMenu(o => !o)}
-            >▾</button>
+            ></button>
             {showTemplateMenu && (
               <div className="card" style={{ position: 'absolute', right: 0, top: '110%', zIndex: 50, padding: '0.75rem', boxShadow: 'var(--shadow-lg)', minWidth: 'min(520px, calc(100vw - 48px))' }}>
                 <p className="text-xs text-muted" style={{ padding: '0 0.25rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose a template</p>
@@ -780,7 +781,7 @@ export default function NotesView({
                         addToast(`Created ${t.label} template`, 'success');
                       }}
                     >
-                      <span style={{ fontSize: '1.25rem' }}>{t.icon}</span>
+                      <t.icon size={20} />
                       <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>{t.label}</span>
                     </button>
                   ))}
@@ -843,12 +844,12 @@ export default function NotesView({
       {/* Focus mode backdrop */}
       {focusMode && (
         <div className="focus-mode-backdrop">
-          <button className="btn btn-secondary focus-exit" onClick={exitFocusMode}>✕ Exit Focus Mode</button>
+          <button className="btn btn-secondary focus-exit" onClick={exitFocusMode}>Exit Focus Mode</button>
           <div className="focus-mode-container">
             {(formOpen || editingNote) && (
               <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
                 <div className="card-header">
-                  <span className="card-title">{editingNote ? '✏️ Edit Note' : '✚ New Note'}</span>
+                  <span className="card-title">{editingNote ? 'Edit Note' : 'New Note'}</span>
                   {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
                 </div>
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
@@ -860,7 +861,7 @@ export default function NotesView({
                   </div>
                   <div className="sw-two-col">
                     <select className="select" value={selectedFolder} onChange={e => setSelectedFolder(e.target.value)}>
-                      {folders.map(f => (<option key={f.id} value={f.id}>{f.isSmart ? '⚡ ' : ''}{f.name}</option>))}
+                      {folders.map(f => (<option key={f.id} value={f.id}>{f.isSmart ? 'Smart · ' : ''}{f.name}</option>))}
                     </select>
                     {tier === 'pro' && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
@@ -905,7 +906,7 @@ export default function NotesView({
             )}
             {!formOpen && !editingNote && (
               <div style={{ textAlign: 'center', marginTop: '4rem' }}>
-                <p className="text-muted" style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>🧘 Focus Mode — open a note to start writing</p>
+                <p className="text-muted" style={{ fontSize: '1.1rem', marginBottom: '1rem' }}><IconFocus size={14} /> Focus mode — open a note to edit it without distractions</p>
                 <button className="btn btn-primary" onClick={() => setFocusMode(false)}>← Back to library</button>
               </div>
             )}
@@ -948,7 +949,7 @@ export default function NotesView({
 
       {tier === 'free' && totalItems >= 40 && (
             <div className="limit-warning">
-          <span style={{ fontSize: '1.25rem' }}>⚠️</span>
+          <span style={{ fontSize: '1.25rem' }}><IconAlert size={16} /></span>
           <p>Approaching your 50 item limit! Upgrade to Pro for unlimited storage.</p>
           <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
         </div>
@@ -956,13 +957,13 @@ export default function NotesView({
 
       {showSavedSearches && tier === 'pro' && (
         <div className="card animate-in" style={{ marginBottom: '1.25rem' }}>
-          <div className="card-header"><span className="card-title">🔖 Saved Searches</span></div>
+          <div className="card-header"><span className="card-title"><IconBookmark size={15} />Saved Searches</span></div>
           {savedSearches.length === 0 ? <p className="text-sm text-muted">No saved searches yet.</p> : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
               {savedSearches.map(ss => (
                 <div key={ss.id} className="tag" style={{ padding: '0.2rem 0.5rem 0.2rem 0.75rem' }}>
                   <button onClick={() => { setSearch(ss.query); setShowSavedSearches(false); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--accent)', fontSize: '0.8125rem' }}>{ss.name}</button>
-                  <button onClick={() => setSavedSearches(savedSearches.filter(s => s.id !== ss.id))} className="btn btn-ghost btn-xs" style={{ color: 'var(--danger)' }}>✕</button>
+                  <button onClick={() => setSavedSearches(savedSearches.filter(s => s.id !== ss.id))} className="btn btn-ghost btn-xs" style={{ color: 'var(--danger)' }}></button>
                 </div>
               ))}
             </div>
@@ -973,19 +974,19 @@ export default function NotesView({
       {showQa && tier === 'pro' && (
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">
-            <span className="card-title">🤖 Smart Q&amp;A</span>
+            <span className="card-title"><IconBot size={15} />Smart Q&amp;A</span>
             {ai.isReady && <span className="tag success text-xs">{ai.config.model}</span>}
           </div>
           {!ai.isReady && (
             <div style={{ background: 'var(--accent-soft)', border: '1px solid var(--accent)', borderRadius: 'var(--radius)', padding: '0.75rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span>⚠️</span>
+              <span><IconAlert size={15} /></span>
               <p className="text-sm" style={{ flex: 1 }}>Add your OpenAI API key in <strong>Settings</strong> to enable real answers.</p>
               <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('settings')}>Settings →</button>
             </div>
           )}
           <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem' }}>
             <input type="text" className="input" placeholder="Ask a question about your knowledge base…" value={qaQuery} onChange={e => setQaQuery(e.target.value)} style={{ flex: 1 }} onKeyDown={e => e.key === 'Enter' && handleQa()} />
-            <button className="btn btn-primary" onClick={handleQa} disabled={isGenerating === 'qa' || !ai.isReady}>{isGenerating === 'qa' ? '⏳ Thinking…' : 'Ask'}</button>
+            <button className="btn btn-primary" onClick={handleQa} disabled={isGenerating === 'qa' || !ai.isReady}>{isGenerating === 'qa' ? 'Thinking…' : 'Ask'}</button>
           </div>
           {isGenerating === 'qa' && (
             <div style={{ background: 'var(--surface-2)', padding: '1rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
@@ -1027,7 +1028,7 @@ export default function NotesView({
 
       {showUrlSave && (
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
-          <div className="card-header"><span className="card-title">🔗 Save from URL</span></div>
+          <div className="card-header"><span className="card-title"><IconLink size={15} />Save from URL</span></div>
           <p className="text-sm text-muted" style={{ marginBottom: '0.75rem' }}>Paste a link — YouTube, X/Twitter, articles — and we'll clip the title, description, and thumbnail into a new note.</p>
           <div style={{ display: 'flex', gap: '0.75rem' }}>
             <input type="url" className="input" placeholder="https://…" value={urlInput} onChange={e => setUrlInput(e.target.value)} style={{ flex: 1 }} onKeyDown={e => { if (e.key === 'Enter') handleSaveUrl(); }} disabled={urlLoading} />
@@ -1039,7 +1040,7 @@ export default function NotesView({
       {(formOpen || editingNote) && (
         <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
           <div className="card-header">
-            <span className="card-title">{editingNote ? '✏️ Edit Note' : '✚ New Note'}</span>
+            <span className="card-title">{editingNote ? <IconPencil size={15} /> : <IconPlus size={15} />}</span>
             {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
@@ -1053,13 +1054,13 @@ export default function NotesView({
               <select className="select" value={selectedFolder} onChange={e => setSelectedFolder(e.target.value)}>
                 {folders.map(f => (
                   <option key={f.id} value={f.id}>
-                    {f.isSmart ? '⚡ ' : ''}{f.name}
+                    {f.isSmart ? <IconSparkles size={15} /> : null}{f.name}
                   </option>
                 ))}
               </select>
               {activeFolder?.isSmart && activeFolder.smartFilter && (
                 <p className="text-xs text-muted" style={{ marginTop: '0.25rem', padding: '0 0.25rem' }}>
-                  ⚡ Auto-filter: {previewSmartFilter(activeFolder.smartFilter)}
+                 <IconSparkles size={15} /> Auto-filter: {previewSmartFilter(activeFolder.smartFilter)}
                 </p>
               )}
               {tier === 'pro' && (
@@ -1181,7 +1182,7 @@ export default function NotesView({
                 type="button"
                 onClick={() => { setTagFilter(''); setShowTagDropdown(false); }}
                 style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', fontSize: '0.75rem' }}
-              >✕</button>
+              ></button>
             )}
             {showTagDropdown && allTags.length > 0 && (
               <div style={{
@@ -1211,7 +1212,7 @@ export default function NotesView({
           </div>
         )}
         {tagFilter && (
-          <button className="btn btn-ghost btn-sm" onClick={() => setTagFilter('')} title="Clear tag filter">✕ Tag</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setTagFilter('')} title="Clear tag filter">Tag</button>
         )}
         {ai.isReady && search.trim() && (
           <button
@@ -1220,26 +1221,26 @@ export default function NotesView({
             disabled={isSemanticSearching}
             title="AI-powered semantic re-ranking"
           >
-            {isSemanticSearching ? '⏳ Ranking…' : '🧠 Smart Rank'}
+            {isSemanticSearching ? <IconSpinner size={15} /> : <IconBrain size={15} />}
           </button>
         )}
         {semanticResults && (
           <button className="btn btn-ghost btn-sm" onClick={() => setSemanticResults(null)} title="Clear AI ranking">
-            ✕ Clear rank
+            Clear rank
           </button>
         )}
         <button className="btn btn-secondary btn-sm" onClick={() => { setBulkMode(m => !m); setBulkSelected(new Set()); }}>
-          {bulkMode ? '✕ Cancel' : '☑ Select'}
+          {bulkMode ? <IconClose size={15} /> : <IconCheckSquare size={15} />}
         </button>
         {bulkMode && bulkSelected.size > 0 && (
-          <button className="btn btn-danger btn-sm" onClick={bulkDelete}>🗑️ Delete {bulkSelected.size}</button>
+          <button className="btn btn-danger btn-sm" onClick={bulkDelete}><IconTrash size={15} />Delete {bulkSelected.size}</button>
         )}
       </div>
 
       {tier === 'pro' && search.trim() && (
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
           <input type="text" className="input" placeholder="Name this search…" value={savedSearchName} onChange={e => setSavedSearchName(e.target.value)} style={{ maxWidth: '220px' }} />
-          <button className="btn btn-secondary btn-sm" onClick={saveSearch}>🔖 Save</button>
+          <button className="btn btn-secondary btn-sm" onClick={saveSearch}><IconBookmark size={15} />Save</button>
         </div>
       )}
 
@@ -1265,7 +1266,7 @@ export default function NotesView({
               {bulkMode && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                   <div style={{ width: '18px', height: '18px', borderRadius: '4px', border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border)'}`, background: isSelected ? 'var(--accent)' : undefined, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    {isSelected && <span style={{ color: '#fff', fontSize: '0.7rem', lineHeight: 1 }}>✓</span>}
+                    {isSelected && <span style={{ color: '#fff', fontSize: '0.7rem', lineHeight: 1 }}><IconCheck size={13} /></span>}
                   </div>
                   <span className="text-xs text-muted">{isSelected ? 'Selected' : 'Click to select'}</span>
                 </div>
@@ -1274,10 +1275,10 @@ export default function NotesView({
               {/* Tags row */}
               <div style={{ marginBottom: '0.5rem', display: 'flex', gap: '0.375rem', flexWrap: 'wrap', alignItems: 'center' }}>
                 <span className={`tag ${typeTagClass(note.type)}`}>{note.type}</span>
-                {note.folderId && note.folderId !== 'default' && <span className="tag">📁 {folders.find(f => f.id === note.folderId)?.name}</span>}
+                {note.folderId && note.folderId !== 'default' && <span className="tag"><IconFolder size={13} /> {folders.find(f => f.id === note.folderId)?.name}</span>}
                 {note.nextReminder && (
                   <span className={`tag ${overdueRemind ? 'danger' : ''}`} title={`Reminder: ${new Date(note.nextReminder).toLocaleString()}`}>
-                    {overdueRemind ? '🔴' : '⏰'} {new Date(note.nextReminder).toLocaleDateString()}
+                    {overdueRemind ? <IconAlert size={15} /> : <IconClock size={15} />} {new Date(note.nextReminder).toLocaleDateString()}
                   </span>
                 )}
               </div>
@@ -1325,15 +1326,15 @@ export default function NotesView({
 
                 {!bulkMode && (
                   <div className="note-card-actions">
-                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(note)}>✏️ Edit</button>
-                    <button className="btn btn-ghost btn-xs" title="Focus mode" onClick={() => enterFocusMode(note)}>🧘 Focus</button>
+                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(note)}><IconPencil size={14} />Edit</button>
+                    <button className="btn btn-ghost btn-xs" title="Focus mode" onClick={() => enterFocusMode(note)}><IconFocus size={14} />Focus</button>
                     <button
                       className="btn btn-ghost btn-xs"
                       onClick={() => generateSummary(note)}
                       disabled={isGenerating === note.id}
                       title={ai.isReady ? 'AI-powered summary' : 'Add API key in Settings'}
                     >
-                      {isGenerating === note.id ? '⏳' : ai.isReady ? '✨ Summary' : '✨ Summary'}
+                      {isGenerating === note.id ? <IconSpinner size={15} /> : ai.isReady ? <IconSparkles size={15} /> : <IconSparkles size={15} />}
                     </button>
                     <button
                       className="btn btn-ghost btn-xs"
@@ -1341,7 +1342,7 @@ export default function NotesView({
                       disabled={isGenerating === note.id}
                       title={ai.isReady ? 'Generate flashcards with AI' : 'Add API key in Settings'}
                     >
-                      {isGenerating === note.id ? '⏳' : '📝 Flashcards'}
+                      {isGenerating === note.id ? <IconSpinner size={15} /> : <IconSparkles size={15} />}
                     </button>
                     {tier === 'pro' && (
                       <button
@@ -1350,7 +1351,7 @@ export default function NotesView({
                         disabled={isGenerating === note.id}
                         title={ai.isReady ? 'Generate harder flashcards from difficult areas' : 'Add API key in Settings'}
                       >
-                        {isGenerating === note.id ? '⏳' : '🔥 Harder set'}
+                        {isGenerating === note.id ? <IconSpinner size={15} /> : <IconNotes size={15} />}
                       </button>
                     )}
                     {tier === 'pro' && (
@@ -1360,14 +1361,14 @@ export default function NotesView({
                         disabled={isGenerating === note.id}
                         title={ai.isReady ? 'Generate practice questions with AI' : 'Add API key in Settings'}
                       >
-                        {isGenerating === note.id ? '⏳' : '❓ Practice Qs'}
+                        {isGenerating === note.id ? <IconSpinner size={15} /> : <IconQuestion size={15} />}
                       </button>
                     )}
                     <button
                       className="btn btn-ghost btn-xs"
                       title="Set revisit reminder"
                       onClick={() => { setReminderNoteId(showReminderForm ? null : note.id); setReminderDate(''); }}
-                    >⏰</button>
+                    ><IconClock size={14} /></button>
                     <button className="btn btn-ghost btn-xs" onClick={() => {
                       const opening = !isExpanded;
                       setExpandedNoteId(opening ? note.id : null);
@@ -1376,24 +1377,24 @@ export default function NotesView({
                       // Track last revisited when opening the detail panel
                       if (opening) updateNote(note.id, { lastRevisited: new Date() });
                     }}>{isExpanded ? '▲ Less' : '▼ More'}</button>
-                    <button className="btn btn-ghost btn-xs" title="Version history" onClick={() => openVersions(note.id)}>🕒 History</button>
+                    <button className="btn btn-ghost btn-xs" title="Version history" onClick={() => openVersions(note.id)}><IconClock size={14} />History</button>
                     <div style={{ position: 'relative' }}>
-                      <button className="btn btn-ghost btn-xs" title="Export">📤</button>
+                      <button className="btn btn-ghost btn-xs" title="Export"><IconUpload size={14} /></button>
                       <div style={{ position: 'absolute', right: 0, top: '110%', zIndex: 40, background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '4px', boxShadow: 'var(--shadow-lg)', minWidth: '150px' }}>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToMarkdown(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.md`, 'text/markdown'); addToast('Exported Markdown', 'success'); }}>📄 Markdown</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToPlainText(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.txt`, 'text/plain'); addToast('Exported Plain Text', 'success'); }}>📝 Plain Text</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { copyToClipboard(noteToPlainText(note)).then(() => addToast('Copied to clipboard!', 'success')).catch(() => addToast('Copy failed', 'error')); }}>📋 Copy</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={async () => { try { await exportNotesToPDF([note]); addToast('📄 PDF downloaded.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}>🖨️ PDF</button>
+                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToMarkdown(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.md`, 'text/markdown'); addToast('Exported Markdown', 'success'); }}><IconFile size={14} /> Markdown</button>
+                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToPlainText(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.txt`, 'text/plain'); addToast('Exported Plain Text', 'success'); }}><IconNotes size={14} /> Plain Text</button>
+                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { copyToClipboard(noteToPlainText(note)).then(() => addToast('Copied to clipboard!', 'success')).catch(() => addToast('Copy failed', 'error')); }}><IconClipboard size={14} /> Copy</button>
+                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={async () => { try { await exportNotesToPDF([note]); addToast('PDF exported.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={14} /> PDF</button>
                       </div>
                     </div>
-                    <button className="btn btn-danger btn-xs" onClick={() => deleteNote(note.id)}>🗑️</button>
+                    <button className="btn btn-danger btn-xs" onClick={() => deleteNote(note.id)}><IconTrash size={14} /></button>
                   </div>
                 )}
 
               {/* Reminder setter */}
               {showReminderForm && !bulkMode && (
                 <div className="animate-in" style={{ marginBottom: '0.75rem', padding: '0.75rem', background: 'var(--surface-2)', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
-                  <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.5rem' }}>⏰ Set Revisit Reminder</p>
+                  <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.5rem' }}>Set revisit reminder</p>
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <input
                       type="datetime-local"
@@ -1417,8 +1418,8 @@ export default function NotesView({
                   {showVersionsFor === note.id && (
                     <div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                        <p className="section-title">🕒 Version History</p>
-                        <button className="btn btn-ghost btn-xs" onClick={() => { setShowVersionsFor(null); setVersions([]); }}>✕ Close</button>
+                        <p className="section-title"><IconClock size={15} />Version history</p>
+                        <button className="btn btn-ghost btn-xs" onClick={() => { setShowVersionsFor(null); setVersions([]); }}>Close</button>
                       </div>
                       {versions.length === 0 ? (
                         <p className="text-sm text-muted">No versions saved yet. Snapshots are saved every 5 minutes while editing.</p>
@@ -1435,7 +1436,7 @@ export default function NotesView({
                                 onClick={() => handleRestoreVersion(v)}
                                 disabled={restoringId === v.id}
                               >
-                                {restoringId === v.id ? '⏳' : '↩ Restore'}
+                                {restoringId === v.id ? <IconSpinner size={15} /> : 'Restore'}
                               </button>
                             </div>
                           ))}
@@ -1446,7 +1447,7 @@ export default function NotesView({
                   {showVersionsFor === note.id && <div className="divider" style={{ margin: 0 }} />}
                   {/* Note stats */}
                   <div>
-                    <p className="section-title">📊 Note Statistics</p>
+                    <p className="section-title"><IconChart size={15} />Note statistics</p>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.5rem' }}>
                       <div style={{ background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}>
                         <p className="text-xs text-muted">Words</p>
@@ -1476,7 +1477,7 @@ export default function NotesView({
                   </div>
                   {/* Highlights */}
                   <div>
-                    <p className="section-title">🖊️ Highlights {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>({(note.highlights || []).length}/3 free)</span>}</p>
+                    <p className="section-title"><IconPen size={15} />Highlights {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>({(note.highlights || []).length}/3 free)</span>}</p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
                       <span className="text-sm text-muted">Color:</span>
                       {HIGHLIGHT_COLORS.map(c => <button key={c} onClick={() => setHighlightColor(c)} style={{ width: '22px', height: '22px', borderRadius: '50%', background: c, border: highlightColor === c ? '2px solid var(--accent)' : '2px solid transparent', cursor: 'pointer' }} />)}
@@ -1489,7 +1490,7 @@ export default function NotesView({
                             onClick={() => makeCardsFromHighlights(note)}
                             title="Make flashcards from the passages you highlighted"
                           >
-                            🃏 Make cards
+                            <IconCards size={15} />Make cards
                           </button>
                           <select
                             className="select"
@@ -1511,7 +1512,7 @@ export default function NotesView({
                   <div className="divider" style={{ margin: 0 }} />
                   {/* Personal Notes */}
                   <div>
-                    <p className="section-title">🗒️ Personal Notes {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(1 note, 200 chars on Free)</span>}</p>
+                    <p className="section-title"><IconNotes size={15} />Personal notes {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(1 note, 200 chars on Free)</span>}</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
                       {tier === 'pro' ? (
                         <RichTextEditor
@@ -1529,16 +1530,16 @@ export default function NotesView({
                       </div>
                     </div>
                     {(note.personalNotes || []).length > 0
-                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.personalNotes!.map(pn => <div key={pn.id} style={{ background: 'var(--surface-1)', padding: '0.625rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)', position: 'relative' }}>{pn.content.startsWith('<') ? <div className="text-sm" style={{ paddingRight: '4rem', marginBottom: '0.2rem' }} dangerouslySetInnerHTML={{ __html: pn.content }} /> : <p className="text-sm" style={{ paddingRight: '4rem', marginBottom: '0.2rem' }}>{pn.content}</p>}<p className="text-xs text-muted">{new Date(pn.updatedAt).toLocaleDateString()}</p><div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', display: 'flex', gap: '0.25rem' }}><button className="btn btn-ghost btn-xs" onClick={() => { setEditingPersonalNote(pn); setPersonalNoteInput(pn.content); }}>✏️</button><button className="btn btn-danger btn-xs" onClick={() => deletePersonalNote(note.id, pn.id)}>🗑️</button></div></div>)}</div>
+                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.personalNotes!.map(pn => <div key={pn.id} style={{ background: 'var(--surface-1)', padding: '0.625rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)', position: 'relative' }}>{pn.content.startsWith('<') ? <div className="text-sm" style={{ paddingRight: '4rem', marginBottom: '0.2rem' }} dangerouslySetInnerHTML={{ __html: pn.content }} /> : <p className="text-sm" style={{ paddingRight: '4rem', marginBottom: '0.2rem' }}>{pn.content}</p>}<p className="text-xs text-muted">{new Date(pn.updatedAt).toLocaleDateString()}</p><div style={{ position: 'absolute', top: '0.5rem', right: '0.5rem', display: 'flex', gap: '0.25rem' }}><button className="btn btn-ghost btn-xs" onClick={() => { setEditingPersonalNote(pn); setPersonalNoteInput(pn.content); }}><IconPencil size={14} /></button><button className="btn btn-danger btn-xs" onClick={() => deletePersonalNote(note.id, pn.id)}><IconTrash size={14} /></button></div></div>)}</div>
                       : <p className="text-sm text-muted">No personal notes yet.</p>}
                   </div>
                   <div className="divider" style={{ margin: 0 }} />
                   {/* Attachments */}
                   <div>
-                    <p className="section-title">📎 Attachments {tier !== 'pro' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(Pro only)</span>}</p>
-                    {tier === 'pro' && <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}><label style={{ cursor: 'pointer' }}><span className="btn btn-secondary btn-sm">📤 Upload File</span><input type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={e => handleFileUpload(note.id, e)} style={{ display: 'none' }} /></label><span className="text-xs text-muted">PDF, PPTX, images, audio · max 50MB</span></div>}
+                    <p className="section-title"><IconPaperclip size={15} />Attachments {tier !== 'pro' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(Pro only)</span>}</p>
+                    {tier === 'pro' && <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}><label style={{ cursor: 'pointer' }}><span className="btn btn-secondary btn-sm"><IconUpload size={15} />Upload File</span><input type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={e => handleFileUpload(note.id, e)} style={{ display: 'none' }} /></label><span className="text-xs text-muted">PDF, PPTX, images, audio · max 50MB</span></div>}
                     {(note.files || []).length > 0
-                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.files!.map(f => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}><span>{f.type === 'pdf' ? '📄' : f.type === 'pptx' ? '📊' : f.type === 'image' ? '🖼️' : '🎵'}</span><div style={{ flex: 1, minWidth: 0 }}><p className="text-sm truncate" style={{ fontWeight: 600 }}>{f.name}</p><p className="text-xs text-muted">{formatBytes(f.size)}</p></div>{f.type === 'image' && <img src={f.url} alt={f.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />}{f.type === 'audio' && <audio controls src={f.url} style={{ height: '32px', maxWidth: '160px' }} />}{f.type === 'pdf' && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-xs">View</a>}<button className="btn btn-danger btn-xs" onClick={() => deleteAttachment(note.id, f.id)}>🗑️</button></div>)}</div>
+                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.files!.map(f => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}><span>{f.type === 'pdf' ? <IconFile size={15} /> : f.type === 'pptx' ? <IconGrid size={15} /> : f.type === 'image' ? <IconImage size={15} /> : <IconMusic size={15} />}</span><div style={{ flex: 1, minWidth: 0 }}><p className="text-sm truncate" style={{ fontWeight: 600 }}>{f.name}</p><p className="text-xs text-muted">{formatBytes(f.size)}</p></div>{f.type === 'image' && <img src={f.url} alt={f.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />}{f.type === 'audio' && <audio controls src={f.url} style={{ height: '32px', maxWidth: '160px' }} />}{f.type === 'pdf' && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-xs">View</a>}<button className="btn btn-danger btn-xs" onClick={() => deleteAttachment(note.id, f.id)}></button></div>)}</div>
                       : <p className="text-sm text-muted">{tier === 'pro' ? 'No attachments yet.' : 'Upgrade to Pro to attach PDFs, images, and audio.'}</p>}
                   </div>
                 </div>
@@ -1547,7 +1548,7 @@ export default function NotesView({
               {/* Related notes — wikilinks + tag Jaccard + same folder */}
               {!bulkMode && tier === 'pro' && relatedNotes(note).length > 0 && (
                 <div style={{ marginTop: '0.75rem' }}>
-                  <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}>🔗 Related:</p>
+                  <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}><IconLink size={15} />Related</p>
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>{relatedNotes(note).map(rn => <span key={rn.id} className="tag primary" style={{ cursor: 'pointer' }} onClick={() => startEdit(rn)} title={`Open: ${rn.title}`}>{rn.title}</span>)}</div>
                 </div>
               )}
@@ -1575,16 +1576,16 @@ export default function NotesView({
 
       {filteredNotes.length === 0 && (
         <div className="empty-state">
-          <div className="empty-state-icon">{search ? '🔍' : '📝'}</div>
+          <div className="empty-state-icon">{search ? <IconSearch size={15} /> : <IconNotes size={15} />}</div>
           <h3>{search ? 'No results found' : 'No notes yet'}</h3>
-          <p>{search ? 'Try a different search term.' : 'Click "+ New Note" to create your first note.'}</p>
+          <p>{search ? 'Try a different search term.' : 'Click "New note" to create your first note.'}</p>
           {!search && (
             <button
               className="btn btn-secondary btn-sm"
               style={{ marginTop: '0.75rem' }}
-              onClick={() => { loadStarterPack(); addToast('Loaded exam-prep starter pack ⚡', 'success'); }}
+              onClick={() => { loadStarterPack(); addToast('Loaded exam-prep starter pack.', 'success'); }}
             >
-              ⚡ Load exam-prep starter pack
+             <IconSparkles size={15} /> Load exam-prep starter pack
             </button>
           )}
         </div>

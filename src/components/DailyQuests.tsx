@@ -10,6 +10,29 @@
  */
 import { useProgression } from '../game/ProgressionContext';
 
+import {
+  IconBook, IconBrain, IconCards, IconCheck, IconClock, IconComponent,
+  IconDuel, IconNotes, IconPen, IconSparkles, IconTarget,
+} from '../components/icons';
+
+/**
+ * The mark for a quest.
+ *
+ * The server sends the mark as an emoji. An emoji here would be the only
+ * one left in the app, so the mark is drawn from the quest's KIND
+ * instead — one icon per kind of quest.
+ */
+const QUEST_ICON: Record<string, IconComponent> = {
+  review: IconCards,
+  focus: IconClock,
+  tutor: IconBrain,
+  notes: IconNotes,
+  battle: IconDuel,
+  practice: IconPen,
+  summary: IconSparkles,
+  cards: IconBook,
+  quest: IconTarget,
+};
 export interface DailyQuestsProps {
   /** Hide the panel heading — used when it is embedded in another panel. */
   bare?: boolean;
@@ -43,7 +66,7 @@ export default function DailyQuests({ bare = false, onNavigate }: DailyQuestsPro
       {!bare && (
         <div className="sw-panel-head">
           <div>
-            <h3 className="sw-panel-title">🎯 Today's quests</h3>
+            <h3 className="sw-panel-title"><IconTarget size={15} /> Today's quests</h3>
             <p className="sw-panel-sub">
               {allDone
                 ? 'All done — the day is yours.'
@@ -89,7 +112,10 @@ export default function DailyQuests({ bare = false, onNavigate }: DailyQuestsPro
                   flexShrink: 0,
                 }}
               >
-                {complete ? '✓' : quest.icon}
+                {complete ? <IconCheck size={18} /> : (() => {
+                  const Icon = QUEST_ICON[quest.type] ?? IconTarget;
+                  return <Icon size={18} />;
+                })()}
               </span>
 
               <span style={{ flex: 1, minWidth: 0 }}>

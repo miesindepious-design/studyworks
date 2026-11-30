@@ -1,3 +1,5 @@
+import { IconClose } from '../components/icons';
+
 interface ConfirmModalProps {
   title:       string;
   description: string;
@@ -20,7 +22,7 @@ export default function ConfirmModal({
       >
         <div className="modal-header">
           <span className="modal-title">{title}</span>
-          <button className="btn btn-ghost btn-sm" onClick={onCancel} style={{ color: 'var(--text-3)' }}>✕</button>
+          <button className="btn btn-ghost btn-sm" onClick={onCancel} style={{ color: 'var(--text-3)' }}><IconClose size={15} /></button>
         </div>
         <div className="modal-body">
           <p style={{ lineHeight: 1.7, fontSize: '0.9375rem', color: 'var(--text-2)' }}>{description}</p>

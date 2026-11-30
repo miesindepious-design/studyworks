@@ -12,6 +12,7 @@ import { useTimerSettings } from '../hooks/useTimerSettings';
 import TimerSettingsPanel, { playBeep } from './TimerSettingsPanel';
 import { useProgression } from '../game/ProgressionContext';
 
+import { IconArrowRight, IconClipboard, IconPlay, IconRefresh, IconSettings, IconTarget, IconTimer } from '../components/icons';
 export type { TimerSettings } from '../hooks/useTimerSettings';
 
 const FOCUS_MS = 25 * 60_000;
@@ -133,8 +134,8 @@ export default function StudyTimer() {
 
   const label =
     phase === 'focus'
-      ? '🎯 Focus'
-      : '☕ Break';
+      ? 'Focus'
+      : 'Break';
 
   const handleReset = useCallback(() => {
     setRunning(false);
@@ -179,10 +180,10 @@ export default function StudyTimer() {
             onClick={() => setShowSettings(s => !s)}
             style={{ color: 'var(--text-2)' }}
           >
-            ⚙️ Settings
+            <IconSettings size={15} /> Settings
           </button>
           <button className="icon-btn" onClick={handleReset} title="Reset timer" style={{ width: 38, height: 38 }}>
-            🔄
+            <IconRefresh size={15} />
           </button>
         </div>
       </div>
@@ -257,7 +258,7 @@ export default function StudyTimer() {
                 onClick={() => setEditingTask(true)}
                 style={{ width: '100%', color: 'var(--text-2)', fontStyle: task ? 'normal' : 'italic' }}
               >
-                {task || '📝 Click to set a task…'}
+                {task || 'Click to set a task…'}
               </button>
             )}
           </div>
@@ -270,7 +271,7 @@ export default function StudyTimer() {
               disabled={!running && remaining === (phase === 'focus' ? focusMs : breakMs)}
               style={{ minWidth: 100, opacity: (!running && remaining === (phase === 'focus' ? focusMs : breakMs)) ? 0.4 : 1 }}
             >
-              ⏭ Skip
+              <IconArrowRight size={15} /> Skip
             </button>
 
             <button
@@ -278,7 +279,11 @@ export default function StudyTimer() {
               onClick={toggleRunning}
               style={{ minWidth: 140, boxShadow: '0 4px 24px var(--accent-glow)' }}
             >
-              {running ? '⏸ Pause' : phase === 'focus' ? '▶ Start Focus' : '▶ Start Break'}
+              {running
+                ? <>Pause</>
+                : phase === 'focus'
+                  ? <><IconPlay size={14} /> Start focus</>
+                  : <><IconPlay size={14} /> Start break</>}
             </button>
 
             <button
@@ -286,7 +291,7 @@ export default function StudyTimer() {
               onClick={handleReset}
               style={{ minWidth: 100 }}
             >
-              🔄 Reset
+              <IconRefresh size={15} />Reset
             </button>
           </div>
         </div>
@@ -295,21 +300,21 @@ export default function StudyTimer() {
       {/* Stats row */}
       <div className="grid-stats" style={{ marginBottom: '1.5rem' }}>
         <div className="stat-card">
-          <div className="stat-icon">🎯</div>
+          <div className="stat-icon"><IconTarget size={18} /></div>
           <div>
             <div className="stat-value">{counters.count}</div>
             <div className="stat-label">Pomodoros today</div>
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon">⏱️</div>
+          <div className="stat-icon"><IconTimer size={18} /></div>
           <div>
             <div className="stat-value">{counters.count * settings.focusDuration}</div>
             <div className="stat-label">Focus minutes today</div>
           </div>
         </div>
         <div className="stat-card">
-          <div className="stat-icon">📋</div>
+          <div className="stat-icon"><IconClipboard size={18} /></div>
           <div>
             <div className="stat-value">{phase === 'focus' ? 'Focus' : 'Break'}</div>
             <div className="stat-label">Current phase</div>
@@ -322,7 +327,7 @@ export default function StudyTimer() {
       {showSettings && (
         <div className="card study-timer-settings animate-in">
           <div className="card-header">
-            <span className="card-title">⏱️ Timer Settings</span>
+            <span className="card-title">Timer Settings</span>
             <button className="btn btn-ghost btn-sm" onClick={() => setShowSettings(false)} style={{ color: 'var(--text-3)' }}>
               Close
             </button>

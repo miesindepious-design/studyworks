@@ -10,6 +10,7 @@ import ConfirmModal from './ConfirmModal';
 import LobbyShare from './LobbyShare';
 import RoomFilesPanel from './RoomFilesPanel';
 
+import { IconCap, IconKey, IconPeople, IconTrophy } from '../components/icons';
 /**
  * Has this lobby finished?
  *
@@ -279,7 +280,8 @@ export default function LobbyView({
   };
 
   const kindLabel = lobby?.target.kind === 'quiz' ? 'Quiz Battle' : 'Study Room';
-  const kindIcon  = lobby?.target.kind === 'quiz' ? '🏆' : '🎓';
+  const kindIcon  = lobby?.target.kind === 'quiz' ? IconTrophy : IconCap;
+  const KindIcon  = kindIcon;
   // A group lobby may exist only to hold material — there is no session to
   // enter, so the Enter button would lead nowhere.
   const hasSession = lobby
@@ -304,7 +306,7 @@ export default function LobbyView({
 
       {/* ── Enter a code ────────────────────────────────────────────────── */}
       <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
-        <h3 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700 }}>🔑 Enter lobby code</h3>
+        <h3 style={{ margin: '0 0 0.75rem', fontSize: '1rem', fontWeight: 700 }}><IconKey size={15} />Enter lobby code</h3>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           <input
             ref={inputRef}
@@ -339,7 +341,7 @@ export default function LobbyView({
 
       {/* ── Create a study group ───────────────────────────────────────── */}
       <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
-        <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', fontWeight: 700 }}>👥 Start a study group</h3>
+        <h3 style={{ margin: '0 0 0.35rem', fontSize: '1rem', fontWeight: 700 }}><IconPeople size={16} /> Start a study group</h3>
         <p className="text-xs text-muted" style={{ margin: '0 0 0.75rem' }}>
           Create a lobby for the material your group is working on. Share the code,
           drop in the files, then battle each other over them.
@@ -369,7 +371,9 @@ export default function LobbyView({
             textAlign: 'center',
           }}
         >
-          <div style={{ fontSize: '2.25rem', lineHeight: 1 }}>{isMaterialOnly ? '👥' : kindIcon}</div>
+          <div style={{ fontSize: '2.25rem', lineHeight: 1 }}>
+            {isMaterialOnly ? <IconPeople size={30} /> : <KindIcon size={30} />}
+          </div>
           <h3 style={{ margin: '0.5rem 0 0.25rem', fontSize: '1.25rem', fontWeight: 800 }}>
             {lobby.sessionTitle}
           </h3>
@@ -472,7 +476,7 @@ export default function LobbyView({
                 <LobbyShare
                   key={l.code}
                   code={l.code}
-                  label={`${l.kind === 'quiz' ? '🏆' : '🎓'} ${l.title}`}
+                  label={`${l.kind === 'quiz'? '': ''} ${l.title}`}
                   hint="Share this code, link, or QR with the people you want to invite"
                   compact
                   onClose={() => closeMine(l.code)}
@@ -529,7 +533,7 @@ export default function LobbyView({
                       >
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '0.875rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {l.kind === 'quiz' ? '🏆' : '🎓'} {l.title}
+                            {l.kind === 'quiz' ? <IconTrophy size={15} /> : <IconCap size={15} />} {l.title}
                           </div>
                           <div className="text-xs text-muted">
                             {l.code} · ended {ago(l.createdAt)}

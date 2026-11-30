@@ -10,6 +10,7 @@ import type { DocumentAnalysis } from '../api/ai';
 import { renderAiText } from '../utils/aiText';
 import KeyPointsPanel from './KeyPointsPanel';
 
+import { IconBook, IconLayers, IconQuestion, IconType } from '../components/icons';
 interface Props {
   analysis: DocumentAnalysis;
 }
@@ -22,7 +23,7 @@ export default function DocumentBriefing({ analysis }: Props) {
       {overview && (
         <section className="sw-brief-section">
           <h3 className="sw-brief-heading">
-            <span aria-hidden="true">📘</span> What this material covers
+            <span aria-hidden="true"><IconBook size={15} /></span> What this material covers
           </h3>
           {renderAiText(overview)}
         </section>
@@ -37,7 +38,7 @@ export default function DocumentBriefing({ analysis }: Props) {
       {outline.length > 0 && (
         <section className="sw-brief-section">
           <h3 className="sw-brief-heading">
-            <span aria-hidden="true">🗂️</span> How it is structured
+            <span aria-hidden="true"><IconLayers size={15} /></span> How it is structured
           </h3>
           <ol className="sw-brief-outline">
             {outline.map((item, i) => (
@@ -53,7 +54,7 @@ export default function DocumentBriefing({ analysis }: Props) {
       {glossary.length > 0 && (
         <section className="sw-brief-section">
           <h3 className="sw-brief-heading">
-            <span aria-hidden="true">🔤</span> Vocabulary you need
+            <span aria-hidden="true"><IconType size={15} /></span> Vocabulary you need
           </h3>
           <dl className="sw-brief-glossary">
             {glossary.map((g, i) => (
@@ -69,7 +70,7 @@ export default function DocumentBriefing({ analysis }: Props) {
       {questions.length > 0 && (
         <section className="sw-brief-section">
           <h3 className="sw-brief-heading">
-            <span aria-hidden="true">❓</span> Likely exam questions
+            <span aria-hidden="true"><IconQuestion size={15} /></span> Likely exam questions
           </h3>
           <ol className="sw-brief-questions">
             {questions.map((q, i) => <li key={i}>{q}</li>)}

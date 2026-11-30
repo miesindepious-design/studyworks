@@ -21,6 +21,7 @@ import type { Flashcard } from '../types';
 import { downloadTextFile, exportToAnki, parseAnkiFile } from '../utils/anki';
 import { buildApkg, apkgFileName } from '../utils/ankiApkgBuild';
 
+import { IconLayers } from '../components/icons';
 export interface AnkiPanelProps {
   flashcards: Flashcard[];
   setFlashcards: (next: Flashcard[]) => void;
@@ -143,7 +144,7 @@ export default function AnkiPanel({ flashcards, setFlashcards, onToast, onImport
       }}
     >
       <div>
-        <h4 style={{ margin: 0, fontSize: '0.9rem' }}>🗂️ Anki import &amp; export</h4>
+        <h4 style={{ margin: 0, fontSize: '0.9rem' }}><IconLayers size={15} />Anki import &amp; export</h4>
         <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', color: 'var(--text-2)' }}>
           Move your cards in and out of Anki. The <strong>.apkg</strong> export is a real Anki
           collection — Anki opens it directly and the cards keep their schedule. The text export is
@@ -154,7 +155,7 @@ export default function AnkiPanel({ flashcards, setFlashcards, onToast, onImport
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
         <button className="btn btn-primary btn-sm" onClick={doExportApkg} disabled={exporting}>
-          {exporting ? 'Building…' : `📦 Export .apkg (${flashcards.length})`}
+          {exporting ? 'Building…' : `Export.apkg (${flashcards.length})`}
         </button>
         <button className="btn btn-secondary btn-sm" onClick={doExport}>
           Export text file

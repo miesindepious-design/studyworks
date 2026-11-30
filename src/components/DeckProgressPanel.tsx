@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 import type { Flashcard, Folder } from '../types';
 import { computeDeckProgress, deckSummary, overallProgress } from '../utils/deckProgress';
-import { IconArrowRight } from './icons';
+import { IconChevronRight, IconLayers } from './icons';
 
 interface Props {
   flashcards: Flashcard[];
@@ -47,10 +47,10 @@ export default function DeckProgressPanel({
     return (
       <div className="sw-panel">
         <div className="sw-panel-head">
-          <h3 className="sw-panel-title">🗂️ Decks</h3>
+          <h3 className="sw-panel-title"><IconLayers size={15} />Decks</h3>
         </div>
         <div className="sw-empty">
-          <div className="sw-empty-icon">🗂️</div>
+          <div className="sw-empty-icon"><IconLayers size={20} /></div>
           <p className="sw-empty-title">No decks yet</p>
           <p className="sw-empty-sub">
             Put cards into a folder and this shows how far through each deck you are.
@@ -64,7 +64,7 @@ export default function DeckProgressPanel({
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🗂️ Decks</h3>
+          <h3 className="sw-panel-title"><IconLayers size={15} />Decks</h3>
           <p className="sw-panel-sub">
             {overall}% overall · {decks.reduce((s, d) => s + d.due, 0)} due across {decks.length} deck{decks.length === 1 ? '' : 's'}
           </p>
@@ -107,7 +107,7 @@ export default function DeckProgressPanel({
                 >
                   {pct}%
                 </span>
-                {onSelectFolder && <IconArrowRight size={13} />}
+                {onSelectFolder && <IconChevronRight size={14} />}
               </span>
 
               <span

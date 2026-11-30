@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { AdminUserDetail } from '../api/admin';
 
+import { IconClose } from '../components/icons';
 interface Props {
   detail:    AdminUserDetail;
   deleting:  boolean;
@@ -45,7 +46,7 @@ export default function AdminDeleteUserModal({ detail, deleting, error, onConfir
       <div className="modal-panel" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">Delete account</span>
-          <button className="btn btn-ghost btn-sm" onClick={onCancel} style={{ color: 'var(--text-3)' }}>✕</button>
+          <button className="btn btn-ghost btn-sm" onClick={onCancel} style={{ color: 'var(--text-3)' }}><IconClose size={15} /></button>
         </div>
 
         <div className="modal-body">

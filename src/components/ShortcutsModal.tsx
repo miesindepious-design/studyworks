@@ -1,6 +1,7 @@
 import { SHORTCUT_DEFS, comboToKeys, resolveCombo } from '../config/shortcuts';
 import { useShortcutOverrides } from '../hooks/useShortcuts';
 
+import { IconClose, IconKeyboard } from '../components/icons';
 interface ShortcutsModalProps {
   onClose: () => void;
 }
@@ -24,8 +25,8 @@ export default function ShortcutsModal({ onClose }: ShortcutsModalProps) {
         onClick={e => e.stopPropagation()}
       >
         <div className="modal-header">
-          <span className="modal-title">⌨️ Keyboard Shortcuts</span>
-          <button className="btn btn-ghost btn-sm" onClick={onClose}>✕</button>
+          <span className="modal-title"><IconKeyboard size={15} /> Keyboard Shortcuts</span>
+          <button className="btn btn-ghost btn-sm" onClick={onClose}><IconClose size={15} /></button>
         </div>
         <div className="modal-body">
           {groups.map(group => {

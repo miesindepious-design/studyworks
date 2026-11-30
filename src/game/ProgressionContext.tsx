@@ -207,7 +207,7 @@ export function ProgressionProvider({ children, authenticated, onToast }: Progre
         const result = await postEvent(type, amount);
         setServer(result);
         if (result.leveledUp) {
-          onToast?.(`🎉 Level ${result.level} — ${result.levelTitle}!`, 'success');
+          onToast?.(`Level ${result.level} — ${result.levelTitle}!`, 'success');
         }
         const fresh = result.achievements.filter(a => a.unlocked);
         if (fresh.length > 0) {

@@ -14,6 +14,7 @@ import type { Flashcard } from '../types';
 import { daysBetween, isoDate } from '../game/rules';
 import { createExamPlan, deleteExamPlan, listExamPlans, updateExamPlan, type ExamPlan } from '../api/progression';
 
+import { IconCheck, IconClose, IconTarget } from '../components/icons';
 const LOCAL_KEY = 'sw-exam-plans';
 
 export interface ExamPlannerProps {
@@ -180,7 +181,7 @@ export default function ExamPlanner({
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🎯 Exam countdown</h3>
+          <h3 className="sw-panel-title"><IconTarget size={15} />Exam countdown</h3>
           <p className="sw-panel-sub">
             {sorted.length
               ? 'How much has to be done each day to be ready.'
@@ -234,7 +235,7 @@ export default function ExamPlanner({
 
       {!loading && !sorted.length && !adding && (
         <div className="sw-empty">
-          <div className="sw-empty-icon">🎯</div>
+          <div className="sw-empty-icon"><IconTarget size={20} /></div>
           <p className="sw-empty-title">No exams planned</p>
           <p className="sw-empty-sub">
             Add the next exam on the calendar and see exactly how many cards a day you have to get
@@ -273,7 +274,7 @@ export default function ExamPlanner({
                 }}
               >
                 <div style={{ fontSize: '1.15rem', fontWeight: 800, lineHeight: 1.1 }}>
-                  {plan.completed ? '✓' : daysLeft}
+                  {plan.completed ? <IconCheck size={15} /> : daysLeft}
                 </div>
                 <div style={{ fontSize: '0.6rem', color: 'var(--text-3)', textTransform: 'uppercase' }}>
                   {plan.completed ? 'done' : 'days'}
@@ -300,7 +301,7 @@ export default function ExamPlanner({
                   {plan.completed ? 'Undo' : 'Done'}
                 </button>
                 <button className="btn btn-ghost btn-xs" onClick={() => remove(plan)} aria-label="Delete plan">
-                  ✕
+                  <IconClose size={15} />
                 </button>
               </div>
             </div>

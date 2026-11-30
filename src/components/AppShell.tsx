@@ -11,10 +11,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { NAV_GROUPS, PAGE_TITLES, type View } from '../config/nav';
 import { ACCENT_THEMES } from '../config/accents';
-import {
-  IconSearch, IconBell, IconCrown, IconChevronRight, IconLogout,
-  IconShield, IconDashboard,
-} from './icons';
+import { IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconShield } from './icons';
 import ProfilePopover from './ProfilePopover';
 import type { AuthUser } from '../api/auth';
 
@@ -85,7 +82,7 @@ export default function AppShell(props: AppShellProps) {
           <span className="sw-brand-name">StudyWorks</span>
         </div>
 
-        <p className="sw-eyebrow">Your space to grow</p>
+        <p className="sw-eyebrow">StudyWorks</p>
 
         <nav className="sw-nav" aria-label="Main">
           {NAV_GROUPS.map(group => (
@@ -144,7 +141,7 @@ export default function AppShell(props: AppShellProps) {
             <p className="sw-pro-card-copy">
               {trialDaysLeft > 0
                 ? `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your free Pro trial.`
-                : 'Make room for your next big idea.'}
+                : 'You are on the Pro plan.'}
             </p>
             <button type="button" className="sw-pro-card-link" onClick={onOpenPricing}>
               Manage subscription <IconChevronRight size={11} strokeWidth={2.2} />
@@ -183,7 +180,7 @@ export default function AppShell(props: AppShellProps) {
               aria-label="Sign out"
               style={{ width: 28, height: 28 }}
             >
-              <IconLogout size={15} />
+              <IconLogout size={16} />
             </button>
           </div>
         </div>
@@ -199,7 +196,7 @@ export default function AppShell(props: AppShellProps) {
             aria-label="Open menu"
             style={{ display: 'none' }}
           >
-            ☰
+            <IconMenu size={15} />
           </button>
 
           <span className="sw-topbar-title">{props.pageTitle || PAGE_TITLES[currentView]}</span>
@@ -212,13 +209,11 @@ export default function AppShell(props: AppShellProps) {
               onClick={onOpenCommandPalette}
               aria-label="Search your workspace"
             >
-              <IconSearch size={15} />
               <span className="sw-search-text">Search your workspace</span>
               <span className="sw-kbd">⌘K</span>
             </button>
 
             <button type="button" className="sw-icon-btn" title="Notifications" aria-label="Notifications">
-              <IconBell size={17} />
               {dueFlashcards > 0 && <span className="sw-dot" />}
             </button>
 

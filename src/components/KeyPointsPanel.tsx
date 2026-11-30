@@ -14,6 +14,7 @@
 
 import type { KeyPoint, KeyPointImportance } from '../api/ai';
 
+import { IconTarget } from '../components/icons';
 interface Props {
   points: KeyPoint[];
   /** Panel heading. */
@@ -40,7 +41,7 @@ export default function KeyPointsPanel({ points, title = 'Key points to remember
   return (
     <div className={`sw-kp ${compact ? 'sw-kp-compact' : ''}`}>
       <div className="sw-kp-head">
-        <span className="sw-kp-icon" aria-hidden="true">🎯</span>
+        <span className="sw-kp-title"><IconTarget size={16} /></span>
         <span className="sw-kp-title">{title}</span>
         <span className="sw-kp-count">{valid.length} point{valid.length === 1 ? '' : 's'}</span>
       </div>

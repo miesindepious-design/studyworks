@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
+
+import { IconBell, IconBook, IconBot, IconBulb, IconCap, IconChart, IconClock, IconGift, IconKey, IconNotes, IconPeople, IconRefresh, IconRocket, IconSearch, IconSparkles, IconStar, IconTag, IconTarget } from './icons';
 import type { ProductProfile } from '../config/product';
 import { fetchAISettings } from '../api/ai';
 import AIKeySetup from './AIKeySetup';
@@ -32,59 +34,59 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
 
   const STEPS = [
     {
-      icon: '📚', emoji: '📚',
+      icon: IconBook,
       title: `Welcome to ${name}`,
-      body: `Your all-in-one study companion for ${audience}. Capture notes, track people, master flashcards — and let AI help you learn faster.`,
+      body: `A study workspace for ${audience}. Capture notes, track people, and review flashcards. AI features need a key.`,
       features: [
-        { emoji: '📝', label: 'Notes & Knowledge Base' },
-        { emoji: '💡', label: 'Smart Flashcards' },
-        { emoji: '🎓', label: 'AI Tutor' },
+        { icon: IconNotes,  label: 'Notes' },
+        { icon: IconBulb,   label: 'Flashcards' },
+        { icon: IconCap,    label: 'AI Tutor' },
       ],
-      cta: 'Get started',
+      cta: 'Start',
     },
     {
-      icon: '📝', emoji: '📝',
-      title: 'Capture everything',
-      body: 'Save lecture notes, articles, ideas and projects. Tag them, highlight key passages, and attach files (Pro). AI can summarise any note in one click.',
+      icon: IconNotes,
+      title: 'Capture notes',
+      body: 'Save lecture notes, articles, ideas and projects. Tag them, highlight key passages, and attach files on Pro. AI can summarise any note.',
       features: [
-        { emoji: '🏷️', label: 'Smart tagging' },
-        { emoji: '🔍', label: 'Full-text search' },
-        { emoji: '🤖', label: 'AI summaries' },
+        { icon: IconTag,    label: 'Tags' },
+        { icon: IconSearch, label: 'Full-text search' },
+        { icon: IconBot,    label: 'AI summaries' },
       ],
       cta: 'Next',
     },
     {
-      icon: '💡', emoji: '💡',
-      title: 'Study smarter with flashcards',
-      body: 'Create flashcards manually or auto-generate them from your notes. The built-in SM-2 spaced repetition algorithm schedules reviews so you never forget.',
+      icon: IconBulb,
+      title: 'Make flashcards',
+      body: 'Create flashcards by hand or generate them from a note. The SM-2 scheduler sets the next review date.',
       features: [
-        { emoji: '🔄', label: 'Spaced repetition' },
-        { emoji: '🎯', label: 'Adaptive scheduling' },
-        { emoji: '📊', label: 'Progress tracking' },
+        { icon: IconRefresh, label: 'Spaced repetition' },
+        { icon: IconTarget,  label: 'Adaptive scheduling' },
+        { icon: IconChart,   label: 'Progress tracking' },
       ],
       cta: 'Next',
     },
     {
-      icon: '👥', emoji: '👥',
-      title: 'Stay in touch',
-      body: 'Track professors, classmates, and collaborators. Set follow-up reminders and the app will flag overdue contacts so nobody slips through the cracks.',
+      icon: IconPeople,
+      title: 'Track people',
+      body: 'Track professors, classmates and collaborators. Set a follow-up date and overdue contacts are flagged.',
       features: [
-        { emoji: '⏰', label: 'Follow-up reminders' },
-        { emoji: '🏷️', label: 'Contact tagging' },
-        { emoji: '🔔', label: 'Smart notifications' },
+        { icon: IconClock, label: 'Follow-up reminders' },
+        { icon: IconTag,   label: 'Contact tags' },
+        { icon: IconBell,  label: 'Notifications' },
       ],
       cta: 'Next',
     },
     {
-      icon: '🚀', emoji: '🚀',
-      title: `You're all set!`,
-      body: `Your 7-day free Pro trial starts now — unlimited notes, AI Tutor, cloud sync and file uploads. No credit card needed. After the trial you keep the free plan: 50 items and 20 AI summaries/month.`,
+      icon: IconRocket,
+      title: 'You are set up',
+      body: `The 7-day Pro trial starts now: unlimited notes, AI Tutor, cloud sync and file uploads. No card is needed.`,
       features: [
-        { emoji: '🎁', label: '7-day Pro trial' },
-        { emoji: '⭐', label: 'Pro: Unlimited' },
-        { emoji: '🆓', label: 'Free: 50 items' },
+        { icon: IconGift, label: '7-day Pro trial' },
+        { icon: IconStar, label: 'Pro: unlimited' },
+        { icon: IconTag,  label: 'Free: 50 items' },
       ],
-      cta: aiDone ? `Let's go ->` : 'Next ->',
+      cta: aiDone ? 'Start' : 'Next',
     },
   ];
 
@@ -146,7 +148,7 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
           fontSize: '2.75rem', marginBottom: '0.75rem',
           animation: 'pop 0.5s ease both', display: 'inline-block',
           alignSelf: 'center', pointerEvents: 'none',
-        }}>🔑</div>
+        }}><IconKey size={15} /></div>
 
           <div style={{ marginBottom: '1.25rem' }}>
             <div style={{
@@ -171,7 +173,7 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
             Connect your AI
           </h2>
           <p className="text-muted" style={{ textAlign: 'center', marginBottom: '1.5rem', fontSize: '0.9375rem' }}>
-            One free key unlocks every AI feature in {name}.
+            One free key gives you every AI feature in {name}.
           </p>
 
           <AIKeySetup onSaved={handleKeySaved} onSkip={finish} />
@@ -181,7 +183,7 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
             onClick={() => { onLoadStarterPack?.(); finish(); }}
             style={{ width: '100%', marginTop: '1rem' }}
           >
-            ⚡ Skip & load exam-prep starter pack
+            <IconSparkles size={15} /> Skip & load exam-prep starter pack
           </button>
         </div>
       </div>
@@ -209,13 +211,14 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
         )}
 
         <div style={{
-          fontSize: '3.5rem', marginBottom: '1.25rem',
+          marginBottom: '1.25rem',
           animation: 'pop 0.5s ease both',
           display: 'inline-block',
           alignSelf: 'center',   // don't stretch: a full-width box swallowed clicks on the skip button
           pointerEvents: 'none',
+          color: 'var(--accent)',
         }}>
-          {current.emoji}
+          <current.icon size={56} strokeWidth={1.4} />
         </div>
 
         <div style={{ marginBottom: '1.75rem' }}>
@@ -268,7 +271,7 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
               className="stat-card"
               style={{ flexDirection: 'column', alignItems: 'center', gap: '0.375rem', padding: '0.875rem 0.625rem' }}
             >
-              <span style={{ fontSize: '1.5rem' }}>{f.emoji}</span>
+              <f.icon size={20} />
               <span className="text-xs" style={{ fontWeight: 600, color: 'var(--text-2)', lineHeight: 1.3 }}>
                 {f.label}
               </span>
@@ -297,7 +300,7 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
             style={{ width: '100%', marginTop: '0.75rem', animation: 'slideUp 0.3s 0.25s ease both' }}
             onClick={() => { onLoadStarterPack(); skip(); }}
           >
-            ⚡ Load exam-prep starter pack
+            <IconSparkles size={15} /> Load exam-prep starter pack
           </button>
         )}
       </div>

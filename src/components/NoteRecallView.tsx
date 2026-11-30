@@ -31,7 +31,7 @@ import {
 import { isDue } from '../utils/sm2';
 import { useProgression } from '../game/ProgressionContext';
 import { recordReview } from '../db/streaks';
-import { IconArrowRight, IconNotes, IconTarget } from './icons';
+import { IconArrowRight, IconBulb, IconNotes, IconShield, IconTarget } from './icons';
 
 interface Props {
   notes: Note[];
@@ -43,11 +43,11 @@ interface Props {
 }
 
 /** The four ratings, in the order the cards use them. */
-const RATINGS: { quality: NoteRecallQuality; label: string; emoji: string; hint: string; color: string }[] = [
-  { quality: 0, label: 'Again',  emoji: '🔴', hint: 'Could not recall it',        color: '#f87171' },
-  { quality: 1, label: 'Hard',   emoji: '🟠', hint: 'Barely recalled it',        color: '#fbbf24' },
-  { quality: 2, label: 'Good',   emoji: '🟢', hint: 'Recalled it',               color: '#34d399' },
-  { quality: 3, label: 'Easy',   emoji: '🔵', hint: 'Instantly recalled it',     color: '#60a5fa' },
+const RATINGS: { quality: NoteRecallQuality; label: string; hint: string; color: string }[] = [
+  { quality: 0, label: 'Again',  hint: 'Could not recall it',    color: '#f87171' },
+  { quality: 1, label: 'Hard',   hint: 'Barely recalled it',    color: '#fbbf24' },
+  { quality: 2, label: 'Good',   hint: 'Recalled it',           color: '#34d399' },
+  { quality: 3, label: 'Easy',   hint: 'Instantly recalled it', color: '#60a5fa' },
 ];
 
 /**
@@ -150,7 +150,11 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
           {RATINGS.map(r => (
             <span key={r.quality} className="sw-chip" style={{ color: r.color }}>
-              {r.emoji} {r.label} {results[r.quality]}
+              <span
+                aria-hidden="true"
+                style={{ width: '7px', height: '7px', borderRadius: '50%', background: r.color, display: 'inline-block', marginRight: '0.3rem' }}
+              />
+              {r.label} {results[r.quality]}
             </span>
           ))}
         </div>
@@ -188,7 +192,7 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
             {index + 1} of {queue.length} · recall the note, then rate how it went
           </p>
         </div>
-        <button className="btn btn-secondary" onClick={onExit}>✕ Exit</button>
+        <button className="btn btn-secondary" onClick={onExit}>Exit</button>
       </div>
 
       {/* ── The note ───────────────────────────────────────────────────── */}
@@ -209,7 +213,7 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
 
         {isNoteLeech(current) && (
           <p className="sw-chip danger" style={{ marginBottom: '0.75rem' }}>
-            🩹 This note keeps slipping
+           <IconShield size={15} /> This note keeps slipping
           </p>
         )}
 
@@ -265,7 +269,7 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
         )}
 
         {difficulty && !revealed && (
-          <p className="text-xs text-muted" style={{ marginBottom: '0.9rem' }}>💡 {difficulty}</p>
+          <p className="text-xs text-muted" style={{ marginBottom: '0.9rem' }}><IconBulb size={15} /> {difficulty}</p>
         )}
 
         {/* ── Actions ─────────────────────────────────────────────────── */}
@@ -293,7 +297,13 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
                   }}
                   title={r.hint}
                 >
-                  <span style={{ fontSize: '1rem' }}>{r.emoji}</span>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: '9px', height: '9px', borderRadius: '50%',
+                      background: r.color, display: 'block',
+                    }}
+                  />
                   <span style={{ fontWeight: 700, fontSize: '0.8rem' }}>{r.label}</span>
                   <span style={{ fontSize: '0.65rem', opacity: 0.8 }}>{r.hint}</span>
                 </button>
@@ -333,7 +343,11 @@ export default function NoteRecallView({ notes, setNotes, onExit, onOpenNote }: 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {RATINGS.map(r => (
             <span key={r.quality} className="sw-chip" style={{ color: r.color }}>
-              {r.emoji} {r.label} {results[r.quality]}
+              <span
+                aria-hidden="true"
+                style={{ width: '7px', height: '7px', borderRadius: '50%', background: r.color, display: 'inline-block', marginRight: '0.3rem' }}
+              />
+              {r.label} {results[r.quality]}
             </span>
           ))}
         </div>

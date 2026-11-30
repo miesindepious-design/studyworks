@@ -4,10 +4,11 @@
  * Purely decorative: auto-dismisses after `duration` ms (or on click/any key).
  * Honors prefers-reduced-motion by skipping the confetti animation.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 interface Props {
-  emoji: string;
+  /** The mark shown at the centre of the burst. */
+  icon: ReactNode;
   title: string;
   subtitle?: string;
   onClose: () => void;
@@ -15,7 +16,7 @@ interface Props {
 
 const COLORS = ['#FF5136', '#FFC531', '#1FA97A', '#4F8CFF', '#FFD9CC', '#8B5CF6'];
 
-export default function Celebration({ emoji, title, subtitle, onClose }: Props) {
+export default function Celebration({ icon, title, subtitle, onClose }: Props) {
   const [pieces, setPieces] = useState<{ left: number; color: string; delay: number; dur: number }[]>([]);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export default function Celebration({ emoji, title, subtitle, onClose }: Props) 
             }}
           />
         ))}
-        <div className="celebrate-emoji">{emoji}</div>
+        <div className="celebrate-mark">{icon}</div>
         <div className="celebrate-title">{title}</div>
         {subtitle && <div className="celebrate-sub">{subtitle}</div>}
         <button className="btn btn-primary" style={{ marginTop: '1.25rem' }} onClick={onClose}>

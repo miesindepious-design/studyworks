@@ -35,6 +35,7 @@ import { PAGE_TITLES } from './config/nav';
 import StudyPlanView from './components/StudyPlanView';
 import NoteRecallView from './components/NoteRecallView';
 
+import { IconDownload, IconMoon, IconUpload } from './components/icons';
 const param = new URLSearchParams(location.search);
 const VIEW: string = param.get('view') ?? 'dashboard';
 const IS_DARK = param.has('dark');
@@ -665,9 +666,9 @@ function Preview() {
       sidebarExtra={(
         <div className="sw-side-deck">
           <div className="sw-side-deck-row">
-            <button type="button" className="sw-deck-btn sw-deck-theme">🌙 <span>Dark</span></button>
-            <button type="button" className="sw-deck-btn sw-deck-icon">⬇</button>
-            <button type="button" className="sw-deck-btn sw-deck-icon">⬆</button>
+            <button type="button" className="sw-deck-btn sw-deck-theme"><IconMoon size={15} /> <span>Dark</span></button>
+            <button className="sw-deck-btn sw-deck-icon"><IconDownload size={15} /></button>
+            <button className="sw-deck-btn sw-deck-icon"><IconUpload size={15} /></button>
           </div>
             <button type="button" className="sw-deck-btn sw-deck-wide" onClick={() => setShortcutsOpen(true)}>
               <span>Shortcuts</span>

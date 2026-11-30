@@ -34,6 +34,7 @@ import {
   type GradeAssignment,
 } from '../utils/grades';
 
+import { IconChart, IconPencil, IconTrash } from '../components/icons';
 const LOCAL_KEY = 'sw-assignments';
 
 const CATEGORIES = ['Homework', 'Quiz', 'Exam', 'Project', 'Lab', 'Presentation'];
@@ -401,7 +402,7 @@ export default function GradesView({ authenticated, addToast }: GradesViewProps)
         <form className="card" style={{ marginBottom: '1rem' }} onSubmit={editingId ? submitEdit : save}>
           <div className="card-header">
             <span className="card-title">{editingId ? 'Edit assignment' : 'New assignment'}</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); setEditingId(null); setForm(EMPTY_FORM); }}>✕</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); setEditingId(null); setForm(EMPTY_FORM); }}></button>
           </div>
           <div className="sw-grades-form">
             <label>
@@ -525,7 +526,7 @@ export default function GradesView({ authenticated, addToast }: GradesViewProps)
 
         {!loading && visible.length === 0 && (
           <div className="empty-state" style={{ padding: '2.5rem 1rem' }}>
-            <div className="empty-state-icon">📊</div>
+            <div className="empty-state-icon"><IconChart size={26} /></div>
             <h3>No assignments yet</h3>
             <p>
               Add the pieces of your course — the quiz worth 10%, the essay worth 30% —
@@ -606,8 +607,8 @@ export default function GradesView({ authenticated, addToast }: GradesViewProps)
                   </div>
 
                   <div className="sw-grades-row-actions">
-                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(a)} title="Edit">✏️</button>
-                    <button className="btn btn-danger btn-xs" onClick={() => remove(a.id)} title="Delete">🗑️</button>
+                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(a)} title="Edit"><IconPencil size={14} /></button>
+                    <button className="btn btn-danger btn-xs" onClick={() => remove(a.id)} title="Delete"><IconTrash size={15} /></button>
                   </div>
                 </div>
               );

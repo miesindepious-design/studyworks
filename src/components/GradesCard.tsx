@@ -25,6 +25,7 @@ import {
   type GradeAssignment,
 } from '../utils/grades';
 
+import { IconChart } from '../components/icons';
 const LOCAL_KEY = 'sw-assignments';
 
 /** How many deadlines the card shows. More than this and it stops being a card. */
@@ -124,7 +125,7 @@ export default function GradesCard({ authenticated, onOpenGrades }: GradesCardPr
     return (
       <section className="card sw-grade-card">
         <div className="card-header">
-          <span className="card-title">📊 Grades</span>
+          <span className="card-title"><IconChart size={15} />Grades</span>
         </div>
         <p className="card-note">
           Track your assignments and the app will work out where you stand and what is left.
@@ -141,7 +142,7 @@ export default function GradesCard({ authenticated, onOpenGrades }: GradesCardPr
   return (
     <section className="card sw-grade-card">
       <div className="card-header">
-        <span className="card-title">📊 Grades</span>
+        <span className="card-title"><IconChart size={15} />Grades</span>
         {onOpenGrades && (
           <button type="button" className="btn btn-ghost btn-xs" onClick={onOpenGrades}>
             Open →

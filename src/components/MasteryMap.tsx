@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import type { Flashcard, Note, PracticeQuestion } from '../types';
 import { computeMastery, weakestTopics } from '../utils/mastery';
 
+import { IconCompass } from '../components/icons';
 export interface MasteryMapProps {
   flashcards: Flashcard[];
   practiceQuestions?: PracticeQuestion[];
@@ -57,10 +58,10 @@ export default function MasteryMap({
     return (
       <div className="sw-panel">
         <div className="sw-panel-head">
-          <h3 className="sw-panel-title">🗺️ Mastery map</h3>
+          <h3 className="sw-panel-title"><IconCompass size={15} />Mastery map</h3>
         </div>
         <div className="sw-empty">
-          <div className="sw-empty-icon">🗺️</div>
+          <div className="sw-empty-icon"><IconCompass size={20} /></div>
           <p className="sw-empty-title">No map yet</p>
           <p className="sw-empty-sub">
             Tag your flashcards with a topic — Biology, Quadratics, whatever you call it — and this
@@ -75,7 +76,7 @@ export default function MasteryMap({
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🗺️ Mastery map</h3>
+          <h3 className="sw-panel-title"><IconCompass size={15} />Mastery map</h3>
           <p className="sw-panel-sub">
             {totals.mastered} of {totals.total} cards mastered
             {totals.due > 0 && ` · ${totals.due} due`}

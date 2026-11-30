@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAchievements, getRarityStyle } from '../hooks/useAchievements';
 
+import { IconBook, IconBot, IconComponent, IconFlame, IconHandshake, IconTag, IconTrophy } from '../components/icons';
 const CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'streaks', label: 'Streaks' },
@@ -9,16 +10,30 @@ const CATEGORIES = [
   { key: 'ai', label: 'AI' },
 ];
 
-const CATEGORY_EMOJI: Record<string, string> = {
-  streaks: '🔥',
-  study: '📚',
-  social: '🤝',
-  ai: '🤖',
+const CATEGORY_ICON: Record<string, IconComponent> = {
+  streaks: IconFlame,
+  study: IconBook,
+  social: IconHandshake,
+  ai: IconBot,
+  mastery: IconTrophy,
 };
+
+/**
+ * The mark for an achievement.
+ *
+ * The server sends the mark as an emoji. An emoji here would be the only
+ * one left in the app, and it would not match the rest of the icon
+ * family, so the mark is drawn from the achievement's category instead —
+ * one icon per kind of achievement, the way the filter tabs are marked.
+ */
+const achievementIcon = (achievement: { category?: string }): IconComponent =>
+  CATEGORY_ICON[achievement.category ?? ''] ?? IconTrophy;
 
 export default function Achievements() {
   const { allAchievements, unlocked, progress, isUnlocked, newlyUnlocked, dismissCelebration } = useAchievements();
   const [filter, setFilter] = useState('all');
+  // The mark for the active category, drawn beside its label.
+  const CategoryIcon = CATEGORY_ICON[filter] ?? IconTag;
   const [open, setOpen] = useState(false);
 
   const filtered = filter === 'all' ? allAchievements : allAchievements.filter(a => a.category === filter);
@@ -40,7 +55,6 @@ export default function Achievements() {
         title="Achievements"
         style={{ position: 'relative' }}
       >
-        🏆
         {unlocked.length > 0 && (
           <span
             style={{
@@ -77,12 +91,12 @@ export default function Achievements() {
           >
             <div className="achievements-header">
               <div>
-                <h2 className="achievements-title">🏆 Achievements</h2>
+                <h2 className="achievements-title"><IconTrophy size={15} />Achievements</h2>
                 <p className="achievements-subtitle">
                   {unlocked.length} / {allAchievements.length} unlocked
                 </p>
               </div>
-              <button className="icon-btn" onClick={() => setOpen(false)}>✕</button>
+              <button className="icon-btn" onClick={() => setOpen(false)}></button>
             </div>
 
             <div className="achievements-filters">
@@ -92,7 +106,8 @@ export default function Achievements() {
                   className={`achievements-filter-btn ${filter === c.key ? 'active' : ''}`}
                   onClick={() => setFilter(c.key)}
                 >
-                  {c.key === 'all' ? '🏷️' : CATEGORY_EMOJI[c.key]} {c.label}
+                  {c.key === 'all' ? <IconTag size={14} /> : <CategoryIcon size={14} />}
+                  {c.label}
                 </button>
               ))}
             </div>
@@ -115,7 +130,10 @@ export default function Achievements() {
                     <div className="achievement-icon" style={{
                       filter: unlockedStatus ? 'none' : 'grayscale(1) opacity(0.5)',
                     }}>
-                      {achievement.icon}
+                      {(() => {
+                        const Icon = achievementIcon(achievement);
+                        return <Icon size={22} />;
+                      })()}
                     </div>
                     <div className="achievement-info">
                       <h3 className="achievement-name" style={{
@@ -143,8 +161,7 @@ export default function Achievements() {
                     </div>
                     {unlockedStatus && (
                       <div className="achievement-badge" style={{ background: rarity.text }}>
-                        ✓
-                      </div>
+                        </div>
                     )}
                   </div>
                 );
@@ -156,8 +173,13 @@ export default function Achievements() {
           {newlyUnlocked && (
             <div className="achievement-celebrate-overlay">
               <div className="achievement-celebrate-card">
-                <div className="achievement-celebrate-emoji">{newlyUnlocked.icon}</div>
-                <h2 className="achievement-celebrate-title">Achievement Unlocked!</h2>
+                <div className="achievement-celebrate-mark">
+                  {(() => {
+                    const Icon = achievementIcon(newlyUnlocked);
+                    return <Icon size={56} />;
+                  })()}
+                </div>
+                <h2 className="achievement-celebrate-title">Achievement earned</h2>
                 <p className="achievement-celebrate-name">{newlyUnlocked.title}</p>
                 <p className="achievement-celebrate-desc">{newlyUnlocked.description}</p>
                 <div className="confetti-container">

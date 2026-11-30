@@ -18,8 +18,8 @@ export type DockSide = 'left' | 'right';
 interface HeroDockProps {
   /** Corner the banner flies into. Defaults to the left. */
   side?: DockSide;
-  /** Glyph shown inside the chip's round avatar. */
-  chipIcon?: string;
+  /** Mark shown inside the chip's round avatar. */
+  chipIcon?: ReactNode;
   /** Main chip text. */
   chipLabel: string;
   /** Secondary chip text (usually the user's name). */

@@ -10,6 +10,24 @@ import { useMemo } from 'react';
 import { useProgression } from '../game/ProgressionContext';
 import { isoDate } from '../game/rules';
 
+import { IconChart, IconComponent, IconRocket, IconSparkles, IconTree } from '../components/icons';
+
+/**
+ * The mark for a season.
+ *
+ * The season's mark arrives from the server as an emoji, and the season
+ * is persisted, so the value stays a string. The UI draws the mark from
+ * the season's ID instead — one icon per season, matching the rest of
+ * the app.
+ */
+const SEASON_ICON: Record<string, IconComponent> = {
+  'exam-season-2026': IconRocket,
+  'new-year-reset-2027': IconSparkles,
+  'spring-cleanup-2027': IconTree,
+};
+
+const seasonIcon = (season: { id: string } | null): IconComponent =>
+  (season && SEASON_ICON[season.id]) || IconSparkles;
 export interface WeeklyRecapProps {
   /** Cards reviewed in the last seven days. */
   cardsReviewed?: number;
@@ -53,13 +71,13 @@ export default function WeeklyRecap({
   const summary = useMemo(() => {
     const lines = [
       `My StudyWorks week (${days[0]} → ${days[6]})`,
-      `⚡ ${weekTotal} XP · level ${level} ${levelTitle}`,
-      `🃏 ${cardsReviewed} cards reviewed${accuracy ? ` at ${accuracy}% accuracy` : ''}`,
+      `${weekTotal} XP · level ${level} ${levelTitle}`,
+      `${cardsReviewed} cards reviewed${accuracy?` at ${accuracy}% accuracy` : ''}`,
     ];
-    if (minutes) lines.push(`⏳ ${minutes} minutes focused`);
-    if (streak) lines.push(`🔥 ${streak}-day streak`);
-    if (best.value > 0) lines.push(`🏆 Best day: ${best.day} (${best.value} XP)`);
-    if (season) lines.push(`${season.icon} ${season.name} — ×${season.xpMultiplier} XP`);
+    if (minutes) lines.push(`${minutes} minutes focused`);
+    if (streak) lines.push(`${streak}-day streak`);
+    if (best.value > 0) lines.push(`Best day: ${best.day} (${best.value} XP)`);
+    if (season) lines.push(`${season.name} — ×${season.xpMultiplier} XP`);
     return lines.join('\n');
   }, [days, weekTotal, level, levelTitle, cardsReviewed, accuracy, minutes, streak, best, season]);
 
@@ -75,7 +93,7 @@ export default function WeeklyRecap({
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">📊 Your week</h3>
+          <h3 className="sw-panel-title"><IconChart size={15} />Your week</h3>
           <p className="sw-panel-sub">
             {weekTotal > 0 ? `${weekTotal} XP earned in the last seven days` : 'No XP yet this week'}
           </p>
@@ -154,7 +172,10 @@ export default function WeeklyRecap({
             gap: '0.4rem',
           }}
         >
-          <span>{season.icon}</span>
+          <span>{(() => {
+            const Icon = seasonIcon(season);
+            return <Icon size={15} />;
+          })()}</span>
           <span>
             <strong style={{ color: 'var(--text)' }}>{season.name}</strong> — {season.description}
           </span>

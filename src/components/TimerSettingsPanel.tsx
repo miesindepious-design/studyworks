@@ -8,6 +8,7 @@
 
 import type { TimerSettings } from '../hooks/useTimerSettings';
 
+import { IconBell } from '../components/icons';
 interface TimerSettingsPanelProps {
   settings: TimerSettings;
   onChange: (patch: Partial<TimerSettings>) => void;
@@ -95,7 +96,7 @@ export default function TimerSettingsPanel({ settings, onChange }: TimerSettings
       {/* Sound */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
         <div>
-          <p style={{ fontWeight: 600, fontSize: '0.875rem' }}>🔔 Sound notification</p>
+          <p style={{ fontWeight: 600, fontSize: '0.875rem' }}><IconBell size={14} /> Sound notification</p>
           <p className="text-xs text-muted">Play a chime when each focus/break session ends.</p>
         </div>
         <button

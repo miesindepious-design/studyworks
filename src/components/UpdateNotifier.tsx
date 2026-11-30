@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 
+import { IconCheck, IconDownload, IconRocket } from '../components/icons';
 type State =
   | { phase: 'idle' }
   | { phase: 'checking' }
@@ -54,8 +55,8 @@ export default function UpdateNotifier() {
   if (state.phase === 'done') {
     return (
       <div style={bannerStyle('#22c55e')}>
-        <span>✅ Update installed — restart StudyWorks to use the new version.</span>
-        <button style={closeStyle} onClick={() => setDismissed(true)}>✕</button>
+        <span><IconCheck size={15} />Update installed — restart StudyWorks to use the new version.</span>
+        <button style={closeStyle} onClick={() => setDismissed(true)}></button>
       </div>
     );
   }
@@ -63,7 +64,7 @@ export default function UpdateNotifier() {
   if (state.phase === 'installing') {
     return (
       <div style={bannerStyle('var(--accent)')}>
-        <span>⬇️ Installing update…</span>
+        <span><IconDownload size={15} />Installing update…</span>
       </div>
     );
   }
@@ -73,7 +74,7 @@ export default function UpdateNotifier() {
   return (
     <div style={bannerStyle('var(--accent)')}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-        <span style={{ fontWeight: 600 }}>🚀 StudyWorks {version} is available</span>
+        <span style={{ fontWeight: 600 }}><IconRocket size={15} />StudyWorks {version} is available</span>
         {notes && <span style={{ fontSize: '0.78rem', opacity: 0.85 }}>{notes}</span>}
       </div>
       <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
@@ -92,7 +93,7 @@ export default function UpdateNotifier() {
         >
           Install now
         </button>
-        <button style={closeStyle} onClick={() => setDismissed(true)}>✕</button>
+        <button style={closeStyle} onClick={() => setDismissed(true)}></button>
       </div>
     </div>
   );

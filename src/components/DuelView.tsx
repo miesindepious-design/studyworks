@@ -17,6 +17,7 @@ import {
 } from '../api/progression';
 import { useProgression } from '../game/ProgressionContext';
 
+import { IconDuel } from '../components/icons';
 export interface DuelViewProps {
   onToast?: (message: string, type: 'success' | 'error' | 'info') => void;
   /** Fired when a duel is finished, so the app can award XP. */
@@ -99,7 +100,7 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
           res.isDraw
             ? 'A draw — nicely matched.'
             : res.iWon
-              ? '🏆 You won the duel!'
+              ? 'You won the duel!'
               : 'You lost this one. The rematch is yours to take.',
           res.iWon ? 'success' : 'info',
         );
@@ -143,7 +144,7 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
         <div className="sw-panel-head">
           <div>
             <h3 className="sw-panel-title">
-              {complete ? '🏁 Duel result' : '⚔️ Duel'} · <span style={{ fontFamily: 'monospace' }}>{active.code}</span>
+              {complete ? 'Duel result' : 'Duel'} · <span style={{ fontFamily: 'monospace' }}>{active.code}</span>
             </h3>
             <p className="sw-panel-sub">
               {active.iAmChallenger
@@ -258,7 +259,7 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">⚔️ Duels</h3>
+          <h3 className="sw-panel-title"><IconDuel size={15} />Duels</h3>
           <p className="sw-panel-sub">
             Challenge a friend to the same questions — no need to be online at the same time.
           </p>
@@ -312,7 +313,7 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
 
       {!duels.length && (
         <div className="sw-empty">
-          <div className="sw-empty-icon">⚔️</div>
+          <div className="sw-stat-tile-value"><IconDuel size={20} /></div>
           <p className="sw-empty-title">No duels yet</p>
           <p className="sw-empty-sub">
             Create one from your flashcards, play it, then send the code to a friend.

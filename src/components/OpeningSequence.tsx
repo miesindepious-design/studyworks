@@ -14,7 +14,7 @@ interface OpeningSequenceProps {
  *
  * Timeline (skippable, reduced-motion-safe):
  *   1. aurora  — a duotone aurora sweep blooms across the near-black field.
- *   2. mark    — the 📚 mark scales/rotates in with a glow ring.
+ *   2. mark    — the mark scales/rotates in with a glow ring.
  *   3. word    — the product name draws in (letter fade-up) under the mark.
  *   4. settle  — holds briefly, then crossfades out → onDone().
  *
@@ -75,7 +75,6 @@ export default function OpeningSequence({
       style={{
         position: 'fixed', inset: 0, zIndex: 9999,
         background: 'var(--bg)',
-        backgroundImage: 'var(--bg-grad)',
         display: 'flex', flexDirection: 'column',
         alignItems: 'center', justifyContent: 'center', gap: '1.4rem',
         opacity: show ? 1 : 0,
@@ -93,9 +92,7 @@ export default function OpeningSequence({
         style={{
           position: 'absolute', inset: 0,
           background:
-            'radial-gradient(600px 420px at 30% 30%, var(--accent-glow), transparent 60%),' +
-            'radial-gradient(520px 380px at 72% 68%, rgb(56 189 248 / .18), transparent 60%),' +
-            'radial-gradient(420px 320px at 50% 90%, rgb(129 140 248 / .14), transparent 60%)',
+            'radial-gradient(520px 380px at 40% 40%, var(--accent-glow), transparent 62%)',
           opacity: stage === 'done' ? 0 : stage === 'aurora' ? 1 : 0.55,
           transform: stage === 'aurora' ? 'scale(1.15)' : 'scale(1)',
           filter: 'blur(8px)',
@@ -120,7 +117,6 @@ export default function OpeningSequence({
           transition: 'transform 720ms cubic-bezier(.2,.9,.25,1), opacity 520ms ease',
         }}
       >
-        📚
         {/* Glow ring that pulses in on the mark stage */}
         <span style={{
           position: 'absolute', left: '50%', top: '50%',

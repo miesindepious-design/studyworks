@@ -388,8 +388,8 @@ describe('LobbyView — the host closing a lobby', () => {
     await act(async () => { buttonByText(container, 'Show').click(); });
     await flush();
 
-    expect(container.textContent).toContain('✕ Close lobby');
-    await act(async () => { buttonByText(container, '✕ Close lobby').click(); });
+    expect(container.textContent).toContain('Close lobby');
+    await act(async () => { buttonByText(container, 'Close lobby').click(); });
     await flush();
 
     expect(apiMock.closeLobby).toHaveBeenCalledWith(CODE);
@@ -481,7 +481,7 @@ describe('LobbyView — the host deleting a lobby', () => {
 
     expect(
       Array.from(container.querySelectorAll('button'))
-        .some(b => (b.textContent ?? '').includes('🗑 Delete')),
+        .some(b => (b.textContent ?? '').includes('Delete')),
     ).toBe(true);
 
     await act(async () => root.unmount());

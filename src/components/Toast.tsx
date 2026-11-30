@@ -1,15 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
+import { IconAlert, IconCheck, IconClose } from '../components/icons';
 interface ToastProps {
   message: string;
   type: 'success' | 'error' | 'info';
   onClose: () => void;
 }
 
-const CONFIG = {
-  success: { icon: '✅', bg: 'linear-gradient(135deg,#10b981,#059669)' },
-  error:   { icon: '❌', bg: 'linear-gradient(135deg,#ef4444,#dc2626)' },
-  info:    { icon: 'ℹ️',  bg: 'linear-gradient(135deg,#4F8CFF,#FFC531)' },
+/**
+ * The mark and the colour for each kind of message.
+ *
+ * A toast is a flat sheet of colour with one line on it — no gradient, no
+ * shadow bloom, no second hue. The distinction between success, error and
+ * information is carried by a single mark and a single flat fill.
+ */
+const CONFIG: Record<ToastProps['type'], { icon: ReactNode; bg: string }> = {
+  success: { icon: <IconCheck size={16} />, bg: '#127a4d' },
+  error:   { icon: <IconAlert size={16} />, bg: '#b3261e' },
+  info:    { icon: <IconAlert size={16} />, bg: '#1c4f8b' },
 };
 
 export default function Toast({ message, type, onClose }: ToastProps) {
@@ -31,9 +39,9 @@ export default function Toast({ message, type, onClose }: ToastProps) {
     <div style={{
       background: bg,
       color: '#fff',
-      padding: '0.75rem 1.125rem',
-      borderRadius: '0.625rem',
-      boxShadow: '0 8px 24px rgb(0 0 0 / .25)',
+      padding: '0.7rem 1rem',
+      borderRadius: 'var(--sw-r, 7px)',
+      boxShadow: '0 4px 14px rgb(0 0 0 / .18)',
       display: 'flex',
       alignItems: 'center',
       gap: '0.625rem',
@@ -45,9 +53,9 @@ export default function Toast({ message, type, onClose }: ToastProps) {
       transition: 'opacity 200ms ease, transform 200ms ease',
       cursor: 'pointer',
     }} onClick={() => { setVisible(false); setTimeout(onClose, 200); }}>
-      <span style={{ fontSize: '1rem' }}>{icon}</span>
+      <span style={{ display: 'grid', placeItems: 'center', flexShrink: 0 }}>{icon}</span>
       <span style={{ flex: 1 }}>{message}</span>
-      <span style={{ opacity: 0.7, fontSize: '0.75rem', marginLeft: '0.25rem' }}>✕</span>
+      <span style={{ opacity: 0.7, fontSize: '0.75rem', marginLeft: '0.25rem' }}><IconClose size={14} /></span>
     </div>
   );
 }

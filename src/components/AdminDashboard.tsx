@@ -239,7 +239,7 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
                         background: user.tier === 'PRO' ? 'var(--accent-soft, rgba(99,102,241,0.12))' : 'var(--surface-2)',
                         color: user.tier === 'PRO' ? 'var(--accent)' : 'var(--text-muted)',
                       }}>
-                        {user.tier === 'PRO' ? '⭐ PRO' : 'FREE'}
+                        {user.tier === 'PRO' ? 'PRO' : 'FREE'}
                       </span>
                     </td>
 
@@ -280,7 +280,7 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
                             ? 'You cannot delete your own admin account'
                             : 'Delete this account and everything in it'}
                         >
-                          {deleteLoadingId === user.id ? '…' : '🗑 Delete'}
+                          {deleteLoadingId === user.id ? '…' : 'Delete'}
                         </button>
                       </div>
                     </td>

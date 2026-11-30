@@ -47,7 +47,7 @@ import AdminDashboard from './components/AdminDashboard';
 import { NAV_ITEMS, PAGE_TITLES, type View } from './config/nav';
 import { fetchStudentProfile } from './api/ai';
 import { describeProfile } from './config/studentProfile';
-import { IconDownload, IconUpload, IconSpinner } from './components/icons';
+import { IconBell, IconCloud, IconComponent, IconDownload, IconKeyboard, IconLogout, IconMonitor, IconMoon, IconNotes, IconSpinner, IconSun, IconTarget, IconUpload } from './components/icons';
 import { ProgressionProvider } from './game/ProgressionContext';
 import LevelBadge from './components/LevelBadge';
 import LeaderboardView from './components/LeaderboardView';
@@ -68,7 +68,7 @@ type Theme = 'light' | 'dark' | 'system';
 type Tier  = 'free' | 'pro';
 
 const THEME_CYCLE: Theme[]               = ['system', 'light', 'dark'];
-const THEME_ICON:  Record<Theme, string> = { system: '💻', light: '☀️', dark: '🌙' };
+const THEME_ICON:  Record<Theme, IconComponent> = { system: IconMonitor, light: IconSun, dark: IconMoon };
 const THEME_LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
 function getSystemScheme(): 'light' | 'dark' {
@@ -91,7 +91,7 @@ function NotifBanner({ onEnable }: { onEnable: () => void }) {
       background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
       border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
     }}>
-      <span style={{ fontSize: '1.5rem', flexShrink: 0 }}>🔔</span>
+      <span style={{ fontSize: '1.5rem', flexShrink: 0 }}><IconBell size={15} /></span>
       <div style={{ flex: 1 }}>
         <p style={{ fontWeight: 700, fontSize: '0.9rem' }}>Enable reminders</p>
         <p className="text-xs text-muted">Get notified when notes and contacts are due for review, even when the tab is closed.</p>
@@ -254,7 +254,7 @@ export default function App() {
   // the user's tier server-side — re-pull sync to pick it up.
   const handleCheckoutResult = useCallback((result: 'success' | 'cancel') => {
     if (result === 'success') {
-      addToast('🎉 Payment successful! Refreshing your plan…', 'success');
+      addToast('Payment successful! Refreshing your plan…', 'success');
       doPullSync();
     } else {
       addToast('Checkout cancelled.', 'info');
@@ -316,6 +316,8 @@ export default function App() {
 
   // ── Theme (apply immediately from IDB value once loaded) ──────────────────
   const theme = (db.theme as Theme) || 'system';
+  // The theme's mark, drawn in the command palette and the theme toggle.
+  const ThemeIcon = THEME_ICON[theme];
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolveTheme(theme));
@@ -810,13 +812,13 @@ export default function App() {
         run: () => setCurrentView(item.view),
       };
     }),
-    { id: 'action-new-note', label: 'New note', icon: '📝', group: 'Actions', hint: 'N', run: () => { setCurrentView('notes'); setTimeout(() => document.querySelector<HTMLButtonElement>('button.btn-primary')?.click(), 50); } },
-    { id: 'action-review', label: 'Start flashcard review', icon: '🎯', group: 'Actions', run: () => setCurrentView('flashcards') },
-    { id: 'action-theme', label: `Toggle theme (${THEME_LABEL[theme]})`, icon: THEME_ICON[theme], group: 'Actions', run: () => cycleTheme() },
-    { id: 'action-shortcuts', label: 'Keyboard shortcuts', icon: '⌨️', group: 'Actions', run: () => setShowShortcuts(true) },
-    { id: 'action-sync', label: 'Sync now', icon: '☁️', group: 'Actions', run: () => doPullSync() },
-    { id: 'action-export', label: 'Export data (JSON)', icon: '📤', group: 'Actions', run: () => exportData() },
-    { id: 'action-signout', label: 'Sign out', icon: '↪', group: 'Actions', danger: true, run: () => handleSignOut() },
+    { id: 'action-new-note', label: 'New note', icon: <IconNotes size={16} />, group: 'Actions', hint: 'N', run: () => { setCurrentView('notes'); setTimeout(() => document.querySelector<HTMLButtonElement>('button.btn-primary')?.click(), 50); } },
+    { id: 'action-review', label: 'Start flashcard review', icon: <IconTarget size={16} />, group: 'Actions', run: () => setCurrentView('flashcards') },
+    { id: 'action-theme', label: `Toggle theme (${THEME_LABEL[theme]})`, icon: <ThemeIcon size={16} />, group: 'Actions', run: () => cycleTheme() },
+    { id: 'action-shortcuts', label: 'Keyboard shortcuts', icon: <IconKeyboard size={16} />, group: 'Actions', run: () => setShowShortcuts(true) },
+    { id: 'action-sync', label: 'Sync now', icon: <IconCloud size={16} />, group: 'Actions', run: () => doPullSync() },
+    { id: 'action-export', label: 'Export data (JSON)', icon: <IconUpload size={16} />, group: 'Actions', run: () => exportData() },
+    { id: 'action-signout', label: 'Sign out', icon: <IconLogout size={16} />, group: 'Actions', danger: true, run: () => handleSignOut() },
   ]), [theme]);
 
   const prefersReducedMotion =
@@ -889,14 +891,13 @@ export default function App() {
                 onClick={cycleTheme}
                 title={`Theme: ${THEME_LABEL[theme]} — click to cycle`}
               >
-                {THEME_ICON[theme]} <span>{THEME_LABEL[theme]}</span>
+                <ThemeIcon size={15} /> <span>{THEME_LABEL[theme]}</span>
               </button>
               <button type="button" className="sw-deck-btn sw-deck-icon" onClick={exportData} title="Export JSON">
                 <IconDownload size={14} />
               </button>
               {tier === 'pro' && (
                 <label className="sw-deck-btn sw-deck-icon" style={{ cursor: 'pointer' }} title="Import data (JSON export file)">
-                  <IconUpload size={14} />
                   <input type="file" accept=".json" onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) handleImportFile(file);
@@ -925,7 +926,7 @@ export default function App() {
           {notif.supported && notif.permission === 'default' && currentView !== 'settings' && (
             <NotifBanner onEnable={async () => {
               const result = await notif.request();
-              if (result === 'granted') addToast('🔔 Reminders enabled! You\'ll get notified when items are due.', 'success');
+              if (result === 'granted') addToast('Reminders enabled! You\'ll get notified when items are due.', 'success');
             }} />
           )}
           {currentView === 'dashboard' && (

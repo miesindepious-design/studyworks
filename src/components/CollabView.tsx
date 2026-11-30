@@ -59,6 +59,7 @@ import {
   type PresenceMember,
 } from '../utils/collab';
 
+import { IconFolder } from '../components/icons';
 export interface CollabViewProps {
   /** Join through a share link — how a study-group member arrives. */
   token?: string | null;
@@ -421,7 +422,7 @@ export default function CollabView({
                 style={{ justifyContent: 'flex-start' }}
                 onClick={() => setPickedFolderId(f.id)}
               >
-                📁 {f.name}
+                <IconFolder size={15} />{f.name}
               </button>
             ))}
           </div>
@@ -444,7 +445,7 @@ export default function CollabView({
       <header className="collab-head">
         <div className="collab-head-main">
           <div className="collab-head-title">
-            📁 {folder.folderName}
+           <IconFolder size={15} /> {folder.folderName}
             <span className={`collab-role ${folder.myRole}`}>{folder.myRole}</span>
           </div>
           <div className="collab-head-sub">

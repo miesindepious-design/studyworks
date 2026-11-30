@@ -22,11 +22,7 @@ import Ring from './Ring';
 import Reveal from './Reveal';
 import HeroDock from './HeroDock';
 import FocusDial from './FocusDial';
-import {
-  IconFlame, IconTarget, IconNotes, IconCards, IconTimer,
-  IconCrown, IconArrowRight, IconSparkles, IconLock, IconCheck,
-  IconPlay, IconPause, IconDots, IconPlus, IconArrowUpRight,
-} from './icons';
+import { IconArrowRight, IconBook, IconBot, IconBrain, IconBulb, IconCards, IconChart, IconCheck, IconClock, IconComponent, IconCrown, IconFlame, IconFolder, IconGem, IconLock, IconNotes, IconPause, IconPeople, IconPlay, IconPlus, IconQuestion, IconStar, IconTarget, IconTrophy } from './icons';
 import DailyQuests from './DailyQuests';
 import MasteryMap from './MasteryMap';
 import WeeklyRecap from './WeeklyRecap';
@@ -73,6 +69,7 @@ const PLAN_KEY = 'studyworks-plan-done';
 // ── Achievements ─────────────────────────────────────────────────────────────
 interface Achievement {
   id: string;
+  /** The achievement's mark. Stored as a KEY so it survives a save/load. */
   icon: string;
   title: string;
   description: string;
@@ -81,24 +78,49 @@ interface Achievement {
 }
 
 const ALL_ACHIEVEMENTS: Omit<Achievement, 'unlocked' | 'unlockedAt'>[] = [
-  { id: 'first_note',       icon: '📝', title: 'First Note',      description: 'Create your first note' },
-  { id: 'first_flashcard',  icon: '💡', title: 'First Flashcard', description: 'Create your first flashcard' },
-  { id: 'first_contact',    icon: '👥', title: 'First Contact',   description: 'Add your first contact' },
-  { id: 'streak_7',         icon: '🔥', title: '7-Day Streak',    description: 'Maintain a 7-day study streak' },
-  { id: 'streak_30',        icon: '🏆', title: '30-Day Streak',   description: 'Maintain a 30-day study streak' },
-  { id: 'reviews_100',      icon: '⭐', title: 'Centurion',       description: 'Complete 100 reviews' },
-  { id: 'reviews_500',      icon: '🌟', title: 'Master Reviewer', description: 'Complete 500 reviews' },
-  { id: 'notes_10',         icon: '📚', title: 'Note Taker',      description: 'Create 10 notes' },
-  { id: 'flashcards_50',    icon: '🧠', title: 'Flashcard Pro',   description: 'Create 50 flashcards' },
-  { id: 'ai_first',         icon: '🤖', title: 'AI Explorer',     description: 'Generate your first AI insight' },
-  { id: 'folder_organizer', icon: '📁', title: 'Organizer',       description: 'Create 3 folders' },
-  { id: 'practice_20',      icon: '❓', title: 'Quiz Taker',      description: 'Complete 20 practice questions' },
+  { id: 'first_note',       icon: 'notes',    title: 'First Note',      description: 'Create your first note' },
+  { id: 'first_flashcard',  icon: 'bulb',     title: 'First Flashcard', description: 'Create your first flashcard' },
+  { id: 'first_contact',    icon: 'people',   title: 'First Contact',   description: 'Add your first contact' },
+  { id: 'streak_7',         icon: 'flame',    title: '7-Day Streak',    description: 'Maintain a 7-day study streak' },
+  { id: 'streak_30',        icon: 'trophy',   title: '30-Day Streak',   description: 'Maintain a 30-day study streak' },
+  { id: 'reviews_100',      icon: 'star',     title: 'Centurion',       description: 'Complete 100 reviews' },
+  { id: 'reviews_500',      icon: 'star',     title: 'Master Reviewer', description: 'Complete 500 reviews' },
+  { id: 'notes_10',         icon: 'book',     title: 'Note Taker',      description: 'Create 10 notes' },
+  { id: 'flashcards_50',    icon: 'brain',    title: 'Flashcard Pro',   description: 'Create 50 flashcards' },
+  { id: 'ai_first',         icon: 'bot',      title: 'AI Explorer',     description: 'Generate your first AI insight' },
+  { id: 'folder_organizer', icon: 'folder',   title: 'Organizer',       description: 'Create 3 folders' },
+  { id: 'practice_20',      icon: 'question', title: 'Quiz Taker',      description: 'Complete 20 practice questions' },
 ];
+
+/**
+ * The mark for each achievement, by key.
+ *
+ * The achievement list is saved to localStorage, so the mark is stored as
+ * a KEY rather than a component — a function cannot be serialised. The
+ * component is looked up here, at the point of use.
+ */
+const ACHIEVEMENT_ICON: Record<string, IconComponent> = {
+  notes: IconNotes, bulb: IconBulb, people: IconPeople, flame: IconFlame,
+  trophy: IconTrophy, star: IconStar, book: IconBook, brain: IconBrain,
+  bot: IconBot, folder: IconFolder, question: IconQuestion,
+};
 
 function loadAchievements(): Achievement[] {
   try {
     const raw = localStorage.getItem(ACHIEVEMENTS_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      // The saved list holds only the unlock state. The definitions are
+      // merged over it, so a renamed achievement (or a new one) always
+      // shows its current title, description and mark.
+      const saved = JSON.parse(raw) as (Omit<Achievement, 'icon'> & { icon?: string })[];
+      const byId = new Map(saved.map(s => [s.id, s]));
+      return ALL_ACHIEVEMENTS.map(a => {
+        const s = byId.get(a.id);
+        return s
+          ? { ...a, unlocked: !!s.unlocked, unlockedAt: s.unlockedAt }
+          : { ...a, unlocked: false };
+      });
+    }
   } catch {}
   return ALL_ACHIEVEMENTS.map(a => ({ ...a, unlocked: false }));
 }
@@ -421,12 +443,12 @@ export default function Dashboard({
   }, [streak.dailyCounts]);
 
   const statRows = useMemo(() => [
-    { icon: <IconFlame size={16} />, label: 'day streak', value: streak.currentStreak, view: 'flashcards', delta: streakDelta },
-    { icon: <IconNotes size={16} />, label: 'notes', value: notes.length, view: 'notes',
+    { icon: IconFlame, label: 'day streak', value: streak.currentStreak, view: 'flashcards', delta: streakDelta },
+    { icon: IconNotes, label: 'notes', value: notes.length, view: 'notes',
       delta: getTrend(countUpdatedThisWeek(notes as { updatedAt: Date }[]), countUpdatedLastWeek(notes as { updatedAt: Date }[])) },
-    { icon: <IconCards size={16} />, label: 'cards', value: flashcards.length, view: 'flashcards',
+    { icon: IconCards, label: 'cards', value: flashcards.length, view: 'flashcards',
       delta: getTrend(countUpdatedThisWeek(flashcards as { updatedAt: Date }[]), countUpdatedLastWeek(flashcards as { updatedAt: Date }[])) },
-    { icon: <IconTimer size={16} />, label: 'focused', value: `${todaysStudyMinutes}m`, view: 'timer',
+    { icon: IconClock, label: 'focused', value: `${todaysStudyMinutes}m`, view: 'timer',
       delta: { direction: 'neutral' as const, percent: 0 } },
   ], [streak, streakDelta, notes, flashcards, todaysStudyMinutes]);
 
@@ -627,18 +649,18 @@ export default function Dashboard({
 
   // ── Quick tips ────────────────────────────────────────────────────────────
   const quickTips = useMemo(() => {
-    const tips: { icon: string; title: string; body: string; action?: () => void }[] = [];
-    if (notes.length === 0) tips.push({ icon: '📝', title: 'Make it a small start', body: 'Create your first note — a single line is enough to begin.', action: () => setCurrentView('notes') });
-    if (contacts.length === 0) tips.push({ icon: '👥', title: 'Recall, then review', body: 'Active recall beats re-reading every time.', action: () => setCurrentView('contacts') });
-    if (flashcards.length === 0) tips.push({ icon: '💡', title: 'Turn notes into cards', body: 'Cards surface knowledge right before you forget it.', action: () => setCurrentView('flashcards') });
-    if (!aiReady) tips.push({ icon: '🤖', title: 'Set up AI once', body: 'Summaries, Q&A and smart insights in a single click.', action: () => setCurrentView('settings') });
-    if (streak.currentStreak === 0 && streak.totalReviews > 0) tips.push({ icon: '🔥', title: 'Restart the streak', body: 'One focused session today brings it back.', action: () => setCurrentView('flashcards') });
-    if (streak.currentStreak >= 7 && streak.currentStreak < 30) tips.push({ icon: '🏆', title: 'Keep the run alive', body: 'You are close to the 30-day badge — don’t break the chain.', action: () => setCurrentView('flashcards') });
-    if (tier === 'free') tips.push({ icon: '💎', title: 'Unlock more room', body: 'Pro removes the item cap and unlocks AI.', action: () => setCurrentView('pricing') });
+    const tips: { icon: IconComponent; title: string; body: string; action?: () => void }[] = [];
+    if (notes.length === 0) tips.push({ icon: IconNotes, title: 'Create your first note', body: 'One line is enough to start.', action: () => setCurrentView('notes') });
+    if (contacts.length === 0) tips.push({ icon: IconPeople, title: 'Add a contact', body: 'Keep professors and classmates in one place.', action: () => setCurrentView('contacts') });
+    if (flashcards.length === 0) tips.push({ icon: IconBulb, title: 'Make cards from a note', body: 'Cards bring a topic back right before you forget it.', action: () => setCurrentView('flashcards') });
+    if (!aiReady) tips.push({ icon: IconBot, title: 'Connect an AI provider', body: 'Summaries, Q&A and card generation need a key.', action: () => setCurrentView('settings') });
+    if (streak.currentStreak === 0 && streak.totalReviews > 0) tips.push({ icon: IconFlame, title: 'Start your streak again', body: 'One review today restarts the count.', action: () => setCurrentView('flashcards') });
+    if (streak.currentStreak >= 7 && streak.currentStreak < 30) tips.push({ icon: IconTrophy, title: 'Keep your streak going', body: 'You are 2 days from the 30-day mark.', action: () => setCurrentView('flashcards') });
+    if (tier === 'free') tips.push({ icon: IconGem, title: 'Pro removes the item cap', body: 'It also turns on the AI features.', action: () => setCurrentView('pricing') });
     if (tips.length === 0) {
-      tips.push({ icon: '🧠', title: 'Spaced review wins', body: 'Come back tomorrow — the gap is what builds memory.' });
-      tips.push({ icon: '⏰', title: 'Set revisit reminders', body: 'Small nudges keep material warm.' });
-      tips.push({ icon: '📊', title: 'Check your insights', body: 'Your weekly digest shows where to aim next.' });
+      tips.push({ icon: IconBrain, title: 'Review again tomorrow', body: 'The gap between reviews is what builds memory.' });
+      tips.push({ icon: IconClock, title: 'Set a revisit reminder', body: 'A date on a note brings it back later.' });
+      tips.push({ icon: IconChart, title: 'Read your weekly insights', body: 'The digest shows where to aim next.' });
     }
     return tips.slice(0, 3);
   }, [notes.length, contacts.length, flashcards.length, aiReady, streak.currentStreak, streak.totalReviews, tier, setCurrentView]);
@@ -670,11 +692,13 @@ export default function Dashboard({
         <div className="sw-masthead-text">
           <p className="sw-masthead-date">{todayLabel.toUpperCase()}</p>
           <h1 className="sw-masthead-title">
-            Less noise.<span className="sw-masthead-em"> More knowledge.</span>
+            {displayName ? `${greeting}, ${displayName}.` : `${greeting}.`}
           </h1>
           <p className="sw-masthead-sub">
-            {displayName ? `${greeting}, ${displayName}. ` : ''}
-            Your space to think clearly, learn deeply, and keep moving.
+            {subjectDueCards > 0
+              ? `${subjectDueCards} flashcard${subjectDueCards === 1 ? '' : 's'} are due for review.`
+              : 'Nothing is due for review right now.'}
+            {dueFlashcards > 0 && ` ${dueFlashcards} card${dueFlashcards === 1 ? '' : 's'} in total are waiting.`}
           </p>
         </div>
         <div className="sw-masthead-meta">
@@ -684,7 +708,6 @@ export default function Dashboard({
           <span className="sw-chip">{tier === 'pro' ? 'Pro plan' : 'Free plan'}</span>
           <span className="sw-chip">{totalItems} items</span>
           <span className="sw-streak-pill">
-            <IconFlame size={15} />
             {streak.currentStreak}-day study streak
           </span>
         </div>
@@ -693,13 +716,13 @@ export default function Dashboard({
       {/* ── Focus room + weekly rhythm ─────────────────────────────────── */}
       <section className="sw-grid sw-grid-main-side">
 
-        {/* The focus room — a live Pomodoro dial */}
+        {/* Focus session — a live Pomodoro dial */}
         <div className="sw-focus-room">
           <div className="sw-focus-copy">
-            <p className="sw-focus-label">The focus room</p>
+            <p className="sw-focus-label">Focus session</p>
             <h2 className="sw-focus-title">One thing at a time.</h2>
             <p className="sw-focus-desc">
-              A clear mind starts with a single session. Put everything else on pause.
+              Everything else is paused while the timer runs.
             </p>
 
             <div className="sw-focus-controls">
@@ -744,14 +767,14 @@ export default function Dashboard({
             </span>
           </FocusDial>
 
-          <p className="sw-focus-foot">Breathe in. Settle in.</p>
+          <p className="sw-focus-foot">25 minutes of work, then a 5-minute break.</p>
         </div>
 
         {/* Weekly rhythm */}
         <div className="sw-rhythm">
           <div className="sw-rhythm-head">
-            <span className="sw-rhythm-title">Your weekly rhythm</span>
-            <span className="sw-rhythm-more" aria-hidden="true"><IconDots size={18} /></span>
+            <span className="sw-rhythm-title">Reviews this week</span>
+            <span className="sw-rhythm-more" aria-hidden="true"></span>
           </div>
 
           <div className="sw-rhythm-value-row">
@@ -794,7 +817,11 @@ export default function Dashboard({
           </div>
 
           <div className="sw-rhythm-foot">
-            <span className="sw-rhythm-note">Your time is adding up.</span>
+            <span className="sw-rhythm-note">
+              {weekTotals.thisWeek > 0
+                ? `${weekTotals.thisWeek} reviewed in the last 7 days`
+                : 'Review a card to start your week'}
+            </span>
             <span className="sw-rhythm-best">Best · {bestDayLabel}</span>
           </div>
         </div>
@@ -839,7 +866,7 @@ export default function Dashboard({
                 >
                   <div className="sw-subject-top">
                     <span className="sw-subject-code">{s.code}</span>
-                    <span className="sw-subject-open" aria-hidden="true"><IconArrowUpRight size={15} /></span>
+                    <span className="sw-subject-open" aria-hidden="true"></span>
                   </div>
                   <span className="sw-subject-name">{s.name}</span>
                   <span className="sw-subject-meta">
@@ -865,7 +892,11 @@ export default function Dashboard({
             <span className="sw-plan-title">Today&rsquo;s plan</span>
             <span className="sw-plan-count">{planDoneCount} / {planItems.length}</span>
           </div>
-          <p className="sw-plan-sub">A little structure goes a long way.</p>
+          <p className="sw-plan-sub">
+            {planItems.length > 0
+              ? `${planDoneCount} of ${planItems.length} done today.`
+              : 'No tasks yet for today.'}
+          </p>
 
           <div className="sw-plan-list">
             {planItems.map(item => {
@@ -911,12 +942,12 @@ export default function Dashboard({
           <div className="sw-recall-card front">Recall</div>
         </div>
         <div className="sw-recall-copy">
-          <p className="sw-recall-label">Keep it fresh</p>
-          <h2 className="sw-recall-title">A little recall. A lasting memory.</h2>
+          <p className="sw-recall-label">Review</p>
+          <h2 className="sw-recall-title">{subjectDueCards > 0 ? `${subjectDueCards} cards ready to review.` : 'Nothing due right now.'}</h2>
           <p className="sw-recall-sub">
             {subjectDueCards > 0
-              ? `${subjectDueCards} flashcard${subjectDueCards === 1 ? '' : 's'} are ready for a quick review.`
-              : 'Nothing is due right now — a good moment to look over your notes.'}
+              ? `About ${reviewMinutes} minute${reviewMinutes === 1 ? '' : 's'} of work.`
+              : 'A good moment to look over your notes instead.'}
           </p>
         </div>
         <div className="sw-recall-actions">
@@ -1011,11 +1042,11 @@ export default function Dashboard({
           </div>
         </Reveal>
 
-        {/* Keep it going */}
+        {/* Current streak */}
         <Reveal fill delay={70}>
           <div className="sw-panel">
             <div className="sw-panel-head">
-              <div className="sw-panel-title">Keep it going</div>
+              <div className="sw-panel-title">Current streak</div>
               <IconFlame size={16} style={{ color: 'var(--sw-accent)' }} />
             </div>
             <div className="sw-row" style={{ gap: 16 }}>
@@ -1031,7 +1062,7 @@ export default function Dashboard({
               </Ring>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <p className="sw-tip-title">Current streak</p>
-                <p className="sw-tip-body">A little, every day.</p>
+                <p className="sw-tip-body">Days in a row with at least one review.</p>
               </div>
             </div>
             <div style={{ marginTop: 'auto', paddingTop: 14 }}>
@@ -1157,15 +1188,20 @@ export default function Dashboard({
               className="sw-grid"
               style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))', gap: 14 }}
             >
-              {(achievementsCollapsed ? achievements.slice(0, 4) : achievements.slice(0, 6)).map(a => (
+              {(achievementsCollapsed ? achievements.slice(0, 4) : achievements.slice(0, 6)).map(a => {
+                const AchievementIcon = ACHIEVEMENT_ICON[a.icon] ?? IconStar;
+                return (
                 <div key={a.id} className={`sw-ach${a.unlocked ? '' : ' locked'}`}>
                   <div className="sw-ach-icon">
-                    {a.unlocked ? a.icon : <IconLock size={15} />}
+                    {a.unlocked
+                      ? <AchievementIcon size={15} />
+                      : <IconLock size={15} />}
                   </div>
                   <div className="sw-ach-name">{a.unlocked ? a.title : 'Locked'}</div>
                   {!a.unlocked && <div className="sw-ach-note">{a.description}</div>}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </Reveal>
@@ -1176,7 +1212,7 @@ export default function Dashboard({
         {statRows.map((s, i) => (
           <Reveal key={s.label} fill delay={i * 60}>
             <StatTile
-              icon={s.icon}
+              icon={<s.icon size={16} />}
               label={s.label}
               value={s.value}
               delta={s.delta}
@@ -1196,7 +1232,7 @@ export default function Dashboard({
                 <span className="sw-alert-title">{dueFlashcards} card{dueFlashcards > 1 ? 's are' : ' is'} due for review</span>
                 <span className="sw-alert-sub">Keep your spaced repetition streak alive</span>
               </span>
-              <span className="sw-alert-action">Review <IconArrowRight size={12} /></span>
+              <span className="sw-alert-action">Review </span>
             </button>
           )}
           {overdueContacts > 0 ? (
@@ -1208,20 +1244,20 @@ export default function Dashboard({
                 <span className="sw-alert-title">{overdueContacts} reminder{overdueContacts > 1 ? 's are' : ' is'} overdue</span>
                 <span className="sw-alert-sub">People you said you would follow up with</span>
               </span>
-              <span className="sw-alert-action">Open <IconArrowRight size={12} /></span>
+              <span className="sw-alert-action">Open </span>
             </button>
           ) : aiReady ? (
             <button type="button" className="sw-alert info" onClick={() => setCurrentView('tutor')}>
-              <span className="sw-alert-icon"><IconSparkles size={16} /></span>
+              <span className="sw-alert-icon"><IconTarget size={16} /></span>
               <span className="sw-alert-body">
                 <span className="sw-alert-title">Your AI tutor has new suggestions</span>
                 <span className="sw-alert-sub">{aiProvider === 'gemini' ? 'Gemini' : 'OpenAI'} is ready when you are</span>
               </span>
-              <span className="sw-alert-action">Explore <IconArrowRight size={12} /></span>
+              <span className="sw-alert-action">Explore </span>
             </button>
           ) : (
             <button type="button" className="sw-alert info" onClick={() => setCurrentView('settings')}>
-              <span className="sw-alert-icon"><IconSparkles size={16} /></span>
+              <span className="sw-alert-icon"><IconTarget size={16} /></span>
               <span className="sw-alert-body">
                 <span className="sw-alert-title">Connect an AI provider</span>
                 <span className="sw-alert-sub">Summaries, Q&amp;A and smart insights in one click</span>
@@ -1265,7 +1301,7 @@ export default function Dashboard({
                 </p>
                 <p className="sw-promo-sub">
                   {trialDaysLeft > 0
-                    ? 'Keep every feature unlocked while your trial runs.'
+                    ? 'Every feature is available while your trial runs.'
                     : 'Unlimited items, AI insights and spaced repetition.'}
                 </p>
               </div>
@@ -1386,8 +1422,8 @@ export default function Dashboard({
               </div>
               {!aiReady ? (
                 <div className="sw-empty">
-                  <div className="sw-empty-icon"><IconSparkles size={20} /></div>
-                  <div className="sw-empty-title">Connect AI for insights</div>
+                  <div className="sw-empty-icon"><IconNotes size={20} /></div>
+                  <div className="sw-empty-title">Connect an AI provider</div>
                   <div className="sw-empty-sub">A weekly digest of what to study next</div>
                   <button
                     type="button"
@@ -1395,7 +1431,7 @@ export default function Dashboard({
                     style={{ marginTop: 12 }}
                     onClick={() => setCurrentView('settings')}
                   >
-                    Set up AI
+                    Connect AI
                   </button>
                 </div>
               ) : (
@@ -1445,20 +1481,23 @@ export default function Dashboard({
                 <div className="sw-panel-title">Quick Tips</div>
               </div>
               <div>
-                {quickTips.map((tip, i) => (
+                {quickTips.map((tip) => {
+                  const TipIcon = tip.icon;
+                  return (
                   <div
                     key={tip.title}
                     className="sw-tip"
                     onClick={tip.action}
                     style={{ cursor: tip.action ? 'pointer' : 'default' }}
                   >
-                    <span className="sw-tip-num">{i + 1}</span>
+                    <span className="sw-tip-num"><TipIcon size={13} /></span>
                     <div>
                       <div className="sw-tip-title">{tip.title}</div>
                       <div className="sw-tip-body">{tip.body}</div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </Reveal>

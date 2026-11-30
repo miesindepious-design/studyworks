@@ -17,6 +17,7 @@ import {
   SPEECH_RATES, SPEECH_SPEED_LABELS, type SpeechSpeed,
 } from '../utils/speech';
 
+import { IconAlert, IconBrain, IconCap, IconChat, IconCheck, IconClose, IconCompass, IconComponent, IconFile, IconGrid, IconImage, IconLink, IconMaximize, IconMic, IconNotes, IconPlay, IconSearch, IconShield, IconSparkles, IconStar, IconTarget, IconVolume } from '../components/icons';
 // ── Sources panel ─────────────────────────────────────────────────────────────
 // Collapsible list of web sources cited in a tutor reply.
 // Only rendered when the reply actually used web search.
@@ -37,7 +38,7 @@ function TutorSourcesPanel({ sources }: { sources: TutorSource[] }) {
         style={{ padding: '0.2rem 0.4rem', fontSize: '0.78rem', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
         aria-expanded={open}
       >
-        <span>🔗</span>
+        <span><IconLink size={15} /></span>
         <span>Sources ({sources.length})</span>
         <span style={{ fontSize: '0.65rem', opacity: 0.7 }}>{open ? '▲' : '▼'}</span>
       </button>
@@ -627,7 +628,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     const effectiveTopic = payloadTopic || topic.trim();
     if (!effectiveTopic) { addToast('Enter a topic first.', 'info'); return; }
     if (!unlocked) {
-      addToast('Connect your free AI Studio key in Settings to unlock the AI Tutor.', 'info');
+      addToast('Connect your free AI Studio key in Settings to use the AI Tutor.', 'info');
       setCurrentView('settings');
       return;
     }
@@ -1041,7 +1042,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     <div className="sw-tutor-ask">
       <input
         className="input"
-        placeholder={listening ? '🎙️ Listening…' : 'Type a topic to learn…'}
+        placeholder={listening ? 'Listening…' : 'Type a topic to learn…'}
         value={topic}
         onChange={e => setTopic(e.target.value)}
         onKeyDown={e => e.key === 'Enter' && send('lesson')}
@@ -1054,7 +1055,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         title={listening ? 'Listening for your voice…' : 'Speak your topic'}
         style={listening ? { animation: 'pulse 1.2s infinite ease-in-out' } : undefined}
       >
-        {listening ? '🔴' : '🎙️'}
+        {listening ? <IconAlert size={16} /> : <IconMic size={16} />}
       </button>
       <button className="btn btn-primary" onClick={() => send('lesson')} disabled={loading}>
         {loading ? 'Teaching…' : 'Teach me'}
@@ -1073,7 +1074,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         }
         aria-pressed={voiceMode}
       >
-        {voiceMode ? '🔊 Voice on' : '🔈 Voice off'}
+        {voiceMode ? 'Voice on' : 'Voice off'}
       </button>
 
       {voices.length > 0 && (
@@ -1105,7 +1106,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             title="Hear this voice"
             aria-label="Preview voice"
           >
-            {speaking ? '🔊' : '▶'}
+            {speaking ? <IconVolume size={16} /> : <IconPlay size={16} />}
           </button>
 
           <select
@@ -1126,8 +1127,8 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         </>
       )}
 
-      {speaking && <span className="text-xs text-muted">🗣️ Tutor is speaking…</span>}
-      {listening && <span className="text-xs text-muted">🎙️ Listening — say what you don't understand…</span>}
+      {speaking && <span className="text-xs text-muted"><IconChat size={15} />Tutor is speaking…</span>}
+      {listening && <span className="text-xs text-muted"><IconMic size={15} /> Listening — say what you don't understand…</span>}
     </div>
   );
 
@@ -1135,7 +1136,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
   const modeControls = (
     <div className="sw-tutor-modes">
       <button className="btn btn-secondary btn-sm" onClick={() => send('simpler')} disabled={loading || !latestResponse}>Simpler</button>
-      <button className="btn btn-secondary btn-sm" onClick={() => send('deeper')} disabled={loading || !latestResponse}>Dive deeper</button>
+      <button className="btn btn-secondary btn-sm" onClick={() => send('deeper')} disabled={loading || !latestResponse}>Go further</button>
       <button className="btn btn-secondary btn-sm" onClick={() => send('quiz')} disabled={loading || !latestResponse}>Test me</button>
       <button
         className={`btn btn-sm ${socraticActive ? 'btn-primary' : 'btn-secondary'}`}
@@ -1143,11 +1144,11 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         disabled={loading || !(topic.trim() || activeTopic)}
         title="The tutor asks you questions instead of telling you the answer — you work it out"
       >
-        🧭 {socraticActive ? 'Socratic on' : 'Socratic'}
+        <IconCompass size={14} /> {socraticActive ? 'Socratic on' : 'Socratic'}
       </button>
       {activeTopic && (
         <button className="btn btn-ghost btn-sm" onClick={() => setShowDocDialog(true)} disabled={saving || loading}>
-          {saving ? 'Saving…' : '📄 Save as document'}
+          {saving ? 'Saving…' : <IconFile size={15} />}
         </button>
       )}
     </div>
@@ -1168,15 +1169,14 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
           <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700 }}>
-            🧭 Socratic session{socraticTopic ? ` — ${socraticTopic}` : ''}
+           <IconCompass size={15} /> Socratic session{socraticTopic ? ` — ${socraticTopic}` : ''}
           </h4>
           <button
             className="btn btn-ghost btn-sm"
             onClick={() => { setSocraticActive(false); setSocraticAnswer(''); }}
             title="Leave the Socratic session — the transcript stays"
           >
-            ✕
-          </button>
+            </button>
         </div>
         <p className="text-xs text-muted" style={{ margin: '0.4rem 0 0.75rem' }}>
           The tutor asks, you answer. It will not hand you the answer — that is the
@@ -1208,7 +1208,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             onClick={sendSocraticAnswer}
             disabled={loading || !socraticAnswer.trim()}
           >
-            {loading && searching ? '🔍 Searching…' : loading ? 'Thinking…' : 'Answer'}
+            {loading && searching ? 'Searching…' : loading ? 'Thinking…' : 'Answer'}
           </button>
         </div>
       </div>
@@ -1233,10 +1233,10 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     });
     const recommendation = chooseDocFormat(context);
 
-    const options: { format: GeneratedDocFormat; label: string; hint: string }[] = [
-      { format: 'docx', label: '📘 Word', hint: 'A handout you can edit and print.' },
-      { format: 'pdf', label: '📕 PDF', hint: 'A worksheet to work through on paper.' },
-      { format: 'pptx', label: '📙 Slides', hint: 'A deck to present or revise from.' },
+    const options: { format: GeneratedDocFormat; icon: IconComponent; label: string; hint: string }[] = [
+      { format: 'docx', icon: IconNotes, label: 'Word', hint: 'A handout you can edit and print.' },
+      { format: 'pdf', icon: IconFile, label: 'PDF', hint: 'A worksheet to work through on paper.' },
+      { format: 'pptx', icon: IconGrid, label: 'Slides', hint: 'A deck to present or revise from.' },
     ];
 
     return (
@@ -1246,7 +1246,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
           <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700 }}>Save “{activeTopic}” as a document</h4>
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowDocDialog(false)}>✕</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setShowDocDialog(false)}><IconClose size={15} /></button>
         </div>
         <p className="text-xs text-muted" style={{ margin: '0.4rem 0 0.75rem' }}>
           {recommendation.reason} The document is downloaded and linked to the note.
@@ -1266,7 +1266,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
               onClick={() => saveAsDocument(o.format)}
               disabled={saving}
             >
-              <span>{o.label}{o.format === recommendation.format ? ' ★' : ''}</span>
+              <span><o.icon size={15} />{o.label}{o.format === recommendation.format ? <IconStar size={13} /> : null}</span>
               <span className="text-xs" style={{ opacity: 0.75 }}>{o.hint}</span>
             </button>
           ))}
@@ -1283,7 +1283,9 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     if (displayedHistory.length === 0 && !loading) {
       return (
         <div className="card empty-state" style={{ padding: '3rem 2rem' }}>
-          <div className="empty-state-icon">{isTyping ? (searching ? '🔍' : '🤔') : '🎓'}</div>
+          <div className="empty-state-icon">
+            {isTyping ? (searching ? <IconSearch size={26} /> : <IconBrain size={26} />) : <IconCap size={26} />}
+          </div>
           <h3>{isTyping ? (searching ? 'Searching the web…' : 'Thinking...') : 'Start a lesson'}</h3>
           <p>Enter any topic above and press <strong>Teach me</strong> to begin. Try "Cell division" or "Supply and demand".<br />
             You can also drop a document below — the tutor reads it and shows you the points you must know.</p>
@@ -1312,7 +1314,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
             <span className="card-title" style={{ fontSize: '0.95rem' }}>{turn.topic}</span>
             {turn.fromDocument ? (
-              <span className="tag info">📄 Document briefing</span>
+              <span className="tag info"><IconFile size={15} />Document briefing</span>
             ) : (
               <span className="tag" style={{ textTransform: 'capitalize' }}>{turn.mode}</span>
             )}
@@ -1329,7 +1331,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             an "I don't understand this part" follow-up. */}
         {turn.followUp && (turn.followUp.quote || turn.followUp.note) && (
           <div className="sw-tutor-asked">
-            <span className="sw-tutor-asked-label">🤔 You asked about:</span>
+            <span className="sw-tutor-asked-label"><IconBrain size={15} />You asked:</span>
             {turn.followUp.quote && <blockquote>“{turn.followUp.quote}”</blockquote>}
             {turn.followUp.note && <p>{turn.followUp.note}</p>}
           </div>
@@ -1345,7 +1347,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
                 question nobody answered. */}
             {turn.mode === 'socratic' && turn.question && (
               <div className="sw-tutor-asked">
-                <span className="sw-tutor-asked-label">🧭 You answered:</span>
+                <span className="sw-tutor-asked-label"><IconCompass size={15} />You answered:</span>
                 <p>{turn.question}</p>
               </div>
             )}
@@ -1378,7 +1380,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
               })}
               title="Ask the tutor to draw a diagram of this topic"
             >
-              🖼️ Show me a diagram
+             <IconImage size={15} /> Show me a diagram
             </button>
             <button
               className="btn btn-secondary btn-sm"
@@ -1396,7 +1398,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
               }}
               title="Point at the part you don't understand and get a focused explanation"
             >
-              🤔 I don't understand a part
+             <IconBrain size={15} /> I don't understand a part
             </button>
           </div>
         )}
@@ -1440,7 +1442,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
                   });
                 }}
               >
-                🎯 Explain this part
+               <IconTarget size={15} /> Explain this part
               </button>
             </div>
           </div>
@@ -1479,12 +1481,12 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
               }}
               title="Turn this question and the tutor's explanation into a flashcard"
             >
-              🩹 Save as flashcard
+             <IconShield size={15} /> Save as flashcard
             </button>
           </div>
         )}
         {turn.mode === 'quiz' && turn.question && savedThisTurn && (
-          <p className="text-xs text-muted" style={{ marginTop: '0.5rem' }}>✓ Saved to your deck</p>
+          <p className="text-xs text-muted" style={{ marginTop: '0.5rem' }}><IconCheck size={13} /> Saved to your deck</p>
         )}
       </div>
       );
@@ -1508,7 +1510,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
           onClick={() => setFullscreen(false)}
           title="Exit full screen (Esc)"
         >
-          ⛶ Exit full screen
+          <IconMaximize size={14} /> Exit full screen
         </button>
       </div>
       <div className="sw-tutor-fs-ask">
@@ -1523,7 +1525,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         {loading && history.length > 0 && (
           <div className="card animate-in" style={{ padding: '1rem 1.2rem', display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-2)', fontSize: '0.88rem' }}>
             <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
-            {searching ? '🔍 Searching the web…' : 'Thinking…'}
+            {searching ? 'Searching the web…' : 'Thinking…'}
           </div>
         )}
       </div>
@@ -1541,7 +1543,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             notes and get the important points pulled out for you.
           </p>
         </div>
-        <span className="tag">{tier === 'pro' ? '⭐ Pro' : unlocked ? '🔑 Your key' : 'Free'}</span>
+        <span className="tag">{tier === 'pro' ? 'Pro' : unlocked ? 'Your key' : 'Free'}</span>
       </div>
 
       <div className="sw-tutor-layout">
@@ -1575,7 +1577,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
           {activeTopic && (
             <div style={{ marginTop: '1rem' }}>
               <button className="btn btn-secondary btn-sm" style={{ width: '100%' }} onClick={startNewTopic}>
-                ✨ New topic
+                <IconSparkles size={15} />New topic
               </button>
             </div>
           )}
@@ -1670,14 +1672,14 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             onClick={() => setFullscreen(true)}
             title="View in full screen"
           >
-            ⛶ Full screen
+            <IconMaximize size={14} /> Full screen
           </button>
         </div>
         {historyList}
         {loading && history.length > 0 && (
           <div className="card animate-in" style={{ padding: '1rem 1.2rem', display: 'flex', alignItems: 'center', gap: '0.6rem', color: 'var(--text-2)', fontSize: '0.88rem' }}>
             <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
-            {searching ? '🔍 Searching the web…' : 'Thinking…'}
+            {searching ? <IconSearch size={15} /> : 'Thinking…'}
           </div>
         )}
       </div>

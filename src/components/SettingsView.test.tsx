@@ -50,20 +50,38 @@ function renderSettings() {
   );
 }
 
-/** Count non-overlapping occurrences of a literal in the rendered markup. */
+/**
+ * Count non-overlapping occurrences of a literal in the rendered markup.
+ *
+ * Icon markup is removed first, so a heading that carries an icon before
+ * its text still counts as one occurrence of that text. Only the icon
+ * elements are stripped — the rest of the markup is left alone, so a
+ * count of a class name still works.
+ */
 function count(haystack: string, needle: string): number {
+  const text = haystack.replace(/<svg[\s\S]*?<\/svg>/g, '');
   let n = 0;
-  let i = haystack.indexOf(needle);
+  let i = text.indexOf(needle);
   while (i !== -1) {
     n += 1;
-    i = haystack.indexOf(needle, i + needle.length);
+    i = text.indexOf(needle, i + needle.length);
   }
   return n;
 }
 
-/** Every card heading on the page, in render order. */
+/**
+ * Every card heading on the page, in render order.
+ *
+ * A heading may carry an icon before its text, so the markup between the
+ * class and the closing tag is stripped of tags before the text is read.
+ */
 function cardTitles(html: string): string[] {
-  return [...html.matchAll(/class="card-title">([^<]*)</g)].map(m => m[1]);
+  return [...html.matchAll(/class="card-title">([\s\S]*?)<\/span>/g)]
+    .map(m => m[1]
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&amp;/g, '&')
+      .trim());
 }
 
 describe('Settings page — no feature repeats itself', () => {
@@ -77,20 +95,20 @@ describe('Settings page — no feature repeats itself', () => {
     // third, then the full-width AI card, the sharing trio, and the data
     // band.
     expect(titles).toEqual([
-      '🎓 Student Profile',
-      '⏱️ Study Timer',
-      '🎯 Daily goal',
-      '🧱 Daily Limits',
-      '🔔 Notifications &amp; Reminders',
-      '📬 Weekly digest',
-      '🎨 Appearance',
-      '📱 Install App',
-      '⌨️ Keyboard Shortcuts',
-      '🤖 AI Features',
-      '🔗 Folder Sharing',
-      '📧 Save by Email',
-      '💬 Contact Support',
-      '💾 Data &amp; Storage',
+      'Student Profile',
+      'Study Timer',
+      'Daily goal',
+      'Daily Limits',
+      'Notifications & Reminders',
+      'Weekly digest',
+      'Appearance',
+      'Install App',
+      'Keyboard Shortcuts',
+      'AI Features',
+      'Folder Sharing',
+      'Save by Email',
+      'Contact Support',
+      'Data & Storage',
     ]);
   });
 

@@ -6,6 +6,7 @@ import {
 import { extractTextFromFile } from '../utils/extractText';
 import { formatBytes } from './TutorDocuments';
 
+import { IconBook, IconBrain, IconComponent, IconDownload, IconDuel, IconFile, IconGlobe, IconGrid, IconImage, IconNotes, IconPaperclip, IconTrash, IconTrophy } from './icons';
 /**
  * RoomFilesPanel — the study group's shared material.
  *
@@ -25,8 +26,9 @@ const MAX_BYTES = 40 * 1024 * 1024;
 /** How much text we send along for the AI to read. */
 const MAX_TEXT_BYTES = 120 * 1024;
 
-const KIND_ICON: Record<RoomFileType, string> = {
-  pdf: '📕', docx: '📘', pptx: '📙', image: '🖼️', html: '🌐', text: '📄', other: '📎',
+const KIND_ICON: Record<RoomFileType, IconComponent> = {
+  pdf: IconFile, docx: IconBook, pptx: IconGrid, image: IconImage,
+  html: IconGlobe, text: IconNotes, other: IconPaperclip,
 };
 
 /** Which parser handles this file — decides the icon and the reader. */
@@ -201,7 +203,7 @@ export default function RoomFilesPanel({
     <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>
-          📚 {title}
+          <IconBook size={14} /> {title}
           {files.length > 0 && (
             <span className="text-muted" style={{ fontWeight: 400, fontSize: '0.8125rem', marginLeft: '0.4rem' }}>
               ({files.length})
@@ -259,7 +261,7 @@ export default function RoomFilesPanel({
         <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
           {Object.entries(uploading).map(([name, status]) => (
             <p key={name} className="text-xs text-muted" style={{ margin: 0 }}>
-              ⏳ {name} — {status}
+              {name} — {status}
             </p>
           ))}
         </div>
@@ -274,7 +276,9 @@ export default function RoomFilesPanel({
         </p>
       ) : (
         <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-          {files.map(f => (
+          {files.map(f => {
+            const KindIcon = KIND_ICON[f.type] ?? IconPaperclip;
+            return (
             <div
               key={f.id}
               style={{
@@ -292,7 +296,7 @@ export default function RoomFilesPanel({
                 title="Use this file for a quiz or a duel"
                 style={{ marginTop: '0.2rem' }}
               />
-              <span style={{ fontSize: '1.1rem', lineHeight: 1.2 }}>{KIND_ICON[f.type] ?? '📎'}</span>
+              <span style={{ fontSize: '1.1rem', lineHeight: 1.2 }}><KindIcon size={16} /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ margin: 0, fontSize: '0.875rem', fontWeight: 600, wordBreak: 'break-word' }}>
                   {f.name}
@@ -305,21 +309,22 @@ export default function RoomFilesPanel({
                 <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
                   {onStudyWithTutor && (
                     <button className="btn btn-ghost btn-sm" onClick={() => onStudyWithTutor(lobbyCode, f)}>
-                      🧠 Study with AI
+                      <IconBrain size={15} />Study with AI
                     </button>
                   )}
                   {f.url && (
                     <a className="btn btn-ghost btn-sm" href={f.url} target="_blank" rel="noreferrer">
-                      ⬇ Original
+                      <IconDownload size={15} />Original
                     </a>
                   )}
                   <button className="btn btn-ghost btn-sm" onClick={() => remove(f)}>
-                    🗑 Remove
+                    <IconTrash size={14} /> Remove
                   </button>
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -339,7 +344,7 @@ export default function RoomFilesPanel({
                 disabled={selectedFiles.length === 0}
                 onClick={() => onQuizFiles(lobbyCode, selectedFiles)}
               >
-                🏆 Start a quiz battle from these
+               <IconTrophy size={15} /> Start a quiz battle from these
               </button>
             )}
             {onDuelFiles && (
@@ -348,7 +353,7 @@ export default function RoomFilesPanel({
                 disabled={selectedFiles.length === 0}
                 onClick={() => onDuelFiles(lobbyCode, selectedFiles)}
               >
-                ⚔️ Set a duel from these
+                <IconDuel size={14} /> Set a duel from these
               </button>
             )}
           </div>

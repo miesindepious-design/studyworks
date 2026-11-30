@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import type { TabType } from '../types';
 
+import { IconBulb, IconClose, IconComponent, IconDashboard, IconDuel, IconGem, IconMenu, IconNotes, IconPeople, IconSettings } from './icons';
 interface SidebarProps {
   currentTab: TabType;
   onSelectTab: (tab: TabType) => void;
   flashcardsCount?: number;
 }
 
-const NAV_ITEMS: { id: string; label: string; icon: string }[] = [
-  { id: 'dashboard', label: 'Dashboard', icon: '⊞' },
-  { id: 'notes', label: 'Notes', icon: '📝' },
-  { id: 'people', label: 'People', icon: '👥' },
-  { id: 'flashcards', label: 'Flashcards', icon: '💡' },
-  { id: 'pricing', label: 'Pricing', icon: '💎' },
-  { id: 'quiz', label: 'Quiz Battle', icon: '⚔️' },
-  { id: 'settings', label: 'Settings', icon: '⚙️' },
+const NAV_ITEMS: { id: string; label: string; icon: IconComponent }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: IconDashboard },
+  { id: 'notes', label: 'Notes', icon: IconNotes },
+  { id: 'people', label: 'People', icon: IconPeople },
+  { id: 'flashcards', label: 'Flashcards', icon: IconBulb },
+  { id: 'pricing', label: 'Pricing', icon: IconGem },
+  { id: 'quiz', label: 'Quiz Battle', icon: IconDuel },
+  { id: 'settings', label: 'Settings', icon: IconSettings },
 ];
 
 export function Sidebar({ currentTab, onSelectTab, flashcardsCount = 0 }: SidebarProps) {
@@ -74,7 +75,7 @@ export function Sidebar({ currentTab, onSelectTab, flashcardsCount = 0 }: Sideba
                     }`}
                     aria-hidden
                   >
-                    {item.icon}
+                    <item.icon size={17} />
                   </span>
                   <span>{item.label}</span>
                 </span>
@@ -116,7 +117,7 @@ export function Sidebar({ currentTab, onSelectTab, flashcardsCount = 0 }: Sideba
           className="p-2 rounded-xl bg-[#16161A] border border-[#2A2A2E] text-zinc-300"
           aria-label="Toggle navigation"
         >
-          {mobileOpen ? '✕' : '☰'}
+          {mobileOpen ? <IconClose size={17} /> : <IconMenu size={17} />}
         </button>
       </div>
 
@@ -137,7 +138,7 @@ export function Sidebar({ currentTab, onSelectTab, flashcardsCount = 0 }: Sideba
                   : 'text-zinc-300 bg-[#16161A]'
               }`}
             >
-              <span aria-hidden>{item.icon}</span>
+              <span aria-hidden><item.icon size={17} /></span>
               <span>{item.label}</span>
             </button>
           ))}

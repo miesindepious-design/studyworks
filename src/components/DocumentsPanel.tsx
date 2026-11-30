@@ -12,6 +12,7 @@ import { extractTextFromFile } from '../utils/extractText';
 import DocumentBriefing from './DocumentBriefing';
 import KeyPointsPanel from './KeyPointsPanel';
 
+import { IconBook, IconBrain, IconCheck, IconComponent, IconFile, IconGlobe, IconGrid, IconImage, IconNotes, IconTrash, IconUpload } from '../components/icons';
 interface Props {
   documents: StudyDocument[];
   setDocuments: (docs: StudyDocument[]) => void;
@@ -24,8 +25,9 @@ interface Props {
   setCurrentView: (view: string) => void;
 }
 
-const KIND_ICONS: Record<StudyDocument['kind'], string> = {
-  pdf: '📕', docx: '📘', pptx: '📊', image: '🖼️', html: '🌐', text: '📄',
+const KIND_ICONS: Record<StudyDocument['kind'], IconComponent> = {
+  pdf: IconFile, docx: IconBook, pptx: IconGrid, image: IconImage,
+  html: IconGlobe, text: IconNotes,
 };
 
 function formatSize(bytes: number): string {
@@ -207,6 +209,7 @@ export default function DocumentsPanel({
   };
 
   const reading = documents.find(d => d.id === readingId) || null;
+  const ReadingKindIcon = reading ? (KIND_ICONS[reading.kind] ?? IconFile) : IconFile;
 
   return (
     <div className="sw-docs">
@@ -230,29 +233,29 @@ export default function DocumentsPanel({
           {selectedDocs.length > 0 ? `${selectedDocs.length} selected` : 'Select all'}
         </label>
         <button className="btn btn-secondary" disabled={busy !== null || selectedDocs.length === 0} onClick={handleAnalyze}>
-          {busy === 'analyze' ? '⏳ Analyzing…' : '🧠 Analyze'}
+          {busy === 'analyze' ? 'Analyzing…' : 'Analyze'}
         </button>
         <button className="btn btn-secondary" disabled={busy !== null || selectedDocs.length === 0} onClick={handleQuestions}>
-          {busy === 'questions' ? '⏳ Writing…' : '❓ Generate Questions'}
+          {busy === 'questions' ? 'Writing…' : 'Generate Questions'}
         </button>
         <button className="btn btn-secondary" disabled={busy !== null || selectedDocs.length === 0} onClick={handleFlashcards}>
-          {busy === 'flashcards' ? '⏳ Writing…' : '🃏 Generate Flashcards'}
+          {busy === 'flashcards' ? 'Writing…' : 'Generate Flashcards'}
         </button>
         <span style={{ flex: 1 }} />
         <button className="btn btn-primary" disabled={busy !== null} onClick={() => uploadRef.current?.click()}>
-          {busy === 'upload' ? '⏳ Reading…' : '⬆️ Upload'}
+          {busy === 'upload' ? 'Reading…' : 'Upload'}
         </button>
       </div>
 
       {documents.length === 0 && (
         <div className="sw-docs-empty">
-          <p style={{ fontSize: '2rem', margin: 0 }}>📄</p>
+          <p style={{ fontSize: '2rem', margin: 0 }}><IconFile size={26} /></p>
           <h3>No documents yet</h3>
           <p className="text-sm text-muted">
             Upload a PDF, DOCX, PPTX or image — or upload from the AI Tutor — and it will appear here.
             Select documents to analyze them or turn them into practice questions and flashcards.
           </p>
-          <button className="btn btn-primary" onClick={() => uploadRef.current?.click()}>⬆️ Upload a document</button>
+          <button className="btn btn-primary" onClick={() => uploadRef.current?.click()}><IconUpload size={15} />Upload a document</button>
         </div>
       )}
 
@@ -260,7 +263,9 @@ export default function DocumentsPanel({
         {/* Document list */}
         {documents.length > 0 && (
           <ul className="sw-docs-list">
-            {documents.map(doc => (
+            {documents.map(doc => {
+              const DocKindIcon = KIND_ICONS[doc.kind] ?? IconFile;
+              return (
               <li
                 key={doc.id}
                 className={`sw-docs-item${selected.has(doc.id) ? ' is-selected' : ''}${readingId === doc.id ? ' is-reading' : ''}`}
@@ -272,12 +277,12 @@ export default function DocumentsPanel({
                   aria-label={`Select ${doc.name}`}
                 />
                 <button className="sw-docs-open" onClick={() => setReadingId(readingId === doc.id ? null : doc.id)}>
-                  <span aria-hidden="true">{KIND_ICONS[doc.kind]}</span>
+                  <span aria-hidden="true"><DocKindIcon size={16} /></span>
                   <span className="sw-docs-name" title={doc.name}>{doc.name}</span>
                   <span className="sw-docs-meta">
                     {formatSize(doc.size)}{doc.pages ? ` · ${doc.pages}p` : ''}{doc.truncated ? ' · truncated' : ''}
                   </span>
-                  {doc.analysis && <span className="tag success">✓ Analyzed</span>}
+                  {doc.analysis && <span className="tag success"><IconCheck size={15} /> Analyzed</span>}
                   {doc.source === 'tutor' && <span className="tag" title="Uploaded via AI Tutor">tutor</span>}
                 </button>
                 {deletingId === doc.id ? (
@@ -287,10 +292,11 @@ export default function DocumentsPanel({
                     className="btn btn-sm btn-secondary"
                     title="Remove from library"
                     onClick={() => handleDelete(doc)}
-                  >🗑️</button>
+                  ><IconTrash size={15} /></button>
                 )}
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
 
@@ -298,8 +304,8 @@ export default function DocumentsPanel({
         {reading && (
           <div className="sw-docs-reader">
             <div className="sw-docs-reader-head">
-              <h3>{KIND_ICONS[reading.kind]} {reading.name}</h3>
-              <button className="btn btn-sm btn-secondary" onClick={() => setReadingId(null)}>✕ Close</button>
+              <h3><ReadingKindIcon size={16} /> {reading.name}</h3>
+              <button className="btn btn-sm btn-secondary" onClick={() => setReadingId(null)}>Close</button>
             </div>
             {reading.analysis ? (
               <>
@@ -311,7 +317,7 @@ export default function DocumentsPanel({
             ) : (
               <div className="sw-docs-raw">
                 <p className="text-sm text-muted">
-                  No AI briefing yet — select it above and hit <strong>🧠 Analyze</strong> to extract
+                  No AI briefing yet — select it above and hit <strong><IconBrain size={15} />Analyze</strong> to extract
                   the key points, outline, glossary and exam questions.
                 </p>
                 <pre className="sw-docs-raw-text">{reading.text.slice(0, 6000)}{reading.text.length > 6000 ? '\n\n… (truncated preview)' : ''}</pre>

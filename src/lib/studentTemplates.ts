@@ -15,6 +15,7 @@
 
 import type { Folder, Note, Flashcard } from '../types';
 
+import { IconBook, IconChat, IconCheck, IconComponent, IconFile, IconMicroscope, IconMonitor, IconNotes, IconPen, IconPeople, IconRuler, IconScroll } from '../components/icons';
 const now = () => new Date();
 
 function uid(): string {
@@ -26,23 +27,26 @@ function uid(): string {
 export interface SubjectFolder {
   id: string;
   name: string;
-  icon: string;
+  /** The subject's mark, drawn beside its name in the folder list. */
+  icon: IconComponent;
   /** Optional smart filter, e.g. "tag:exam". */
   smartFilter?: string;
 }
 
 export const SUBJECT_FOLDERS: SubjectFolder[] = [
-  { id: 'subject-math',    name: 'Mathematics',    icon: '📐' },
-  { id: 'subject-science', name: 'Sciences',       icon: '🔬' },
-  { id: 'subject-cs',      name: 'Computer Science', icon: '💻' },
-  { id: 'subject-hum',     name: 'Humanities',     icon: '📜' },
-  { id: 'subject-lang',    name: 'Languages',      icon: '🗣️' },
+  { id: 'subject-math',    name: 'Mathematics',       icon: IconRuler },
+  { id: 'subject-science', name: 'Sciences',          icon: IconMicroscope },
+  { id: 'subject-cs',      name: 'Computer Science',  icon: IconMonitor },
+  { id: 'subject-hum',     name: 'Humanities',        icon: IconScroll },
+  { id: 'subject-lang',    name: 'Languages',         icon: IconChat },
 ];
 
 export function buildSubjectFolders(): Folder[] {
+  // The folder NAME is what the student sees in a list — it carries the
+  // subject's name, not a glyph. The mark is drawn beside it.
   return SUBJECT_FOLDERS.map(s => ({
     id: s.id,
-    name: `${s.icon} ${s.name}`,
+    name: s.name,
     createdAt: now(),
   }));
 }
@@ -50,7 +54,7 @@ export function buildSubjectFolders(): Folder[] {
 export interface NoteTemplate {
   id: string;
   label: string;
-  icon: string;
+  icon: IconComponent;
   type: Note['type'];
   tags: string[];
   build: (folderId?: string) => Note;
@@ -60,7 +64,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'lecture',
     label: 'Lecture notes',
-    icon: '📝',
+    icon: IconNotes,
     type: 'note',
     tags: ['lecture'],
     build: (folderId = 'default') => ({
@@ -79,7 +83,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'revision',
     label: 'Revision sheet',
-    icon: '📄',
+    icon: IconFile,
     type: 'note',
     tags: ['revision'],
     build: (folderId = 'default') => ({
@@ -98,7 +102,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'exam-checklist',
     label: 'Exam checklist',
-    icon: '✅',
+    icon: IconCheck,
     type: 'project',
     tags: ['exam', 'checklist'],
     build: (folderId = 'default') => ({
@@ -117,7 +121,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'exam-prep',
     label: 'Exam prep',
-    icon: '📚',
+    icon: IconBook,
     type: 'project',
     tags: ['exam', 'preparation'],
     build: (folderId = 'default') => ({
@@ -136,7 +140,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'essay-outline',
     label: 'Essay outline',
-    icon: '✍️',
+    icon: IconPen,
     type: 'note',
     tags: ['essay', 'writing'],
     build: (folderId = 'default') => ({
@@ -155,7 +159,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'research-paper',
     label: 'Research paper',
-    icon: '🔬',
+    icon: IconMicroscope,
     type: 'article',
     tags: ['research', 'paper'],
     build: (folderId = 'default') => ({
@@ -174,7 +178,7 @@ export const NOTE_TEMPLATES: NoteTemplate[] = [
   {
     id: 'meeting-notes',
     label: 'Meeting notes',
-    icon: '👥',
+    icon: IconPeople,
     type: 'note',
     tags: ['meeting', 'notes'],
     build: (folderId = 'default') => ({
@@ -196,7 +200,7 @@ export function buildStarterNotes(): Note[] {
   return [
     {
       id: uid(),
-      title: '📚 My study plan',
+      title: 'My study plan',
       content:
         '## This week\n- [ ] Pick 1 topic per subject\n- [ ] Make flashcards from lecture notes\n- [ ] Do one practice paper\n\n## Subjects\n- Mathematics\n- Sciences\n- Computer Science\n\n## Goal\nBeat last exam score by reviewing 20 min/day.',
       tags: ['plan', 'study'],

@@ -17,6 +17,7 @@ import { saveAISettings, testAIKey } from '../api/ai';
 import type { ServerAIConfig } from '../api/ai';
 import { MODELS_BY_PROVIDER } from '../db/aiSettings';
 
+import { IconCheck, IconClose, IconLock } from '../components/icons';
 const AI_STUDIO_URL = 'https://aistudio.google.com/app/apikey';
 
 interface AIKeySetupProps {
@@ -81,7 +82,7 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
     <div className="sw-aikey">
       {/* Why */}
       <p className="sw-aikey-why">
-        Unlock the <strong>AI Tutor</strong>, note <strong>summaries</strong>,{' '}
+        Use the <strong>AI Tutor</strong>, note <strong>summaries</strong>,{' '}
         <strong>flashcards</strong>, <strong>practice questions</strong> and{' '}
         <strong>Smart Q&A</strong> with your own free Google AI Studio key —
         no credit card, and it works on every plan.
@@ -144,7 +145,7 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
               onClick={() => setShowKey(s => !s)}
               aria-label={showKey ? 'Hide key' : 'Show key'}
             >
-              {showKey ? '🙈 Hide' : '👁️ Show'}
+              {showKey ? 'Hide' : 'Show'}
             </button>
           </div>
           {trimmed && !looksLikeGeminiKey && (
@@ -158,12 +159,12 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
       {/* Feedback */}
       {error && (
         <div className="sw-aikey-feedback error">
-          <span>❌</span> <span>{error}</span>
+          <span><IconClose size={15} /></span> <span>{error}</span>
         </div>
       )}
       {success && (
         <div className="sw-aikey-feedback success">
-          <span>✅</span> <span>{success}</span>
+          <span><IconCheck size={15} /></span> <span>{success}</span>
         </div>
       )}
 
@@ -174,19 +175,19 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
           onClick={handleTest}
           disabled={testing || saving || !trimmed}
         >
-          {testing ? 'Testing…' : '🔌 Test connection'}
+          {testing ? 'Testing…' : 'Test connection'}
         </button>
         <button
           className="btn btn-primary"
           onClick={handleSave}
           disabled={saving || testing || !trimmed}
         >
-          {saving ? 'Saving…' : tested ? '🔒 Save & continue' : '🔒 Save & continue'}
+          {saving ? 'Saving…' : tested ? 'Save & continue' : 'Save & continue'}
         </button>
       </div>
 
       <p className="text-xs text-muted" style={{ marginTop: '0.75rem', lineHeight: 1.6 }}>
-        🔐 Your key is encrypted before it is stored and is only used to run your own AI calls.
+       <IconLock size={15} /> Your key is encrypted before it is stored and is only used to run your own AI calls.
         Google's free tier gives plenty of daily usage for studying.
         {!hideSkip && (
           <>

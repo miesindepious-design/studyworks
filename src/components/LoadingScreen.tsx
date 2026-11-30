@@ -1,3 +1,5 @@
+import { IconBook } from '../components/icons';
+
 interface LoadingScreenProps {
   error?: boolean;
 }
@@ -10,7 +12,7 @@ export default function LoadingScreen({ error = false }: LoadingScreenProps) {
       display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', gap: '1rem',
     }}>
-      <span style={{ fontSize: '3rem' }}>📚</span>
+      <span style={{ fontSize: '3rem' }}><IconBook size={15} /></span>
       {error ? (
         <>
           <h2 style={{ fontWeight: 700, color: 'var(--danger)' }}>Failed to load database</h2>
@@ -27,7 +29,7 @@ export default function LoadingScreen({ error = false }: LoadingScreenProps) {
           }}>
             <div style={{
               height: '100%',
-              background: 'linear-gradient(90deg, var(--accent), var(--accent-2))',
+              background: 'var(--accent)',
               borderRadius: 'var(--radius-full)',
               animation: 'indeterminate 1.4s ease infinite',
             }} />

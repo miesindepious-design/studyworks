@@ -1,5 +1,6 @@
 import { useGoals, type DailyGoal } from '../hooks/useGoals';
 
+import { IconCheck, IconFlame } from '../components/icons';
 function CircularProgress({ goal, progress }: { goal: DailyGoal; progress: number }) {
   const radius = 28;
   const circumference = 2 * Math.PI * radius;
@@ -32,7 +33,7 @@ function CircularProgress({ goal, progress }: { goal: DailyGoal; progress: numbe
           />
         </svg>
         <div className="goal-center">
-          <span className="goal-icon">{goal.icon}</span>
+          <span className="goal-icon"><goal.icon size={16} /></span>
           <span className="goal-percent">{Math.round(progress * 100)}%</span>
         </div>
       </div>
@@ -53,11 +54,11 @@ export default function GoalTracker() {
         <div>
           <h3 className="goal-tracker-title">Daily Goals</h3>
           <p className="goal-tracker-streak">
-            🔥 {state.streak} day streak
+           <IconFlame size={15} /> {state.streak} day streak
           </p>
         </div>
         {allComplete && (
-          <span className="goal-complete-badge">✅ All done!</span>
+          <span className="goal-complete-badge"><IconCheck size={15} />All done!</span>
         )}
       </div>
 

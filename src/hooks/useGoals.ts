@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 
+import { IconBulb, IconComponent, IconNotes, IconTimer } from '../components/icons';
 export interface DailyGoal {
   id: string;
   label: string;
   target: number;
-  icon: string;
+  icon: IconComponent;
   statKey: 'flashcardsReviewed' | 'notesCreated' | 'studyMinutes';
   color: string;
 }
@@ -14,7 +15,7 @@ export const DAILY_GOALS: DailyGoal[] = [
     id: 'flashcards',
     label: 'Flashcards',
     target: 20,
-    icon: '💡',
+    icon: IconBulb,
     statKey: 'flashcardsReviewed',
     color: 'var(--accent)',
   },
@@ -22,7 +23,7 @@ export const DAILY_GOALS: DailyGoal[] = [
     id: 'notes',
     label: 'Notes',
     target: 3,
-    icon: '📝',
+    icon: IconNotes,
     statKey: 'notesCreated',
     color: 'var(--warning)',
   },
@@ -30,7 +31,7 @@ export const DAILY_GOALS: DailyGoal[] = [
     id: 'minutes',
     label: 'Study Time',
     target: 60,
-    icon: '⏱️',
+    icon: IconTimer,
     statKey: 'studyMinutes',
     color: 'var(--info)',
   },

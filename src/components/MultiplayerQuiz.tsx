@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { GameSocket, ServerMessage } from '../lib/wsClient';
 import {
   createGameRoom, getGameRoom, getGameTicket, startGameRoom, listMyGameRooms,
@@ -12,6 +12,7 @@ import RoomFilesPanel from './RoomFilesPanel';
 import { useProgression } from '../game/ProgressionContext';
 import type { PowerUpState, GameHistoryEntry, LobbyReaction } from '../types';
 
+import { IconBulb, IconChat, IconCheck, IconClock, IconComponent, IconFace, IconFlame, IconGame, IconKey, IconMedal, IconParty, IconRocket, IconScroll, IconSparkles, IconSpinner, IconStar, IconTarget, IconTrophy } from '../components/icons';
 interface Props {
   db: { xp: number; setXp: (v: number | ((p: number) => number)) => void };
   userId: string;
@@ -38,6 +39,27 @@ interface ScoreRow { userId: string; name: string; xp: number; ready?: boolean; 
 
 type Phase = 'lobby' | 'live' | 'finished';
 
+/**
+ * The quick reactions a player can send from the waiting room.
+ *
+ * The reaction travels to the other players as a short KEY, and the key is
+ * resolved to a mark on each screen — so the wire protocol stays a plain
+ * string, and nobody's client has to understand anyone else's markup.
+ */
+const REACTIONS: { key: string; label: string; icon: IconComponent }[] = [
+  { key: 'fire',     label: 'Fire',     icon: IconFlame },
+  { key: 'applause', label: 'Applause', icon: IconParty },
+  { key: 'rocket',   label: 'Rocket',   icon: IconRocket },
+  { key: 'star',     label: 'Star',     icon: IconStar },
+  { key: 'trophy',   label: 'Trophy',   icon: IconTrophy },
+  { key: 'smile',    label: 'Smile',    icon: IconFace },
+];
+
+/** The mark for a reaction key, as received from another player. */
+const REACTION_ICON: Record<string, IconComponent> = Object.fromEntries(
+  REACTIONS.map(r => [r.key, r.icon]),
+);
+
 export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrentView, addToast, initialRoomCode, onRoomConsumed, onCreatedLobby, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
   const [phase, setPhase] = useState<Phase>('lobby');
   const [myRooms, setMyRooms] = useState<Array<{ code: string; status: string; source: string; host: string; questionCount: number }>>([]);
@@ -58,7 +80,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
   const [myRank, setMyRank] = useState<{ rank: number; xp: number } | null>(null);
   const [winnerName, setWinnerName] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
-  const [celebrate, setCelebrate] = useState<{ emoji: string; title: string; subtitle?: string } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ icon: ReactNode; title: string; subtitle?: string } | null>(null);
   // Rating movement from the match that just finished, shown at game over.
   const [ratingDelta, setRatingDelta] = useState<number | null>(null);
   const [newRating, setNewRating] = useState<number | null>(null);
@@ -148,7 +170,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           if (msg.correct) {
             setStreak(s => {
               const next = s + 1;
-              if (next >= 2) addToast(`🔥 ${next}x streak!`, 'success');
+              if (next >= 2) addToast(`${next}x streak!`, 'success');
               return next;
             });
           } else {
@@ -195,7 +217,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           award('quiz_played');
           if (me.rank === 1) award('quiz_won');
           setTimeout(() => setCelebrate({
-            emoji: me.rank === 1 ? '👑' : '🎉',
+            icon: me.rank === 1 ? <IconTrophy size={16} /> : <IconMedal size={16} />,
             title: me.rank === 1 ? 'You won!' : `Game over — rank #${me.rank}`,
             subtitle: `+${earned} XP earned (total ${db.xp + earned})`,
           }), 400);
@@ -369,9 +391,9 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
     addToast(`Power-up used: ${type}`, 'success');
   };
 
-  const sendReaction = (emoji: string) => {
-    socketRef.current?.sendReaction(emoji);
-    setLobbyReactions(prev => [...prev.slice(-20), { emoji, userId, userName, timestamp: Date.now() }]);
+  const sendReaction = (key: string) => {
+    socketRef.current?.sendReaction(key);
+    setLobbyReactions(prev => [...prev.slice(-20), { emoji: key, userId, userName, timestamp: Date.now() }]);
   };
 
   const sendChat = () => {
@@ -419,7 +441,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
 
         <div className="grid sw-two-col" style={{ gap: '1rem' }}>
           <div className="card" style={{ padding: '1.25rem' }}>
-            <h3 style={{ marginBottom: '0.75rem' }}>🎯 Create a room</h3>
+            <h3 style={{ marginBottom: '0.75rem' }}><IconTarget size={15} /> Create a room</h3>
             <label className="text-muted text-xs">Seconds per question</label>
             <input className="input" type="number" min={5} max={60} value={perQuestionSec}
               onChange={e => setPerQuestionSec(Number(e.target.value))} style={{ margin: '0.35rem 0 1rem' }} />
@@ -430,13 +452,13 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           </div>
 
           <div className="card" style={{ padding: '1.25rem' }}>
-            <h3 style={{ marginBottom: '0.75rem' }}>🔑 Join a room</h3>
+            <h3 style={{ marginBottom: '0.75rem' }}><IconKey size={15} /> Join a room</h3>
             <input className="input" placeholder="Enter room code" value={joinCode} maxLength={12}
               onChange={e => setJoinCode(e.target.value.toUpperCase())} style={{ marginBottom: '1rem', textTransform: 'uppercase' }} />
             <button className="btn btn-outline" onClick={handleJoin} disabled={!joinCode.trim()}>Join</button>
             {joinCode.trim() && (
               <button className="btn btn-ghost btn-sm" style={{ marginTop: '0.5rem' }} onClick={toggleSpectate}>
-                {isSpectating ? '👁 Stop spectating' : '👁 Spectate'}
+                {isSpectating ? 'Stop spectating' : 'Spectate'}
               </button>
             )}
           </div>
@@ -445,7 +467,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
         {gameHistory.length > 0 && (
           <div className="card" style={{ padding: '1.25rem', marginTop: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <h3 style={{ margin: 0 }}>📜 Recent games</h3>
+              <h3 style={{ margin: 0 }}><IconScroll size={15} /> Recent games</h3>
               <button className="btn btn-ghost btn-sm" onClick={() => setShowHistory(h => !h)}>
                 {showHistory ? 'Hide' : 'Show'}
               </button>
@@ -455,7 +477,9 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
                 {gameHistory.slice().reverse().slice(0, 10).map(g => (
                   <div key={g.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem', background: 'var(--surface-1)', borderRadius: 'var(--radius)' }}>
                     <div>
-                      <span style={{ fontWeight: 600 }}>{g.result === 'win' ? '🏆' : '🎮'} vs {g.opponent}</span>
+                      <span style={{ fontWeight: 600 }}>
+                    {g.result === 'win' ? <IconTrophy size={15} /> : <IconGame size={15} />} vs {g.opponent}
+                  </span>
                       <span className="text-xs text-muted" style={{ marginLeft: '0.5rem' }}>{new Date(g.date).toLocaleDateString()}</span>
                     </div>
                     <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
@@ -484,7 +508,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
         )}
 
         <div className="card" style={{ padding: '1rem 1.25rem', marginTop: '1rem', background: 'var(--surface-1)' }}>
-          <p className="text-xs text-muted">💡 <b>How it works:</b> Host picks their flashcards. Everyone joins with the code. Each question has a countdown — answer fast & correct for up to 2× XP. Build streaks for 2-5× multipliers. Use power-ups wisely. The highest XP at the end wins.</p>
+          <p className="text-xs text-muted"><IconBulb size={15} /> <b>How it works:</b> Host picks their flashcards. Everyone joins with the code. Each question has a countdown — answer fast & correct for up to 2× XP. Build streaks for 2-5× multipliers. Use power-ups wisely. The highest XP at the end wins.</p>
         </div>
       </div>
     );
@@ -496,7 +520,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
     return (
       <div className="animate-in" style={{ maxWidth: 640, margin: '0 auto' }}>
         <div className="card" style={{ padding: '1.5rem', textAlign: 'center' }}>
-          <h2 style={{ marginBottom: '0.5rem' }}>⏳ Waiting room</h2>
+          <h2 style={{ marginBottom: '0.5rem' }}><IconSpinner size={15} /> Waiting room</h2>
           <p className="text-muted">Playing as <b>{userName}</b>. Share this code with friends to let them join:</p>
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', alignItems: 'center', margin: '1rem 0' }}>
             <code style={{ fontSize: '1.75rem', fontWeight: 800, letterSpacing: 3, color: 'var(--accent)' }}>{code}</code>
@@ -504,14 +528,27 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           </div>
 
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', margin: '0.75rem 0', flexWrap: 'wrap' }}>
-            {['🔥', '👏', '🚀', '💪', '😎', '🤩'].map(emoji => (
-              <button key={emoji} className="btn btn-ghost btn-sm" onClick={() => sendReaction(emoji)}>{emoji}</button>
+            {REACTIONS.map(r => (
+              <button
+                key={r.key}
+                className="btn btn-ghost btn-sm"
+                onClick={() => sendReaction(r.key)}
+                title={r.label}
+                aria-label={r.label}
+              >
+                <r.icon size={18} />
+              </button>
             ))}
           </div>
           {lobbyReactions.length > 0 && (
             <div style={{ display: 'flex', gap: '0.25rem', justifyContent: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', opacity: 0.8, fontSize: '1.25rem' }}>
               {lobbyReactions.slice(-8).map((r, i) => (
-                <span key={i} title={r.userName} style={{ animation: 'fadeIn 0.3s ease' }}>{r.emoji}</span>
+                <span key={i} title={r.userName} style={{ animation: 'fadeIn 0.3s ease', display: 'grid', placeItems: 'center' }}>
+                  {(() => {
+                    const Icon = REACTION_ICON[r.emoji] ?? IconStar;
+                    return <Icon size={20} />;
+                  })()}
+                </span>
               ))}
             </div>
           )}
@@ -529,7 +566,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
                   </div>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                     {p.userId === hostId && <span className="tag">Host</span>}
-                    <span style={{ color: 'var(--success)', fontSize: '0.8rem' }}>✓</span>
+                    <span style={{ color: 'var(--success)', fontSize: '0.8rem' }}><IconCheck size={14} /></span>
                   </div>
                 </div>
               );
@@ -539,7 +576,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           {isHost
             ? (
               <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button className="btn btn-primary" onClick={handleStart} disabled={players.length < 1}>Start game ▶</button>
+                <button className="btn btn-primary" onClick={handleStart} disabled={players.length < 1}>Start game</button>
                 {lobbyCode && (
                   <button className="btn btn-outline" onClick={closeLobbyNow} disabled={closingLobby}>
                     {closingLobby ? 'Closing…' : 'Close lobby'}
@@ -596,7 +633,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             </span>
             {showStreak && (
               <span className="tag" style={{ background: '#fff1f2', color: '#e11d48', animation: 'pulse 1s infinite' }}>
-                🔥 {streak}x streak ({streakMultiplier}× XP)
+                <IconFlame size={15} /> {streak}x streak ({streakMultiplier}× XP)
               </span>
             )}
             {pendingDouble && <span className="tag" style={{ background: '#fef3c7', color: '#b45309' }}>2× Points active</span>}
@@ -623,13 +660,13 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             {!revealed && !answeredRef.current && (
               <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
                 <button className="power-chip btn-sm" disabled={!myPU.fiftyFifty} onClick={() => usePowerUp('50/50')} data-tooltip="Remove 2 wrong answers" style={{ borderRadius: 'var(--r-full)' }}>
-                  🎯 50/50
+                  <IconTarget size={15} /> 50/50
                 </button>
                 <button className="power-chip btn-sm" disabled={!myPU.extraTime} onClick={() => usePowerUp('extra-time')} data-tooltip="+10 seconds" style={{ borderRadius: 'var(--r-full)' }}>
-                  ⏰ +10s
+                  <IconClock size={15} /> +10s
                 </button>
                 <button className="power-chip btn-sm" disabled={!myPU.doublePoints} onClick={() => usePowerUp('double-points')} data-tooltip="Next answer worth 2x" style={{ borderRadius: 'var(--r-full)' }}>
-                  ✨ 2× Points
+                  <IconSparkles size={15} /> 2× Points
                 </button>
               </div>
             )}
@@ -651,8 +688,8 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
                   >
                     <span className="option-letter">{String.fromCharCode(65 + i)}</span>
                     <span style={{ flex: 1 }}>{opt}</span>
-                    {isAnswer && <span style={{ marginLeft: 'auto' }}>✓</span>}
-                    {isChosenWrong && <span style={{ marginLeft: 'auto' }}>✕</span>}
+                    {isAnswer && <span style={{ marginLeft: 'auto' }}></span>}
+                    {isChosenWrong && <span style={{ marginLeft: 'auto' }}></span>}
                   </button>
                 );
               })}
@@ -660,7 +697,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
 
             {revealed && question.explanation && (
               <div style={{ marginTop: '1rem', padding: '0.875rem 1rem', background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--r)' }}>
-                <p style={{ fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.9rem' }}>💡 Explanation</p>
+                <p style={{ fontWeight: 600, marginBottom: '0.25rem', fontSize: '0.9rem' }}><IconBulb size={14} /> Explanation</p>
                 <p className="text-sm text-muted" style={{ margin: 0 }}>{question.explanation}</p>
               </div>
             )}
@@ -676,12 +713,12 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
         {phase === 'finished' && (
           <div className="card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.25rem', textAlign: 'center',
             background: myRank?.rank === 1 ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'var(--surface-2)' }}>
-            <h2 style={{ marginBottom: '0.25rem' }}>{myRank?.rank === 1 ? '👑 You won!' : `Game over — you placed #${myRank?.rank ?? '?'}`}</h2>
+            <h2 style={{ marginBottom: '0.25rem' }}>{myRank?.rank === 1 ? 'You won!' : `Game over — you placed #${myRank?.rank ?? '?'}`}</h2>
             {winnerName && winnerName !== userName && <p className="text-muted">Winner: <b>{winnerName}</b></p>}
             {myRank && <p style={{ fontWeight: 700 }}>{myRank.xp} XP earned this round</p>}
             {ratingDelta !== null && (
               <p className="text-muted text-sm" style={{ marginTop: '0.35rem' }}>
-                🎯 Rating: {newRating} ({ratingDelta > 0 ? `+${ratingDelta}` : ratingDelta})
+               <IconTarget size={15} /> Rating: {newRating} ({ratingDelta > 0 ? `+${ratingDelta}` : ratingDelta})
               </p>
             )}
             <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginTop: '0.9rem', flexWrap: 'wrap' }}>
@@ -702,17 +739,17 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
                   }
                 }}
               >
-                {rematching ? 'Setting up…' : '🔁 Rematch'}
+                {rematching ? 'Setting up…' : 'Rematch'}
               </button>
               <button className="btn btn-ghost btn-sm" onClick={() => setCurrentView('leaderboard')}>
-                🏆 Leaderboard
+                <IconTrophy size={15} /> Leaderboard
               </button>
             </div>
           </div>
         )}
 
         <div className="card" style={{ padding: '1.25rem', marginTop: '1.25rem' }}>
-          <h3 style={{ marginBottom: '0.75rem' }}>🏆 Scoreboard</h3>
+          <h3 style={{ marginBottom: '0.75rem' }}><IconTrophy size={15} />Scoreboard</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
             {[...players].sort((a, b) => b.xp - a.xp).map((p, i) => (
               <div key={p.userId} className="score-row">
@@ -728,7 +765,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
       </div>
 
       <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', height: '70vh', position: 'sticky', top: 12 }}>
-        <h3 style={{ marginBottom: '0.75rem', fontSize: '0.95rem' }}>💬 Live chat</h3>
+        <h3 style={{ marginBottom: '0.75rem', fontSize: '0.95rem' }}><IconChat size={15} />Live chat</h3>
         <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingRight: 4 }}>
           {chat.map(line => (
             <div key={line.id} style={{ textAlign: line.mine ? 'right' : 'left' }}>
@@ -747,7 +784,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
         </div>
       </div>
 
-      {celebrate && <Celebration emoji={celebrate.emoji} title={celebrate.title} subtitle={celebrate.subtitle} onClose={() => setCelebrate(null)} />}
+      {celebrate && <Celebration icon={celebrate.icon} title={celebrate.title} subtitle={celebrate.subtitle} onClose={() => setCelebrate(null)} />}
     </div>
   );
 }

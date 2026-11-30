@@ -41,7 +41,7 @@ export function useReminderScheduler({
         const key = `note-${note.id}-${due.getTime()}`;
         if (due <= now && !firedRef.current.has(key)) {
           firedRef.current.add(key);
-          notify(`📝 Revisit: ${note.title}`, {
+          notify(`Revisit: ${note.title}`, {
             body: `You scheduled a reminder to revisit this ${note.type}.`,
             tag:  key,
             data: { type: 'note', id: note.id },
@@ -56,7 +56,7 @@ export function useReminderScheduler({
         const key = `contact-${contact.id}-${due.getTime()}`;
         if (due <= now && !firedRef.current.has(key)) {
           firedRef.current.add(key);
-          notify(`👥 Follow up: ${contact.name}`, {
+          notify(`Follow up: ${contact.name}`, {
             body: `Reminder to get in touch with ${contact.name} (${contact.role}).`,
             tag:  key,
             data: { type: 'contact', id: contact.id },

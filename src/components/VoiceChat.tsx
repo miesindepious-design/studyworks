@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { IconBell, IconMic, IconMute, IconVolumeOff } from '../components/icons';
 /**
  * Voice chat — P2P WebRTC audio with two signaling paths:
  *
@@ -560,7 +561,7 @@ export default function VoiceChat({
           }}
           title={micError}
         >
-          <span style={{ fontSize: '0.8rem' }}>🎙️</span>
+          <span style={{ fontSize: '0.8rem' }}><IconMic size={15} /></span>
           <span>Enable Mic</span>
         </button>
       ) : (
@@ -581,7 +582,7 @@ export default function VoiceChat({
             }}
             title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
           >
-            {isMuted ? <span>🔇</span> : <span>🎙️</span>}
+            {isMuted ? <span><IconVolumeOff size={15} /></span> : <span><IconMic size={15} /></span>}
           </button>
           <button
             onClick={toggleDeafen}
@@ -599,7 +600,7 @@ export default function VoiceChat({
             }}
             title={isDeafened ? 'Undeafen Audio' : 'Deafen Audio'}
           >
-            {isDeafened ? <span>🔕</span> : <span>🔔</span>}
+            {isDeafened ? <span><IconMute size={15} /></span> : <span><IconBell size={15} /></span>}
           </button>
           <span
             className="text-xs text-muted"
@@ -608,7 +609,7 @@ export default function VoiceChat({
               : 'Connected via the voice signaling server'}
             style={{ fontSize: '0.7rem', userSelect: 'none' }}
           >
-            {signalingMode === 'p2p' ? '🌐 P2P' : '☁️ Live'}
+            {signalingMode === 'p2p' ? 'P2P' : 'Live'}
           </span>
         </>
       )}

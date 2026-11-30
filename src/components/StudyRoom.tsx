@@ -6,6 +6,7 @@ import VoiceChat from './VoiceChat';
 import LobbyShare from './LobbyShare';
 import RoomFilesPanel from './RoomFilesPanel';
 
+import { IconAlert, IconBulb, IconCheck, IconMail, IconMic, IconMute, IconVolumeOff } from '../components/icons';
 interface Props {
   userId: string;
   userName: string;
@@ -330,10 +331,10 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
 
   // ── Status helpers ────────────────────────────────────────────────────────
   const statusIcon = (s: Participant['status']) => {
-    if (s === 'me')       return '🟢';
-    if (s === 'muted')    return '🔇';
-    if (s === 'deafened') return '🔕';
-    return '🎙️';
+    if (s === 'me')       return IconCheck;
+    if (s === 'muted')    return IconVolumeOff;
+    if (s === 'deafened') return IconMute;
+    return IconMic;
   };
   const statusLabel = (s: Participant['status']) => {
     if (s === 'me')       return 'you';
@@ -398,7 +399,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
                       )}
                     </p>
                     <p className="text-xs text-muted">
-                      {statusIcon(p.status)} {statusLabel(p.status)}
+                      {(() => { const Icon = statusIcon(p.status); return <Icon size={14} />; })()} {statusLabel(p.status)}
                     </p>
                   </div>
                 </div>
@@ -441,7 +442,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
         {voiceEnabled && !signalingUrl && (
           <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem', borderColor: 'var(--warning)' }}>
             <p className="text-sm" style={{ color: 'var(--warning)' }}>
-              ⚠️ Voice chat is not configured. Set <code>VITE_VOICE_SIGNALING_URL</code> in your Vercel environment variables.
+              <IconAlert size={15} /> Voice chat is not configured. Set <code>VITE_VOICE_SIGNALING_URL</code> in your Vercel environment variables.
             </p>
           </div>
         )}
@@ -453,7 +454,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
             {formatTime(timeLeft)}
           </div>
           <p className="text-sm text-muted" style={{ marginBottom: '1rem', textTransform: 'capitalize' }}>
-            {timerMode === 'focus' ? '🍅 Focus time' : '☕ Break time'}
+            {timerMode === 'focus' ? 'Focus time' : 'Break time'}
           </p>
           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
             <button className="btn btn-primary btn-sm" onClick={toggleTimer}>
@@ -509,7 +510,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
             </button>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.75rem' }}>
-            <button className="btn btn-secondary btn-sm" onClick={inviteFriends}>📨 Invite friends</button>
+            <button className="btn btn-secondary btn-sm" onClick={inviteFriends}><IconMail size={15} />Invite friends</button>
           </div>
           <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>
             Provider: <b>{room.provider === 'daily' ? 'Daily.co' : 'voice-only'}</b> · Max participants: {room.maxParticipants}
@@ -536,7 +537,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
         {/* Tips accordion */}
         <div className="accordion">
           <button className="accordion-trigger" onClick={() => setTipsOpen(o => !o)}>
-            <span>💡 Study room tips</span>
+            <span><IconBulb size={15} /> Study room tips</span>
             <span style={{ fontSize: '0.8rem' }}>{tipsOpen ? '▼' : '▶'}</span>
           </button>
           {tipsOpen && (
@@ -617,7 +618,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
 
       <div className="card" style={{ padding: '1rem 1.25rem', marginTop: '1rem', background: 'var(--surface-1)' }}>
         <p className="text-xs text-muted">
-          💡 <b>How it works:</b> Create a room, share the invite with friends, and use voice chat to talk together in real time.
+          <IconBulb size={15} /> <b>How it works:</b> Create a room, share the invite with friends, and use voice chat to talk together in real time.
           {!signalingUrl && ' (Voice chat requires VITE_VOICE_SIGNALING_URL to be configured.)'}
         </p>
       </div>

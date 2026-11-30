@@ -14,6 +14,7 @@ import type { Flashcard, Folder } from '../types';
 import { extractTextFromFile } from '../utils/extractText';
 import { FORMAT_LABEL, importCards, type ImportPreview } from '../utils/importers';
 
+import { IconInbox } from '../components/icons';
 export interface ImportPanelProps {
   flashcards: Flashcard[];
   setFlashcards: (next: Flashcard[]) => void;
@@ -118,7 +119,7 @@ export default function ImportPanel({
       }}
     >
       <div>
-        <h4 style={{ margin: 0, fontSize: '0.9rem' }}>📥 Import cards</h4>
+        <h4 style={{ margin: 0, fontSize: '0.9rem' }}><IconInbox size={15} />Import cards</h4>
         <p style={{ margin: '0.25rem 0 0', fontSize: '0.78rem', color: 'var(--text-2)' }}>
           Bring cards in from Quizlet, Notion or Google Docs. Nothing is saved until you have
           checked what was found.

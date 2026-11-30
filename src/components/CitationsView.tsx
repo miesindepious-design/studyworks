@@ -38,6 +38,7 @@ import {
   type SourceType,
 } from '../utils/citations';
 
+import { IconBook, IconDownload, IconPencil, IconTrash } from '../components/icons';
 const LOCAL_KEY = 'sw-citations';
 
 const STYLES: CitationStyle[] = ['apa', 'mla', 'harvard', 'chicago', 'ieee'];
@@ -422,16 +423,16 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
               {STYLES.map(s => <option key={s} value={s}>{STYLE_LABEL[s]}</option>)}
             </select>
             <button className="btn btn-secondary btn-xs" onClick={copyBibliography} disabled={!bibliography}>
-              {copied ? '✓ Copied' : '📋 Copy'}
+              {copied ? 'Copied' : 'Copy'}
             </button>
             <button className="btn btn-secondary btn-xs" onClick={() => exportFile('txt')} disabled={!bibliography}>
-              ⬇ .txt
+              <IconDownload size={15} /> .txt
             </button>
             <button className="btn btn-secondary btn-xs" onClick={() => exportFile('bib')} disabled={!sources.length}>
-              ⬇ .bib
+              <IconDownload size={15} /> .bib
             </button>
             <button className="btn btn-secondary btn-xs" onClick={() => exportFile('ris')} disabled={!sources.length}>
-              ⬇ .ris
+              <IconDownload size={15} /> .ris
             </button>
           </div>
         </div>
@@ -440,7 +441,7 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
 
         {!loading && sources.length === 0 && (
           <div className="empty-state" style={{ padding: '2rem 1rem' }}>
-            <div className="empty-state-icon">📚</div>
+            <div className="empty-state-icon"><IconBook size={26} /></div>
             <h3>No sources yet</h3>
             <p>
               Add the book, article or page you are citing. Pick a style and the
@@ -459,7 +460,7 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
         <form className="card" style={{ marginBottom: '1rem' }} onSubmit={editingId ? submitEdit : save}>
           <div className="card-header">
             <span className="card-title">{editingId ? 'Edit source' : 'New source'}</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); reset(); }}>✕</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); reset(); }}></button>
           </div>
 
           <div className="sw-cite-form">
@@ -564,7 +565,7 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
                         <>
                           {' · '}
                           <span className="sw-cite-note">
-                            📓 {notes.find(n => n.id === dto.noteId)?.title ?? 'a note'}
+                            <IconBook size={15} /> {notes.find(n => n.id === dto.noteId)?.title ?? 'a note'}
                           </span>
                         </>
                       )}
@@ -576,8 +577,8 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
                     </div>
                   </div>
                   <div className="sw-cite-row-actions">
-                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(dto as CitationDTO)} title="Edit">✏️</button>
-                    <button className="btn btn-danger btn-xs" onClick={() => remove(s.id)} title="Remove">🗑️</button>
+                    <button className="btn btn-ghost btn-xs" onClick={() => startEdit(dto as CitationDTO)} title="Edit"><IconPencil size={14} /></button>
+                    <button className="btn btn-danger btn-xs" onClick={() => remove(s.id)} title="Remove"><IconTrash size={15} /></button>
                   </div>
                 </div>
               );

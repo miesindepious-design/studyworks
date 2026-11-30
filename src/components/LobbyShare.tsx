@@ -2,6 +2,7 @@ import { useState } from 'react';
 import QRCode from 'react-qr-code';
 import { lobbyShareUrl } from '../api/lobby';
 
+import { IconCheck } from './icons';
 /**
  * LobbyShare — the block a host uses to bring people into a session.
  *
@@ -88,7 +89,7 @@ export default function LobbyShare({
           style={{ marginTop: '0.5rem' }}
           onClick={() => copy('code', code)}
         >
-          {copied === 'code' ? '✓ Copied' : 'Copy code'}
+          {copied === 'code' ? 'Copied' : 'Copy code'}
         </button>
       </div>
 
@@ -104,7 +105,7 @@ export default function LobbyShare({
             style={{ fontSize: '0.8125rem' }}
           />
           <button className="btn btn-outline" onClick={() => copy('link', link)}>
-            {copied === 'link' ? '✓' : 'Copy'}
+            {copied === 'link' ? <IconCheck size={14} /> : 'Copy'}
           </button>
         </div>
         <p className="text-xs text-muted" style={{ margin: '0.4rem 0 0' }}>
@@ -162,7 +163,7 @@ export default function LobbyShare({
         >
           {onClose && (
             <button className="btn btn-outline btn-sm" onClick={onClose} disabled={closing}>
-              {closing ? 'Closing…' : '✕ Close lobby'}
+              {closing ? 'Closing…' : 'Close lobby'}
             </button>
           )}
           {onDelete && (
@@ -172,7 +173,7 @@ export default function LobbyShare({
               disabled={deleting}
               style={{ color: 'var(--danger)' }}
             >
-              {deleting ? 'Deleting…' : '🗑 Delete'}
+              {deleting ? 'Deleting…' : 'Delete'}
             </button>
           )}
         </div>

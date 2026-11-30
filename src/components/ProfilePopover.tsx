@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { updateProfile } from '../api/auth';
 import type { AuthUser } from '../api/auth';
-import { IconLogout } from './icons';
+import { IconCamera, IconPencil } from './icons';
 
 interface Props {
   user: AuthUser;
@@ -175,12 +175,12 @@ export default function ProfilePopover({
         </div>
         <div className="sw-profile-pop-meta">
           <span className="tag success">{tierLabel}</span>
-          {user.emailVerified && <span className="tag">✓ verified</span>}
+          {user.emailVerified && <span className="tag">verified</span>}
         </div>
         <div className="sw-profile-pop-actions">
-          <button className="btn btn-secondary" onClick={() => setEditing(true)}>✏️ Edit profile</button>
+          <button className="btn btn-secondary" onClick={() => setEditing(true)}><IconPencil size={15} />Edit profile</button>
           <button className="btn btn-secondary" onClick={onSignOut}>
-            <IconLogout size={14} /> Sign out
+            Sign out
           </button>
         </div>
       </div>
@@ -207,7 +207,7 @@ export default function ProfilePopover({
                   className="sw-profile-edit-cam"
                   title="Change picture"
                   onClick={() => fileRef.current?.click()}
-                >📷</button>
+                ><IconCamera size={15} /></button>
               </div>
               <div className="sw-profile-edit-btns">
                 <button className="btn btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>

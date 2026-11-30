@@ -7,6 +7,7 @@
  * work they are doing is going somewhere.
  */
 import { useProgression } from '../game/ProgressionContext';
+import { IconComponent, IconRocket, IconSparkles, IconTree } from './icons';
 
 export interface LevelBadgeProps {
   /** Show the title next to the level. */
@@ -15,6 +16,19 @@ export interface LevelBadgeProps {
 
 export default function LevelBadge({ showTitle = true }: LevelBadgeProps) {
   const { level, levelTitle, progressPct, xp, xpIntoLevel, xpForNextLevel, season } = useProgression();
+
+/**
+ * The mark for a season.
+ *
+ * The season's mark arrives from the server as an emoji, and the season
+ * is persisted, so the value stays a string. The badge draws the mark
+ * from the season's ID instead.
+ */
+const SEASON_ICON: Record<string, IconComponent> = {
+  'exam-season-2026': IconRocket,
+  'new-year-reset-2027': IconSparkles,
+  'spring-cleanup-2027': IconTree,
+};
 
   return (
     <div
@@ -51,7 +65,14 @@ export default function LevelBadge({ showTitle = true }: LevelBadgeProps) {
         <span style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', minWidth: 0 }}>
           <span style={{ fontSize: '0.72rem', fontWeight: 650, lineHeight: 1 }}>
             {levelTitle}
-            {season && <span title={season.name}> {season.icon}</span>}
+            {season && (() => {
+              const SeasonIcon = SEASON_ICON[season.id];
+              return (
+                <span title={season.name} aria-label={season.name}>
+                  {SeasonIcon ? <SeasonIcon size={12} /> : null}
+                </span>
+              );
+            })()}
           </span>
           <span
             style={{

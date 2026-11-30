@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
 
+import { IconClose, IconPen } from '../components/icons';
 interface RichTextEditorProps {
   value:       string;
   onChange:    (html: string) => void;
@@ -144,7 +145,7 @@ export default function RichTextEditor({
               color: 'var(--text-2)', cursor: 'pointer', fontSize: '0.75rem', fontWeight: 700,
             }}
           >
-            🖍️
+            <IconPen size={15} />
           </button>
           {showHighlightPicker && (
             <div style={{
@@ -175,7 +176,7 @@ export default function RichTextEditor({
                   cursor: 'pointer', fontSize: '0.65rem', color: 'var(--text-3)', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                ✕
+                <IconClose size={14} />
               </button>
             </div>
           )}
@@ -187,8 +188,7 @@ export default function RichTextEditor({
           onMouseDown={e => { e.preventDefault(); document.execCommand('removeFormat', false); handleInput(); }}
           style={{ padding: '0 6px', height: '26px', border: 'none', borderRadius: 'var(--radius-sm)', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', fontSize: '0.7rem', fontWeight: 600 }}
         >
-          T✕
-        </button>
+          T</button>
       </div>
 
       {/* Floating toolbar on text selection */}

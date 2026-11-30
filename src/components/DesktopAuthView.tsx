@@ -16,6 +16,7 @@ import { createDesktopCode, getSession, signInWithGoogle } from '../api/auth';
 import { desktopAuthDeepLink } from '../lib/desktopAuth';
 import { describeGoogleSignInFailure } from '../lib/desktopAuthErrors';
 
+import { IconCheck } from '../components/icons';
 type State = 'checking' | 'ready' | 'signed-out' | 'error';
 
 export default function DesktopAuthView() {
@@ -179,7 +180,7 @@ export default function DesktopAuthView() {
 
           {state === 'ready' && (
             <>
-              <div style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '0.5rem' }}>✅</div>
+              <div style={{ textAlign: 'center', fontSize: '2.5rem', marginBottom: '0.5rem' }}><IconCheck size={30} /></div>
               <h1 className="auth-title" style={{ textAlign: 'center' }}>
                 You are signed in
               </h1>

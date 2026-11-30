@@ -59,7 +59,7 @@ export default function StudyPlanSummary({
     <div className="sw-panel">
       <div className="sw-panel-head">
         <div>
-          <h3 className="sw-panel-title">🎯 Today&rsquo;s plan</h3>
+          <h3 className="sw-panel-title"><IconTarget size={15} />Today&rsquo;s plan</h3>
           <p className="sw-panel-sub">
             {plan.total === 0
               ? 'Nothing due — you are all caught up.'
@@ -68,8 +68,7 @@ export default function StudyPlanSummary({
         </div>
         <div className="sw-panel-actions">
           <button className="sw-btn ghost sm" onClick={onOpenPlan}>
-            Open plan <IconArrowRight size={13} />
-          </button>
+            Open plan </button>
         </div>
       </div>
 
