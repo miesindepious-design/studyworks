@@ -105,9 +105,14 @@ function buttonByExactText(container: HTMLElement, needle: string): HTMLButtonEl
   return match;
 }
 
-/** The confirm button of the open confirmation dialog. */
-function confirmButton(container: HTMLElement): HTMLButtonElement {
-  const panel = container.querySelector('.modal-panel');
+/**
+ * The confirm button of the open confirmation dialog.
+ *
+ * The dialog is rendered at the top level — outside the page tree — so no
+ * transformed ancestor can capture it and put it off-screen.
+ */
+function confirmButton(_container: HTMLElement): HTMLButtonElement {
+  const panel = document.body.querySelector('.modal-panel');
   const buttons = panel?.querySelectorAll('.modal-footer button');
   const btn = buttons?.[buttons.length - 1] as HTMLButtonElement | undefined;
   if (!btn) throw new Error('No confirmation dialog is open');
@@ -115,8 +120,8 @@ function confirmButton(container: HTMLElement): HTMLButtonElement {
 }
 
 /** The cancel button of the open confirmation dialog. */
-function cancelButton(container: HTMLElement): HTMLButtonElement {
-  const panel = container.querySelector('.modal-panel');
+function cancelButton(_container: HTMLElement): HTMLButtonElement {
+  const panel = document.body.querySelector('.modal-panel');
   const btn = panel?.querySelector('.modal-footer button') as HTMLButtonElement | undefined;
   if (!btn) throw new Error('No confirmation dialog is open');
   return btn;
@@ -502,7 +507,8 @@ describe('LobbyView — the host deleting a lobby', () => {
     // The first click asks; the second one means yes.
     await act(async () => { buttonByExactText(container, 'Delete').click(); });
     await flush();
-    expect(container.textContent).toContain('Delete "Quiz Battle"?');
+    // The dialog is rendered at the top level, outside the page tree.
+    expect(document.body.textContent).toContain('Delete "Quiz Battle"?');
     expect(apiMock.deleteLobby).not.toHaveBeenCalled();
 
     await act(async () => { confirmButton(container).click(); });

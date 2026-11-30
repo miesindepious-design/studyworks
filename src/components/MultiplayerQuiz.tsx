@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { GameSocket, ServerMessage } from '../lib/wsClient';
 import {
   createGameRoom, getGameRoom, getGameTicket, startGameRoom, listMyGameRooms,
+  deleteInactiveGameRooms,
 } from '../api/game';
 import { closeLobby, findMyLobby } from '../api/lobby';
 import type { RoomFileInfo } from '../api/roomFiles';
@@ -63,6 +64,10 @@ const REACTION_ICON: Record<string, IconComponent> = Object.fromEntries(
 export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrentView, addToast, initialRoomCode, onRoomConsumed, onCreatedLobby, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
   const [phase, setPhase] = useState<Phase>('lobby');
   const [myRooms, setMyRooms] = useState<Array<{ code: string; status: string; source: string; host: string; questionCount: number }>>([]);
+  /** How many of my rooms are over — the ones "clear" would take. */
+  const [inactiveRooms, setInactiveRooms] = useState(0);
+  /** True while the inactive rooms are being cleared in one go. */
+  const [clearingRooms, setClearingRooms] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [creating, setCreating] = useState(false);
   const [perQuestionSec, setPerQuestionSec] = useState(15);
@@ -102,10 +107,40 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
   const answeredRef = useRef(false);
 
   const refreshMyRooms = useCallback(() => {
-    listMyGameRooms().then(setMyRooms).catch(() => {});
+    listMyGameRooms()
+      .then(res => {
+        // The server only sends rooms that can still be joined, so nothing
+        // that is over can reach this list.
+        setMyRooms(res?.rooms ?? []);
+        setInactiveRooms(res?.inactiveCount ?? 0);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => { refreshMyRooms(); }, [refreshMyRooms]);
+
+  // ── Clear the rooms that are not active ──────────────────────────────────
+  // A room nobody can join any more is just a row with a code that does not
+  // work. The host asked for these to go, so go by the real rule.
+  const clearInactiveRooms = useCallback(async () => {
+    if (clearingRooms) return;
+    setClearingRooms(true);
+    try {
+      const { deleted } = await deleteInactiveGameRooms();
+      setInactiveRooms(0);
+      refreshMyRooms();
+      addToast(
+        deleted > 0
+          ? `Deleted ${deleted} inactive room${deleted === 1 ? '' : 's'}.`
+          : 'No inactive rooms to delete.',
+        'success',
+      );
+    } catch (err: any) {
+      addToast(err?.message || 'Could not clear your inactive rooms.', 'error');
+    } finally {
+      setClearingRooms(false);
+    }
+  }, [clearingRooms, addToast, refreshMyRooms]);
 
   useEffect(() => {
     if (phase !== 'live' || !question) return;
@@ -493,17 +528,42 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
           </div>
         )}
 
-        {myRooms.length > 0 && (
+        {(myRooms.length > 0 || inactiveRooms > 0) && (
           <div className="card" style={{ padding: '1.25rem', marginTop: '1rem' }}>
-            <h3 style={{ marginBottom: '0.75rem' }}>Your active rooms</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              {myRooms.map(r => (
-                <div key={r.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span><b>{r.code}</b> · {r.status} · {r.questionCount} Qs</span>
-                  <button className="btn btn-ghost btn-sm" onClick={() => { setJoinCode(r.code); handleJoin(); }}>Rejoin</button>
-                </div>
-              ))}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0 }}>
+                Your active rooms
+                {inactiveRooms > 0 && (
+                  <span className="text-muted" style={{ fontWeight: 400, fontSize: '0.8125rem', marginLeft: '0.4rem' }}>
+                    ({inactiveRooms} inactive)
+                  </span>
+                )}
+              </h3>
+              {inactiveRooms > 0 && (
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={clearInactiveRooms}
+                  disabled={clearingRooms}
+                  style={{ color: 'var(--danger)' }}
+                >
+                  {clearingRooms ? 'Clearing…' : 'Clear inactive rooms'}
+                </button>
+              )}
             </div>
+            {myRooms.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {myRooms.map(r => (
+                  <div key={r.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span><b>{r.code}</b> · {r.status} · {r.questionCount} Qs</span>
+                    <button className="btn btn-ghost btn-sm" onClick={() => { setJoinCode(r.code); handleJoin(); }}>Rejoin</button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted" style={{ margin: 0 }}>
+                No rooms you can join right now.
+              </p>
+            )}
           </div>
         )}
 

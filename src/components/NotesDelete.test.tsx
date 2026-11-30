@@ -176,6 +176,24 @@ describe('Notes — deleting a note', () => {
     await act(async () => root.unmount());
   });
 
+  it('puts the confirmation at the top level, where no ancestor can hide it', async () => {
+    const { container, root } = await mount();
+
+    await act(async () => { deleteControl(container).click(); });
+    await flush();
+
+    // The page wrapper animates in, and an animation that ends on a
+    // transform leaves that transform behind. A transformed ancestor traps
+    // `position: fixed`, so a confirmation left inside it is placed against
+    // the whole page rather than the screen — on a long page it lands
+    // thousands of pixels below the fold and the student sees nothing but
+    // a blurred page. The confirmation has to escape to the top level.
+    expect(container.querySelector('.modal-backdrop')).toBeNull();
+    expect(document.body.querySelector('.modal-backdrop')).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
   it('deletes the note once the student confirms', async () => {
     const { container, root, getNotes } = await mount();
 
@@ -187,7 +205,7 @@ describe('Notes — deleting a note', () => {
     expect(getNotes()).toHaveLength(1);
 
     // The confirmation panel's last button is the one that means yes.
-    const panel = container.querySelector('.modal-panel');
+    const panel = document.body.querySelector('.modal-panel');
     const buttons = panel?.querySelectorAll('.modal-footer button');
     const confirm = buttons?.[buttons.length - 1] as HTMLButtonElement | undefined;
     expect(confirm).toBeTruthy();
@@ -208,7 +226,7 @@ describe('Notes — deleting a note', () => {
     await act(async () => { deleteControl(container).click(); });
     await flush();
 
-    const panel = container.querySelector('.modal-panel');
+    const panel = document.body.querySelector('.modal-panel');
     const cancel = panel?.querySelector('.modal-footer button') as HTMLButtonElement | undefined;
     expect(cancel).toBeTruthy();
 

@@ -12,6 +12,7 @@
  */
 import { randomInt } from 'node:crypto';
 import { prisma } from './prisma.js';
+import { quizRoomIsActive } from './roomActivity.js';
 
 export const LOBBY_CODE_LENGTH = 6;
 
@@ -387,11 +388,13 @@ export async function lobbyEndReason(
     if (!lobby.targetCode) return null;
     const room = await prisma.gameRoom.findUnique({
       where: { code: lobby.targetCode },
-      select: { status: true },
+      select: { id: true, code: true, status: true, createdAt: true },
     });
-    // Finished is over; missing means the room was deleted out from
-    // under the lobby — both leave nothing for the lobby to front.
-    if (!room || room.status === 'finished') return 'session-finished';
+    // A lobby fronts a room. If the room is gone, finished, or too old to
+    // join, there is nothing behind the lobby any more — so the lobby is
+    // over too. The room decides; the lobby follows.
+    if (!room) return 'session-finished';
+    if (!quizRoomIsActive(room, now)) return 'session-finished';
     return null;
   }
 

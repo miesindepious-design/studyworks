@@ -41,6 +41,22 @@ function lobby(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/**
+ * A quiz room behind a lobby, shaped like the row the database holds.
+ *
+ * The sweep judges the room as well as the lobby, so the fixture needs the
+ * fields the judgement reads: when it was made, what state it is in.
+ */
+function gameRoom(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'room-1',
+    code: 'ROOM123',
+    status: 'live',
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
 /** Log in and clear any queued one-shot implementations. */
 async function login() {
   const { request, login: doLogin } = await buildTestApp();
@@ -562,7 +578,7 @@ describe('Lobby — the empty-room sweep', () => {
 
   it('closes a quiz lobby whose game has finished', async () => {
     prismaMock.lobby.findMany.mockResolvedValue([lobby()] as any);
-    prismaMock.gameRoom.findUnique.mockResolvedValue({ status: 'finished' } as any);
+    prismaMock.gameRoom.findUnique.mockResolvedValue(gameRoom({ status: 'finished' }) as any);
 
     await sweepLobbies({ force: true });
 
@@ -626,7 +642,7 @@ describe('Lobby — the empty-room sweep', () => {
 
   it('leaves a quiz lobby alone while its game is still going', async () => {
     prismaMock.lobby.findMany.mockResolvedValue([lobby()] as any);
-    prismaMock.gameRoom.findUnique.mockResolvedValue({ status: 'live' } as any);
+    prismaMock.gameRoom.findUnique.mockResolvedValue(gameRoom({ status: 'live' }) as any);
 
     await sweepLobbies({ force: true });
 

@@ -34,7 +34,7 @@ export const prismaMock = {
   personalNote:     { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
   attachment:       { findMany: vi.fn(), create: vi.fn(), delete: vi.fn(), count: vi.fn() },
   supportTicket:    { count: vi.fn() },
-  gameRoom:         { count: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+  gameRoom:         { count: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
   gamePlayer:       { count: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), upsert: vi.fn() },
   gameQuestion:     { findMany: vi.fn(), create: vi.fn() },
   gameAnswer:       { createMany: vi.fn(), findMany: vi.fn() },

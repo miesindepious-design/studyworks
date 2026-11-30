@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+
 import { IconClose } from '../components/icons';
 
 interface ConfirmModalProps {
@@ -14,7 +16,7 @@ export default function ConfirmModal({
   title, description, confirmLabel = 'Confirm', cancelLabel = 'Cancel',
   danger = false, onConfirm, onCancel,
 }: ConfirmModalProps) {
-  return (
+  const panel = (
     <div className="modal-backdrop" onClick={onCancel}>
       <div
         className="modal-panel"
@@ -40,4 +42,17 @@ export default function ConfirmModal({
       </div>
     </div>
   );
+
+  // The confirmation is rendered at the top level, not where it was asked
+  // for.
+  //
+  // A modal is `position: fixed`, which normally means the screen. But an
+  // ancestor with a transform — and the page wrapper animates in, leaving a
+  // transform behind — captures that, so the modal is placed against the
+  // whole page instead. On a long page it lands thousands of pixels below
+  // the fold: the student sees a blurred screen and no dialog at all.
+  //
+  // Rendering outside the page tree means no ancestor can capture it.
+  if (typeof document === 'undefined') return null;
+  return createPortal(panel, document.body);
 }

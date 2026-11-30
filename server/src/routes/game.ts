@@ -18,6 +18,7 @@ import { requireAuth } from '../lib/session.js';
 import { requirePro } from '../lib/tier.js';
 import { gameManager } from '../lib/gameManager.js';
 import { createLobbyForSession } from '../lib/lobby.js';
+import { findInactiveRoomIds, quizRoomIsActive } from '../lib/roomActivity.js';
 import { SYSTEM_BASE, loadAIConfig, callProvider } from '../lib/aiProvider.js';
 import { generateQuestionsFromDocuments, loadLobbyDocuments, parseQuestions } from '../lib/questionGen.js';
 import { copyLobbyFiles } from '../lib/roomFiles.js';
@@ -250,7 +251,12 @@ gameRouter.get('/rooms/:code', requireAuth, async c => {
   });
 });
 
-// List the calling user's active (lobby/live) rooms.
+// List the calling user's rooms that are still active.
+//
+// The list is called "Your active rooms", so everything in it has to be
+// joinable. A room that was made days ago and never started is not — it is
+// a row with a code nobody can use. Those rooms are counted instead of
+// listed, so the host can see them and clear them.
 gameRouter.get('/rooms', requireAuth, async c => {
   const user = c.get('user');
   const rooms = await prisma.gameRoom.findMany({
@@ -259,7 +265,47 @@ gameRouter.get('/rooms', requireAuth, async c => {
     orderBy: { createdAt: 'desc' },
     take: 20,
   });
-  return c.json(rooms.map(r => ({ code: r.code, status: r.status, source: r.source, host: r.host.name, questionCount: r.questionIds.length })));
+
+  const now = Date.now();
+  const active = (rooms ?? []).filter(r => quizRoomIsActive(r, now));
+
+  // How many of the host's own rooms are over — the ones "clear" would take.
+  const inactiveIds = await findInactiveRoomIds(user.id);
+
+  return c.json({
+    rooms: active.map(r => ({
+      code: r.code, status: r.status, source: r.source,
+      host: r.host.name, questionCount: r.questionIds.length,
+    })),
+    inactiveCount: inactiveIds.length,
+  });
+});
+
+// ── Clear the rooms that are not active ──────────────────────────────────────
+// The bulk version of the delete below: every room of the host's that nobody
+// can join any more, gone in one go.
+gameRouter.delete('/rooms', requireAuth, async c => {
+  const user = c.get('user');
+  const inactive = await findInactiveRoomIds(user.id);
+
+  const { count } = await prisma.gameRoom.deleteMany({
+    where: { hostId: user.id, id: { in: inactive } },
+  });
+
+  return c.json({ ok: true as const, deleted: count });
+});
+
+// ── Remove one room ──────────────────────────────────────────────────────────
+// Host only. The room's players, questions and answers go with it.
+gameRouter.delete('/rooms/:code', requireAuth, async c => {
+  const user = c.get('user');
+  const code = c.req.param('code')?.toUpperCase() ?? '';
+
+  const room = await prisma.gameRoom.findUnique({ where: { code } });
+  if (!room || room.hostId !== user.id) return c.json({ error: 'Not found' }, 404);
+
+  await prisma.gameRoom.delete({ where: { id: room.id } });
+  return c.json({ ok: true as const });
 });
 
 /**

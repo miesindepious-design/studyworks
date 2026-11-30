@@ -212,7 +212,13 @@
 
 .page-content {
   padding: 2.25rem;
-  animation: slideUp var(--t-slow) var(--ease) both;
+  /* `backwards`, not `both`: an animation that ends on a transform leaves
+     that transform behind, and a transformed ancestor captures every
+     `position: fixed` descendant — a modal inside it is placed against the
+     whole page rather than the screen. `backwards` shows the first frame
+     while the animation runs and then lets the element go back to having no
+     transform at all. */
+  animation: slideUp var(--t-slow) var(--ease) backwards;
   max-width: 1140px;
   width: 100%;
 }
@@ -690,7 +696,12 @@
 }
 
 /* ── View transition (keyed fade+slide on route switch) ── */
-.view-enter { animation: slideUp var(--t-slow) var(--ease) both; }
+.view-enter {
+  /* `backwards` for the same reason as `.page-content`: an animation that
+     ends on a transform leaves it behind, and that captures every
+     `position: fixed` descendant. */
+  animation: slideUp var(--t-slow) var(--ease) backwards;
+}
 
 /* ── Celebration overlay (study session complete) ── */
 .celebrate-overlay {
