@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.4',
-    notes: 'Google sign-in that works: the sign-in is started in the browser, so the OAuth state cookie and the callback share one cookie jar. A Google account that already has a StudyWorks account now joins it instead of failing, and a failed sign-in says what went wrong instead of signing you in as the wrong account.',
-    pub_date: '2026-11-29T19:00:00.000Z',
+    version: '0.2.5',
+    notes: 'The redesigned interface: every emoji is replaced by a thin line icon, headings are set in Newsreader, and the copy drops the marketing voice. Nothing changes about how the app works.',
+    pub_date: '2026-11-30T16:25:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzVqMEtyczcyQjRNd3lSSW54cHQvb1RNTlBmSVhUZm1aV0FOMW1CYldlM1ZhSmRPb0NFay93YU1xUkpLR1BZMHBqYmphN2xGOFcyTDRidTVvSDV5OEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTc1MjE3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjQKQ2hmZzRpdGxUL2M4Vy9NQXhRWmgvOUJYdnNsbW1PRUZ5QXliRE5UNEdvdnZibS9jMm5UQk1XUzgyRTdOWEJJaXFuazc2aDA0TTlFZ09RVkR2QUkyRGc9PQo=',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.4/StudyWorks_0.2.4_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzd2U3pIazFqc2tGVHlZOGV3K2VuWWRtL0tRV0ppenk5WiswdzdpNUVsWVhGSTNPNzdobURSSTk3UDZUZzU5SXJnYzZudm5SYjVCcGtWd081WUNrcXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDUyMzEwCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjUKTVpLSU05NEsxVWVzUnVZZGZJamUxcnFVR2p3SjJCVFJla2ZSc1hqSFVsS1lkZUZIWU5ySm5FdWpLcmM3elNlc3pBUDZBNUxlcTBvV3JJMlN1SklTRHc9PQo=',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.5/StudyWorks_0.2.5_x64-setup.exe',
       },
     },
   });
