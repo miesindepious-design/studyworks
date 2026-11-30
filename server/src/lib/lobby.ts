@@ -330,6 +330,142 @@ export async function reopenLobby(
   return { ok: true };
 }
 
+// ── Is a lobby over? ──────────────────────────────────────────────────────────
+// "Over" is an activity question, not a status one. A study room that nobody
+// is in any more is over even though nobody ever closed it — the status
+// column only says what the host did, not what happened to the room.
+//
+// The answer lives in one place because two different things depend on it:
+// the sweep closes a lobby that is over, and the host's "clear the rooms
+// that are not active" action deletes one. If the two disagreed, a room
+// could be closed by one and kept by the other.
+
+/** The fields a lobby's fate is decided from. */
+export interface LobbyState {
+  id: string;
+  kind: string;
+  targetCode: string | null;
+  createdAt: Date;
+  expiresAt: Date | null;
+  lastActivityAt: Date | null;
+}
+
+/** Why a lobby is over. */
+export type LobbyEndReason =
+  /** Past its 24-hour TTL. */
+  | 'expired'
+  /** The quiz behind it finished, or was deleted out from under it. */
+  | 'session-finished'
+  /** A live study room that nobody is in any more. */
+  | 'empty'
+  /** A material-only group nobody has touched for two hours. */
+  | 'idle';
+
+/**
+ * Is this lobby over? Null means it is still in play.
+ *
+ * The rules, in order:
+ *   • Past its TTL, it is over no matter what its session is doing.
+ *   • A quiz lobby is over once the game behind it has finished.
+ *   • A material-only group (no session behind it) is over once nobody has
+ *     touched it for two hours — it has no roster to go by, so activity is
+ *     the only honest measure.
+ *   • A live study room is over once nobody has been in it for two minutes.
+ *     The grace period covers a refresh or a dropped connection, not a
+ *     departure.
+ */
+export async function lobbyEndReason(
+  lobby: LobbyState,
+  now: number,
+): Promise<LobbyEndReason | null> {
+  // TTL first: a lobby that has aged out is closed no matter what its
+  // session is doing — this is what stops lobbies from lingering for
+  // days after everybody has forgotten about them.
+  if (lobby.expiresAt && lobby.expiresAt.getTime() < now) return 'expired';
+
+  if (lobby.kind === 'quiz') {
+    if (!lobby.targetCode) return null;
+    const room = await prisma.gameRoom.findUnique({
+      where: { code: lobby.targetCode },
+      select: { status: true },
+    });
+    // Finished is over; missing means the room was deleted out from
+    // under the lobby — both leave nothing for the lobby to front.
+    if (!room || room.status === 'finished') return 'session-finished';
+    return null;
+  }
+
+  // A study lobby with no session behind it is a material-only group —
+  // a shelf the group shares files on. Nobody "joins" it and nobody
+  // heartbeats, so the empty-room rule would close it two minutes after
+  // it was created. It lives on real activity instead: while somebody is
+  // opening it, reading the files or adding to them it is in use, and
+  // once it has gone idle for long enough it closes.
+  if (!lobby.targetCode) {
+    const lastUsed = lobby.lastActivityAt ?? lobby.createdAt;
+    if (now - lastUsed.getTime() >= MATERIAL_LOBBY_IDLE_MS) return 'idle';
+    return null;
+  }
+
+  const visits = await prisma.lobbyParticipant.findMany({
+    where: { lobbyId: lobby.id },
+    select: { leftAt: true, lastSeenAt: true },
+  }) ?? [];
+  const anybodyActive = visits.some(
+    v => !v.leftAt && v.lastSeenAt.getTime() > now - PARTICIPANT_STALE_MS,
+  );
+  if (anybodyActive) return null;
+
+  // Nobody is here. The grace clock runs from the last departure — or,
+  // for a lobby nobody ever joined, from its creation — so an abandoned
+  // room can't sit open forever just because it never had a roster.
+  const lastActivity = visits.length
+    ? visits.reduce(
+        (latest, v) => Math.max(latest, (v.leftAt ?? v.lastSeenAt).getTime()),
+        0,
+      )
+    : lobby.createdAt.getTime();
+  if (now - lastActivity >= LOBBY_EMPTY_CLOSE_MS) return 'empty';
+  return null;
+}
+
+/**
+ * The ids of the host's lobbies that are not active any more.
+ *
+ * This is what "clear the rooms that are over" acts on. It includes the
+ * rooms that are still marked open: a study room nobody is in any more is
+ * over even though nothing closed it, and the host should not have to wait
+ * for a sweep to notice.
+ */
+export async function findInactiveLobbyIds(hostId: string): Promise<string[]> {
+  const now = Date.now();
+  let lobbies: LobbyState[];
+  try {
+    lobbies = await prisma.lobby.findMany({
+      where: { hostId, status: { in: ['open', 'live'] } },
+      select: {
+        id: true, kind: true, targetCode: true,
+        createdAt: true, expiresAt: true, lastActivityAt: true,
+      },
+    });
+  } catch (err) {
+    // Listing the host's rooms must not break the page that asked.
+    console.error('[lobby] could not list inactive lobbies', err);
+    return [];
+  }
+
+  const ids: string[] = [];
+  for (const lobby of lobbies ?? []) {
+    try {
+      if (await lobbyEndReason(lobby, now)) ids.push(lobby.id);
+    } catch (err) {
+      // One bad lobby must not stop the rest.
+      console.error('[lobby] could not judge lobby', lobby.id, err);
+    }
+  }
+  return ids;
+}
+
 // ── Sweep ─────────────────────────────────────────────────────────────────────
 // Lobbies are closed lazily: whenever somebody looks at a lobby (resolving a
 // code, listing their own), stale ones are swept. No cron needed — a lobby
@@ -353,10 +489,7 @@ export async function sweepLobbies(opts: { force?: boolean } = {}): Promise<void
   if (!opts.force && now - lastSweepAt < SWEEP_THROTTLE_MS) return;
   lastSweepAt = now;
 
-  let lobbies: Array<{
-    id: string; kind: string; targetCode: string | null;
-    createdAt: Date; expiresAt: Date | null; lastActivityAt: Date | null;
-  }>;
+  let lobbies: LobbyState[];
   try {
     lobbies = await prisma.lobby.findMany({
       where: { status: { in: ['open', 'live'] } },
@@ -377,61 +510,7 @@ export async function sweepLobbies(opts: { force?: boolean } = {}): Promise<void
 
   for (const lobby of lobbies ?? []) {
     try {
-      // TTL first: a lobby that has aged out is closed no matter what its
-      // session is doing — this is what stops lobbies from lingering for
-      // days after everybody has forgotten about them.
-      if (lobby.expiresAt && lobby.expiresAt.getTime() < now) {
-        await prisma.lobby.update({ where: { id: lobby.id }, data: { status: 'closed' } });
-        continue;
-      }
-
-      if (lobby.kind === 'quiz') {
-        if (!lobby.targetCode) continue;
-        const room = await prisma.gameRoom.findUnique({
-          where: { code: lobby.targetCode },
-          select: { status: true },
-        });
-        // Finished is over; missing means the room was deleted out from
-        // under the lobby — both leave nothing for the lobby to front.
-        if (!room || room.status === 'finished') {
-          await prisma.lobby.update({ where: { id: lobby.id }, data: { status: 'closed' } });
-        }
-        continue;
-      }
-
-      // A study lobby with no session behind it is a material-only group —
-      // a shelf the group shares files on. Nobody "joins" it and nobody
-      // heartbeats, so the empty-room rule would close it two minutes after
-      // it was created. It lives on real activity instead: while somebody is
-      // opening it, reading the files or adding to them it is in use, and
-      // once it has gone idle for long enough it closes.
-      if (!lobby.targetCode) {
-        const lastUsed = lobby.lastActivityAt ?? lobby.createdAt;
-        if (now - lastUsed.getTime() >= MATERIAL_LOBBY_IDLE_MS) {
-          await prisma.lobby.update({ where: { id: lobby.id }, data: { status: 'closed' } });
-        }
-        continue;
-      }
-
-      const visits = await prisma.lobbyParticipant.findMany({
-        where: { lobbyId: lobby.id },
-        select: { leftAt: true, lastSeenAt: true },
-      });
-      const anybodyActive = visits.some(
-        v => !v.leftAt && v.lastSeenAt.getTime() > now - PARTICIPANT_STALE_MS,
-      );
-      if (anybodyActive) continue;
-
-      // Nobody is here. The grace clock runs from the last departure — or,
-      // for a lobby nobody ever joined, from its creation — so an abandoned
-      // room can't sit open forever just because it never had a roster.
-      const lastActivity = visits.length
-        ? visits.reduce(
-            (latest, v) => Math.max(latest, (v.leftAt ?? v.lastSeenAt).getTime()),
-            0,
-          )
-        : lobby.createdAt.getTime();
-      if (now - lastActivity >= LOBBY_EMPTY_CLOSE_MS) {
+      if (await lobbyEndReason(lobby, now)) {
         await prisma.lobby.update({ where: { id: lobby.id }, data: { status: 'closed' } });
       }
     } catch (err) {

@@ -1325,7 +1325,8 @@ export default function NotesView({
               )}
 
                 {!bulkMode && (
-                  <div className="note-card-actions">
+                  <div className="note-card-actions-row">
+                    <div className="note-card-actions">
                     <button className="btn btn-ghost btn-xs" onClick={() => startEdit(note)}><IconPencil size={14} />Edit</button>
                     <button className="btn btn-ghost btn-xs" title="Focus mode" onClick={() => enterFocusMode(note)}><IconFocus size={14} />Focus</button>
                     <button
@@ -1387,7 +1388,17 @@ export default function NotesView({
                         <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={async () => { try { await exportNotesToPDF([note]); addToast('PDF exported.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={14} /> PDF</button>
                       </div>
                     </div>
-                    <button className="btn btn-danger btn-xs" onClick={() => deleteNote(note.id)}><IconTrash size={14} /></button>
+                    </div>
+                    {/* Delete sits outside the strip. The strip scrolls
+                        sideways and hides its scrollbar, so a control left
+                        inside it can end up past the right edge of the card
+                        with nothing to say it is still there. */}
+                    <button
+                      className="btn btn-danger btn-xs note-card-delete"
+                      title="Delete note"
+                      aria-label="Delete note"
+                      onClick={() => deleteNote(note.id)}
+                    ><IconTrash size={14} /></button>
                   </div>
                 )}
 

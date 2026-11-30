@@ -616,3 +616,111 @@ describe('LobbyView — the host deleting a lobby', () => {
     await act(async () => root.unmount());
   });
 });
+
+// ── Rooms that are not active ─────────────────────────────────────────────────
+// The host wants to clear the rooms that are over without having to dig
+// through a collapsed list to find the button that does it.
+
+describe('LobbyView — rooms that are not active', () => {
+  beforeEach(() => {
+    apiMock.getLobby.mockReset();
+    apiMock.listMyLobbies.mockReset();
+    apiMock.joinLobby.mockReset();
+    apiMock.closeLobby.mockReset();
+    apiMock.deleteLobby.mockReset();
+    apiMock.deleteEndedLobbies.mockReset();
+    apiMock.reopenLobby.mockReset();
+    apiMock.listMyLobbies.mockResolvedValue([]);
+    apiMock.closeLobby.mockResolvedValue({ ok: true });
+    apiMock.deleteLobby.mockResolvedValue({ ok: true });
+    apiMock.deleteEndedLobbies.mockResolvedValue({ ok: true, deleted: 0 });
+    apiMock.reopenLobby.mockResolvedValue({ ok: true });
+    addToast.mockReset();
+  });
+
+  /** A study room the server has said nobody is in any more. */
+  function inactiveRoom(overrides: Record<string, unknown> = {}) {
+    return {
+      ...STUDY_LOBBY,
+      title: 'Study room',
+      status: 'open',
+      expired: false,
+      isEnded: false,
+      isInactive: true,
+      target: { kind: 'study', roomUrl: null, voiceRoomId: 'voice-room-1' },
+      ...overrides,
+    };
+  }
+
+  it('says how many of my rooms are inactive without making me open the list', async () => {
+    apiMock.listMyLobbies.mockResolvedValue([inactiveRoom()]);
+
+    const { container, root } = await mount(
+      createElement(LobbyView, { onEnterQuiz: vi.fn(), onEnterStudy: vi.fn(), addToast }),
+    );
+
+    // No "Show" click — the count has to be visible on the collapsed list.
+    expect(container.textContent).toContain('1 inactive');
+
+    await act(async () => root.unmount());
+  });
+
+  it('offers to clear the inactive rooms from the collapsed list', async () => {
+    apiMock.listMyLobbies.mockResolvedValue([inactiveRoom()]);
+    apiMock.deleteEndedLobbies.mockResolvedValue({ ok: true, deleted: 1 });
+
+    const { container, root } = await mount(
+      createElement(LobbyView, { onEnterQuiz: vi.fn(), onEnterStudy: vi.fn(), addToast }),
+    );
+
+    await act(async () => { buttonByExactText(container, 'Clear inactive rooms').click(); });
+    await flush();
+    await act(async () => { confirmButton(container).click(); });
+    await flush();
+
+    expect(apiMock.deleteEndedLobbies).toHaveBeenCalled();
+    expect(addToast).toHaveBeenCalledWith(
+      expect.stringContaining('Deleted 1'),
+      'success',
+    );
+
+    await act(async () => root.unmount());
+  });
+
+  it('offers nothing to clear when every room is still in use', async () => {
+    apiMock.listMyLobbies.mockResolvedValue([
+      inactiveRoom({ isInactive: false }),
+    ]);
+
+    const { container, root } = await mount(
+      createElement(LobbyView, { onEnterQuiz: vi.fn(), onEnterStudy: vi.fn(), addToast }),
+    );
+
+    expect(
+      Array.from(container.querySelectorAll('button'))
+        .some(b => (b.textContent ?? '').includes('Clear inactive rooms')),
+    ).toBe(false);
+
+    await act(async () => root.unmount());
+  });
+
+  it('takes a room out of the list once it has been cleared', async () => {
+    apiMock.listMyLobbies.mockResolvedValue([inactiveRoom()]);
+    apiMock.deleteEndedLobbies.mockResolvedValue({ ok: true, deleted: 1 });
+
+    const { container, root } = await mount(
+      createElement(LobbyView, { onEnterQuiz: vi.fn(), onEnterStudy: vi.fn(), addToast }),
+    );
+
+    expect(container.textContent).toContain('1 inactive');
+
+    await act(async () => { buttonByExactText(container, 'Clear inactive rooms').click(); });
+    await flush();
+    await act(async () => { confirmButton(container).click(); });
+    await flush();
+
+    expect(container.textContent).not.toContain('1 inactive');
+
+    await act(async () => root.unmount());
+  });
+});

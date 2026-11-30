@@ -453,10 +453,13 @@ describe('Lobby — deleting a lobby', () => {
     // Only my own ended lobbies — never a live one, never somebody else's.
     const where = prismaMock.lobby.deleteMany.mock.calls[0][0].where;
     expect(where.hostId).toBe('u1');
-    expect(where.OR).toEqual([
+    expect(where.OR).toEqual(expect.arrayContaining([
       { status: 'closed' },
       { expiresAt: { lt: expect.any(Date) } },
-    ]);
+    ]));
+    // And the rooms that are over without anything having closed them.
+    // Nothing here is over, so the list is empty.
+    expect(where.OR).toContainEqual({ id: { in: [] } });
   });
 });
 
@@ -695,5 +698,102 @@ describe('Lobby — the idle sweep for material-only groups', () => {
     // participant rows, and it must not be closed twice over either.
     expect(prismaMock.lobby.update).not.toHaveBeenCalled();
     expect(prismaMock.lobbyParticipant.findMany).not.toHaveBeenCalled();
+  });
+});
+
+// ── Rooms that are not active ─────────────────────────────────────────────────
+// The host asks to clear the rooms that are over. "Over" is an activity
+// question, not a status one: a study room nobody is in any more is over
+// even though nothing ever closed it. These tests pin that down.
+
+describe('Lobby — clearing rooms that are not active', () => {
+  beforeEach(async () => {
+    await login();
+    prismaMock.lobby.findMany.mockReset();
+    prismaMock.lobby.deleteMany.mockReset();
+    prismaMock.lobbyParticipant.findMany.mockReset();
+    prismaMock.gameRoom.findUnique.mockReset();
+  });
+
+  /** Route the three lobby queries apart by the shape of their where clause. */
+  function mockHostLobbies(rows: unknown[]) {
+    prismaMock.lobby.findMany.mockImplementation(async (args: any) => {
+      const where = args?.where ?? {};
+      if ('hostId' in where) return rows;
+      return [];                       // the sweep
+    });
+  }
+
+  it('reports a room that nobody is in as inactive', async () => {
+    const { request } = await login();
+    const openStudyRoom = studyLobby({
+      status: 'open',
+      createdAt: new Date(Date.now() - 10 * 60_000),
+    });
+    mockHostLobbies([openStudyRoom]);
+    // Nobody has been in it since it was made.
+    prismaMock.lobbyParticipant.findMany.mockResolvedValue([] as any);
+
+    const res = await request('/api/lobby/mine');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body[0].isInactive).toBe(true);
+  });
+
+  it('reports a room somebody is still in as active', async () => {
+    const { request } = await login();
+    mockHostLobbies([studyLobby({ status: 'open' })]);
+    prismaMock.lobbyParticipant.findMany.mockResolvedValue([
+      { leftAt: null, lastSeenAt: new Date() },
+    ] as any);
+
+    const res = await request('/api/lobby/mine');
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body[0].isInactive).toBe(false);
+  });
+
+  it('deletes a study room that is still open but that nobody is in', async () => {
+    const { request } = await login();
+    mockHostLobbies([studyLobby({ status: 'open', createdAt: new Date(Date.now() - 10 * 60_000) })]);
+    prismaMock.lobbyParticipant.findMany.mockResolvedValue([] as any);
+    prismaMock.lobby.deleteMany.mockResolvedValue({ count: 1 } as any);
+
+    const res = await request('/api/lobby/mine', { method: 'DELETE' });
+    expect(res.status).toBe(200);
+
+    const where = prismaMock.lobby.deleteMany.mock.calls[0][0].where;
+    expect(where.hostId).toBe('u1');
+    // The room is gone even though nothing had closed it yet.
+    expect(where.OR).toEqual(expect.arrayContaining([
+      { id: { in: ['lobby-1'] } },
+    ]));
+  });
+
+  it('keeps a study room that somebody is still in', async () => {
+    const { request } = await login();
+    mockHostLobbies([studyLobby({ status: 'open' })]);
+    prismaMock.lobbyParticipant.findMany.mockResolvedValue([
+      { leftAt: null, lastSeenAt: new Date() },
+    ] as any);
+    prismaMock.lobby.deleteMany.mockResolvedValue({ count: 0 } as any);
+
+    const res = await request('/api/lobby/mine', { method: 'DELETE' });
+    expect(res.status).toBe(200);
+
+    const where = prismaMock.lobby.deleteMany.mock.calls[0][0].where;
+    const inactiveClause = where.OR.find((c: any) => c.id?.in);
+    expect(inactiveClause).toEqual({ id: { in: [] } });
+  });
+
+  it('never deletes a lobby hosted by somebody else', async () => {
+    const { request } = await login();
+    mockHostLobbies([]);
+    prismaMock.lobby.deleteMany.mockResolvedValue({ count: 0 } as any);
+
+    await request('/api/lobby/mine', { method: 'DELETE' });
+
+    const where = prismaMock.lobby.deleteMany.mock.calls[0][0].where;
+    expect(where.hostId).toBe('u1');
   });
 });

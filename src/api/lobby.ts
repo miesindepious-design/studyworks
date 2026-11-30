@@ -57,6 +57,15 @@ export interface MyLobby extends LobbySummary {
    * the client falls back to reading the status and the expiry itself.
    */
   isEnded?: boolean;
+  /**
+   * True when the lobby is over in the wider sense: not only can it no
+   * longer be joined, but is anybody even in it? A study room nobody is in
+   * any more is over whether or not anything closed it.
+   *
+   * Optional because the server may be a version that predates the field;
+   * the client falls back to reading the status and the expiry itself.
+   */
+  isInactive?: boolean;
   target: LobbyTarget;
 }
 

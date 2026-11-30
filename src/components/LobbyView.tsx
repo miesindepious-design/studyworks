@@ -23,6 +23,18 @@ function hasEnded(l: MyLobby): boolean {
 }
 
 /**
+ * Is this room over in the wider sense — is anybody actually in it?
+ *
+ * A study room nobody is in any more is over whether or not anything closed
+ * it. The host asks to clear exactly these: the rooms that are just sitting
+ * there. The server answers the question; this is the fallback for a server
+ * that has not heard of it yet.
+ */
+function isInactive(l: MyLobby): boolean {
+  return l.isInactive ?? (l.isEnded ?? (l.status === 'closed' || l.expired));
+}
+
+/**
  * How long ago something happened, in words.
  *
  * "Ended 4 days ago" tells the host more than a date does — the point of
@@ -103,10 +115,13 @@ export default function LobbyView({
   // Live lobbies are the ones people still use; ended ones are kept out of
   // the way until the host asks to see them. A host with a screenful of dead
   // rooms should open this card and find the live ones, not a graveyard.
-  const { activeLobbies, endedLobbies } = useMemo(() => {
+  const { activeLobbies, endedLobbies, inactiveCount } = useMemo(() => {
     const active = myLobbies.filter(l => !hasEnded(l));
     const ended = myLobbies.filter(hasEnded);
-    return { activeLobbies: active, endedLobbies: ended };
+    // The rooms that are just sitting there: over, but not necessarily
+    // closed. They are what the host wants gone.
+    const inactive = myLobbies.filter(isInactive).length;
+    return { activeLobbies: active, endedLobbies: ended, inactiveCount: inactive };
   }, [myLobbies]);
 
   // A group that exists only to hold material can be brought back after it
@@ -164,10 +179,10 @@ export default function LobbyView({
   const clearEnded = useCallback(async () => {
     if (clearingEnded) return;
     const ok = await confirm({
-      title: 'Delete all ended lobbies?',
+      title: 'Clear the rooms that are not active?',
       description:
-        'Every lobby of yours that has already ended — along with anything shared on them — will be removed. This cannot be undone.',
-      confirmLabel: 'Delete them all',
+        'Every room of yours that nobody is in any more — along with anything shared on them — will be removed. A room somebody is still in is kept. This cannot be undone.',
+      confirmLabel: 'Clear them',
       danger: true,
     });
     if (!ok) return;
@@ -175,15 +190,15 @@ export default function LobbyView({
     setClearingEnded(true);
     try {
       const { deleted } = await deleteEndedLobbies();
-      setMyLobbies(prev => prev.filter(l => !hasEnded(l)));
+      setMyLobbies(prev => prev.filter(l => !isInactive(l)));
       addToast(
         deleted > 0
-          ? `Deleted ${deleted} ended lobby${deleted === 1 ? '' : 's'}.`
-          : 'No ended lobbies to delete.',
+          ? `Deleted ${deleted} inactive room${deleted === 1 ? '' : 's'}.`
+          : 'No inactive rooms to delete.',
         'success',
       );
     } catch (err: any) {
-      addToast(err?.message || 'Could not clear your ended lobbies.', 'error');
+      addToast(err?.message || 'Could not clear your inactive rooms.', 'error');
     } finally {
       setClearingEnded(false);
     }
@@ -446,7 +461,7 @@ export default function LobbyView({
 
       {/* ── Lobbies I host ──────────────────────────────────────────────── */}
       <div className="card" style={{ padding: '1.25rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
           <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>
             Your lobbies
             {activeLobbies.length > 0 && (
@@ -454,10 +469,30 @@ export default function LobbyView({
                 ({activeLobbies.length} live)
               </span>
             )}
+            {/* The rooms that are just sitting there. The count is on the
+                collapsed list too — a room the host cannot see is a room
+                they cannot clear. */}
+            {inactiveCount > 0 && (
+              <span className="text-muted" style={{ fontWeight: 400, fontSize: '0.8125rem', marginLeft: '0.4rem' }}>
+                ({inactiveCount} inactive)
+              </span>
+            )}
           </h3>
-          <button className="btn btn-ghost btn-sm" onClick={() => setShowMine(s => !s)}>
-            {showMine ? 'Hide' : 'Show'}
-          </button>
+          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+            {inactiveCount > 0 && (
+              <button
+                className="btn btn-ghost btn-sm"
+                onClick={clearEnded}
+                disabled={clearingEnded}
+                style={{ color: 'var(--danger)' }}
+              >
+                {clearingEnded ? 'Clearing…' : 'Clear inactive rooms'}
+              </button>
+            )}
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowMine(s => !s)}>
+              {showMine ? 'Hide' : 'Show'}
+            </button>
+          </div>
         </div>
 
         {showMine && (

@@ -584,12 +584,25 @@
 }
 /* ── Note card action strip ───────────────────────────────────────────────── */
 /* The note card carries a lot of actions. Rather than let them wrap into an
-   uneven blob, they live in one tidy row that scrolls sideways if needed. */
+   uneven blob, they live in one tidy row that scrolls sideways if needed.
+
+   Delete does not live in that row. The strip's scrollbar is hidden, so a
+   control left inside it can end up past the right edge of the card with
+   nothing to say it is still there — and delete is the one action a
+   student must always be able to reach. It sits beside the strip instead,
+   where it stays put however far the rest of the actions scroll. */
+.note-card-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
 .note-card-actions {
   display: flex;
   align-items: center;
   gap: 3px;
-  margin-bottom: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 4px;
   border-radius: var(--sw-r-sm);
   background: var(--sw-sunken);
@@ -598,6 +611,9 @@
   scrollbar-width: none;
 }
 .note-card-actions::-webkit-scrollbar { display: none; }
+.note-card-delete {
+  flex-shrink: 0;
+}
 .note-card-actions .btn {
   flex-shrink: 0;
   background: transparent;

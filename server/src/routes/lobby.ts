@@ -23,6 +23,7 @@ import {
   joinLobbySession, leaveLobbySession, closeLobbySession,
   ensureStudyHost, activeParticipants, touchPresence, sweepLobbies,
   touchLobbyActivity, deleteLobby, reopenLobby,
+  findInactiveLobbyIds,
 } from '../lib/lobby.js';
 
 export const lobbyRouter = new Hono();
@@ -77,6 +78,11 @@ lobbyRouter.get('/mine', async c => {
     include: { host: { select: { name: true } } },
   });
 
+  // Which of these are over? A study room nobody is in any more is over
+  // even though nothing closed it, so the host can see — and clear — the
+  // rooms that are just sitting there.
+  const inactiveIds = new Set(await findInactiveLobbyIds(user.id));
+
   return c.json(lobbies.map(l => ({
     ...toLobbySummary(l),
     expired: isLobbyExpired(l),
@@ -84,6 +90,10 @@ lobbyRouter.get('/mine', async c => {
     // session behind it finished, or it aged out. The client keeps these
     // out of the way until the host asks to see them.
     isEnded: l.status === 'closed' || isLobbyExpired(l),
+    // "Inactive" is the wider question: not only can it no longer be
+    // joined, but is anybody even in it? A room with nobody in it is
+    // over whether or not anything closed it.
+    isInactive: l.status === 'closed' || isLobbyExpired(l) || inactiveIds.has(l.id),
     target: l.kind === 'quiz'
       ? { kind: 'quiz' as const, roomCode: l.targetCode }
       : { kind: 'study' as const, roomUrl: l.targetUrl, voiceRoomId: l.targetCode },
@@ -101,12 +111,20 @@ lobbyRouter.delete('/mine', async c => {
   // Anything past its TTL is ended too, whether or not the sweep has got to
   // it yet — the host asked for these to go, so go by the real rule.
   const now = new Date();
+
+  // And the rooms that are over but still marked open: a study room nobody
+  // is in any more is over whether or not anything closed it. Without this
+  // the host could be left looking at a room that is, by every measure the
+  // app can see, finished.
+  const inactive = await findInactiveLobbyIds(user.id);
+
   const { count } = await prisma.lobby.deleteMany({
     where: {
       hostId: user.id,
       OR: [
         { status: 'closed' },
         { expiresAt: { lt: now } },
+        { id: { in: inactive } },
       ],
     },
   });
