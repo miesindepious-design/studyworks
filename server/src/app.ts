@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.6',
-    notes: 'Delete any note, and clear the rooms that are not active. The delete button on a note card now stays where you can see it, and the count of inactive rooms is on the collapsed list, so a room you cannot see is not a room you can clear.',
-    pub_date: '2026-11-30T20:10:00.000Z',
+    version: '0.2.7',
+    notes: 'The delete confirmation can be seen, and the rooms that are over are gone. The confirmation now renders at the top level, where no ancestor can catch it and put it off-screen. Nothing over is listed as an active room any more, the count is shown, and one click clears them.',
+    pub_date: '2026-12-01T00:15:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzJoTjBZbjNnQkdOYko2dCtkcE1qMEtZT0tNYy9Xa3dvMDN5UGtWYkRuZ1hqTHZPdzVlSy80WTNZdEp1bHQrVUFwc0NoVWhnR3prWCt5REw2ckR6N0FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDY2MzE5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNl94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjYKcEorL1RIY1FMTXJJNWVqbjFwd0tZbTUvRTBwYzJDWG4rYXI4M0pxU3YyZElXV1ZlQld3dldWRGJNd0pkeXF5d245cTZYVXJPZ09ZVmU4M0tXVytkRFE9PQo=',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.6/StudyWorks_0.2.6_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lBWXNZRE44Sis0ZlhzQVZsbjZWUkRWZU4yN0QvNG9SVDRpZ0NKNHRjaDVJTGUrV0M5WWFMUlRrcjlVUldiOVpLQUFWNjBZVEhQQkNpbHMyem5ZZkE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MDc4Njg0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuN194NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjcKc0VuRFVQT3ZOS01VR3REYWUvaVVQNHBRRXcvTmdMUDdnUUZXcFgrdm5MZFZvYTRacWJyV2hCZW5Gekx1OWc2SE43THY3TE1DaGVneTRnQ0drdDRyRGc9PQo=',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.7/StudyWorks_0.2.7_x64-setup.exe',
       },
     },
   });
