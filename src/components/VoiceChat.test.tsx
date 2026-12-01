@@ -1,5 +1,5 @@
 /**
- * Voice chat — the signaling path.
+ * Voice chat — the signaling path and the controls.
  *
  * Voice has two ways to introduce two browsers to each other: a dedicated
  * Socket.IO server, and the free serverless path over public Nostr relays.
@@ -9,6 +9,11 @@
  * The bug this pins down: the library hands back a room whose peer events
  * are null until you ASSIGN them. Calling them is a TypeError, and the
  * fallback died on it silently — leaving a room with no way to meet anyone.
+ *
+ * The other rule it pins down: the microphone is not opened until somebody
+ * presses "Start voice chat". A click is the only moment a browser will
+ * ask for the microphone and play sound without the request being
+ * dismissed.
  *
  * There is no testing-library in this project, so the component is driven
  * directly through `react-dom/client` and React 19's `act`.
@@ -21,7 +26,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import VoiceChat from './VoiceChat';
 import { VOICE_RELAY_URLS } from '../config/voice';
 
-const { trysteroMock, socketMock } = vi.hoisted(() => {
+const { trysteroMock, socketMock, diagnosticsMock } = vi.hoisted(() => {
   // A room shaped like the real one: the peer events start out null and
   // only become functions when the caller assigns them.
   const room = {
@@ -40,6 +45,16 @@ const { trysteroMock, socketMock } = vi.hoisted(() => {
   return {
     trysteroMock: { room, joinRoom },
     socketMock: { io: vi.fn() },
+    diagnosticsMock: {
+      runVoiceDiagnostics: vi.fn().mockResolvedValue({
+        checks: [
+          { id: 'mic', label: 'Microphone', ok: true, detail: 'Test Microphone' },
+          { id: 'relays', label: 'Relays', ok: true, detail: '29 of 29 answered' },
+        ],
+        ok: true,
+        ranAt: '2026-01-01T00:00:00.000Z',
+      }),
+    },
   };
 });
 
@@ -50,6 +65,8 @@ vi.mock('trystero/nostr', () => ({
 }));
 
 vi.mock('socket.io-client', () => socketMock);
+
+vi.mock('../config/voiceDiagnostics', () => diagnosticsMock);
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -78,11 +95,28 @@ async function mount(signalingUrl: string) {
     }));
   });
   await flush();
-  // The fallback is started from an async callback.
+  // The room is joined from an async callback.
   await act(async () => { await new Promise(r => setTimeout(r, 50)); });
   await flush();
 
   return { container, root };
+}
+
+function button(container: HTMLElement, label: string): HTMLButtonElement | undefined {
+  // The icon-only buttons are named by their title, the others by their text.
+  return Array.from(container.querySelectorAll('button'))
+    .find(b => (b.textContent || '').trim().includes(label)
+      || (b.getAttribute('title') || '').includes(label));
+}
+
+async function click(container: HTMLElement, label: string) {
+  const target = button(container, label);
+  if (!target) throw new Error(`no button labelled "${label}"`);
+  await act(async () => {
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 20));
+  });
+  await flush();
 }
 
 describe('Voice chat — signaling', () => {
@@ -94,6 +128,7 @@ describe('Voice chat — signaling', () => {
     trysteroMock.room.onPeerLeave = null;
     trysteroMock.room.onPeerStream = null;
     socketMock.io.mockClear();
+    diagnosticsMock.runVoiceDiagnostics.mockClear();
 
     // A microphone that always works.
     (navigator as any).mediaDevices = {
@@ -151,9 +186,6 @@ describe('Voice chat — signaling', () => {
     // The room is told somebody arrived, so the UI can show them.
     expect(seen).toContain('peer-1');
 
-    // The newcomer's audio has to be sent to the peer that just arrived.
-    expect(trysteroMock.room.addStream).toHaveBeenCalled();
-
     await act(async () => root.unmount());
   });
 
@@ -163,6 +195,109 @@ describe('Voice chat — signaling', () => {
     const config = trysteroMock.joinRoom.mock.calls[0]?.[0];
     expect((config as { relayConfig?: { urls?: string[] } })?.relayConfig?.urls)
       .toEqual(VOICE_RELAY_URLS);
+
+    await act(async () => root.unmount());
+  });
+});
+
+describe('Voice chat — the controls', () => {
+  beforeEach(() => {
+    trysteroMock.joinRoom.mockClear();
+    trysteroMock.room.addStream.mockClear();
+    trysteroMock.room.leave.mockClear();
+    trysteroMock.room.onPeerJoin = null;
+    trysteroMock.room.onPeerLeave = null;
+    trysteroMock.room.onPeerStream = null;
+    socketMock.io.mockClear();
+    diagnosticsMock.runVoiceDiagnostics.mockClear();
+
+    (navigator as any).mediaDevices = {
+      getUserMedia: vi.fn().mockResolvedValue(fakeStream),
+    };
+    (globalThis as any).RTCPeerConnection = class {
+      addTrack() {} close() {} createOffer() { return Promise.resolve({}); }
+      setLocalDescription() { return Promise.resolve(); }
+      setRemoteDescription() { return Promise.resolve(); }
+      addIceCandidate() { return Promise.resolve(); }
+      createAnswer() { return Promise.resolve({}); }
+      onicecandidate = null; ontrack = null;
+    };
+  });
+
+  it('does not open the microphone until Start voice chat is pressed', async () => {
+    const { container, root } = await mount('');
+
+    // Asking for the microphone without a click is what gets the request
+    // dismissed — and the person never finds out that voice is off.
+    expect((navigator.mediaDevices.getUserMedia as any).mock.calls.length).toBe(0);
+    expect(button(container, 'Start voice chat')).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
+  it('opens the microphone and joins the room when Start is pressed', async () => {
+    const { container, root } = await mount('');
+
+    await click(container, 'Start voice chat');
+
+    expect((navigator.mediaDevices.getUserMedia as any).mock.calls.length).toBe(1);
+    // The room was already joined, so the mic is sent to whoever is there.
+    expect(button(container, 'Mute Microphone')).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
+  it('sends the voice to a peer that arrives after the start', async () => {
+    const { container, root } = await mount('');
+
+    await click(container, 'Start voice chat');
+    trysteroMock.room.addStream.mockClear();
+
+    await act(async () => { trysteroMock.room.onPeerJoin?.('peer-1'); });
+    await flush();
+
+    // The newcomer's audio has to be sent to the peer that just arrived.
+    expect(trysteroMock.room.addStream).toHaveBeenCalled();
+
+    await act(async () => root.unmount());
+  });
+
+  it('keeps the start button when the microphone is blocked', async () => {
+    (navigator as any).mediaDevices.getUserMedia = vi.fn().mockRejectedValue(
+      Object.assign(new Error('denied'), { name: 'NotAllowedError' }),
+    );
+    const { container, root } = await mount('');
+
+    await click(container, 'Start voice chat');
+
+    // The reason is on screen, and the button is still there to try again.
+    expect(container.textContent).toContain('Mic blocked');
+    expect(button(container, 'Start voice chat')).toBeTruthy();
+
+    await act(async () => root.unmount());
+  });
+
+  it('shows how many people are in the voice room', async () => {
+    const { container, root } = await mount('');
+
+    expect(container.textContent).toContain('0 in voice');
+
+    await act(async () => { trysteroMock.room.onPeerJoin?.('peer-1'); });
+    await flush();
+
+    expect(container.textContent).toContain('1 in voice');
+
+    await act(async () => root.unmount());
+  });
+
+  it('runs the test and shows what it found', async () => {
+    const { container, root } = await mount('');
+
+    await click(container, 'Test voice');
+
+    expect(diagnosticsMock.runVoiceDiagnostics).toHaveBeenCalled();
+    expect(container.textContent).toContain('Voice chat is ready');
+    expect(container.textContent).toContain('29 of 29 answered');
 
     await act(async () => root.unmount());
   });

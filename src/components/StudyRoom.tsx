@@ -425,15 +425,19 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
         {/* Voice chat */}
         {voiceEnabled && (
           <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <VoiceChat
-                signalingUrl={signalingUrl}
-                roomId={room.id}
-                myPlayerId={userId}
-                peerIds={peerIds}
-                isVoiceActive={voiceEnabled}
-              />
-              <span className="text-xs text-muted">Mute / Deafen controls</span>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                <VoiceChat
+                  signalingUrl={signalingUrl}
+                  roomId={room.id}
+                  myPlayerId={userId}
+                  peerIds={peerIds}
+                  isVoiceActive={voiceEnabled}
+                />
+              </div>
+              <span className="text-xs text-muted" style={{ flex: '0 0 auto', marginTop: '0.6rem' }}>
+                Start voice chat, then Test voice if anyone cannot hear you.
+              </span>
             </div>
           </div>
         )}
@@ -614,7 +618,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
       <div className="card" style={{ padding: '1rem 1.25rem', marginTop: '1rem', background: 'var(--surface-1)' }}>
         <p className="text-xs text-muted">
           <IconBulb size={15} /> <b>How it works:</b> Create a room, share the invite with friends, and use voice chat to talk together in real time.
-          {!signalingUrl && ' (Voice chat requires VITE_VOICE_SIGNALING_URL to be configured.)'}
+          {' Press "Start voice chat" when you are in the room, then "Test voice" if anyone cannot hear you.'}
         </p>
       </div>
     </div>

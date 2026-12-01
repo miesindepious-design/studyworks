@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
-import { IconBell, IconMic, IconMute, IconVolumeOff } from '../components/icons';
+import { IconBell, IconMic, IconMute, IconPlug, IconPlay, IconVolumeOff } from '../components/icons';
 import { VOICE_RELAY_URLS } from '../config/voice';
+import { runVoiceDiagnostics, type VoiceDiagnostics } from '../config/voiceDiagnostics';
 /**
  * Voice chat — P2P WebRTC audio with two signaling paths:
  *
@@ -83,6 +84,21 @@ export default function VoiceChat({
   const deafenedRef = useRef(false);
   /** Peers we already offered to — keeps two offers from colliding. */
   const initiatedRef = useRef<Set<string>>(new Set());
+  /**
+   * Voice does not start by itself. The microphone is asked for, and the
+   * room is joined, only when the person presses "Start voice chat" — a
+   * click is the one moment a browser lets both happen without a prompt
+   * being dismissed, and it is the moment the person can see they did it.
+   */
+  const [voiceStarted, setVoiceStarted] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voicePeers, setVoicePeers] = useState<string[]>([]);
+  const [diagnostics, setDiagnostics] = useState<VoiceDiagnostics | null>(null);
+  const [testing, setTesting] = useState(false);
+  /** Read inside callbacks, where the state value would be stale. */
+  const voiceStartedRef = useRef(false);
+  const voicePeersRef = useRef<string[]>([]);
+  voicePeersRef.current = voicePeers;
 
   // Everyone we could call: the parent's peer list plus whoever the signaling
   // server has told us about.
@@ -251,13 +267,15 @@ export default function VoiceChat({
   }, [callPeer, ensureLocalStream]);
 
   // ── P2P fallback (Trystero over Nostr relays — free, serverless) ──────────
-  const startP2PFallback = useCallback(async () => {
+  /**
+   * Join the serverless room. This does NOT ask for the microphone — the
+   * room can be joined early, but the voice only starts once the person
+   * says so.
+   */
+  const joinServerlessRoom = useCallback(async () => {
     if (trysteroRoomRef.current) return;
     modeRef.current = 'p2p';
     setSignalingMode('p2p');
-
-    const stream = await ensureLocalStream();
-    if (!stream) return;
 
     try {
       const nostrModule = await import('trystero/nostr');
@@ -282,11 +300,17 @@ export default function VoiceChat({
       room.onPeerJoin = (peerId: string) => {
         // Announce presence to StudyRoom (uses trystero's peer id, which is
         // not the logged-in user id — the UI shows it as a voice participant).
+        setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
-        room.addStream(stream, { target: peerId }).catch(() => {});
+        // The microphone is read from the ref, not captured: a peer can
+        // arrive before the person has given the microphone permission, and
+        // a captured value would then be missing for good.
+        const local = localStreamRef.current;
+        if (local) room.addStream(local, { target: peerId }).catch(() => {});
       };
 
       room.onPeerLeave = (peerId: string) => {
+        setVoicePeers(prev => prev.filter(p => p !== peerId));
         window.dispatchEvent(new CustomEvent('voice:peer_left', { detail: { playerId: peerId } }));
         const audio = remoteAudiosRef.current[peerId];
         if (audio) {
@@ -297,15 +321,94 @@ export default function VoiceChat({
 
       room.onPeerStream = (remoteStream: MediaStream, peerId: string) => {
         attachRemoteAudio(peerId, remoteStream);
+        setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
       };
 
       console.info('[VoiceChat] Using free P2P signaling (Trystero/Nostr).');
     } catch (e) {
       console.warn('[VoiceChat] P2P fallback failed:', e);
-      setMicError('Voice unavailable: signaling and P2P fallback both failed.');
+      setMicError('Voice unavailable: the peer-to-peer room could not be opened.');
     }
-  }, [attachRemoteAudio, ensureLocalStream, roomId]);
+  }, [attachRemoteAudio, roomId]);
+
+  /**
+   * The "Start voice chat" button.
+   *
+   * A click is the moment the browser will ask for the microphone and play
+   * sound without a prompt being dismissed, so everything that needs a
+   * gesture happens here.
+   */
+  const startVoiceNow = useCallback(async () => {
+    if (voiceBusy) return;
+    setVoiceBusy(true);
+    try {
+      // Any sound already waiting to play is released now, while this
+      // click still counts as a gesture.
+      Object.values(remoteAudiosRef.current).forEach(audio => {
+        if (audio && audio.paused && !audio.muted) audio.play().catch(() => {});
+      });
+
+      const stream = await ensureLocalStream();
+      if (!stream) {
+        return;
+      }
+
+      setVoiceStarted(true);
+      voiceStartedRef.current = true;
+      if (modeRef.current === 'socket') {
+        await startVoiceSession();
+      } else {
+        await joinServerlessRoom();
+        // The room may have been joined before the microphone was ready, so
+        // the voice is sent to everyone already there — not only to the
+        // people who arrive later.
+        const room = trysteroRoomRef.current;
+        if (room) {
+          for (const peerId of voicePeersRef.current) {
+            room.addStream(stream, { target: peerId }).catch(() => {});
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[VoiceChat] could not start:', err);
+      setMicError('Voice could not start. Press Test voice to see why.');
+    } finally {
+      setVoiceBusy(false);
+    }
+  }, [ensureLocalStream, joinServerlessRoom, startVoiceSession, voiceBusy]);
+
+  /**
+   * The "Test voice" button: find out which part is broken instead of
+   * guessing.
+   */
+  const runVoiceTest = useCallback(async () => {
+    setTesting(true);
+    try {
+      const result = await runVoiceDiagnostics({
+        relayUrls: VOICE_RELAY_URLS,
+        iceServers: buildIceServers(),
+        roomName: `voice-${roomId}`,
+        roomJoined: Boolean(trysteroRoomRef.current) || modeRef.current === 'socket',
+        peerCount: voicePeers.length,
+      });
+      setDiagnostics(result);
+    } catch (err) {
+      console.warn('[VoiceChat] test failed:', err);
+      setDiagnostics({
+        checks: [{
+          id: 'test',
+          label: 'Test',
+          ok: false,
+          detail: 'The test could not run: ' + ((err as any)?.message || 'unknown error'),
+        }],
+        ok: false,
+        ranAt: new Date().toISOString(),
+      });
+    } finally {
+      setTesting(false);
+    }
+  }, [roomId, voicePeers.length]);
 
   const toggleMute = useCallback(() => {
     const nextMuted = !isMuted;
@@ -370,7 +473,9 @@ export default function VoiceChat({
       // doomed connection before it tried anything that could work. Go
       // straight to the serverless path instead.
       if (!voiceServerUrl) {
-        await startP2PFallback();
+        // The room is joined so people can find each other, but the
+        // microphone is not touched: that waits for "Start voice chat".
+        await joinServerlessRoom();
         return;
       }
       try {
@@ -397,7 +502,9 @@ export default function VoiceChat({
           setSignalingMode('socket');
           setMicError(null);
           (socket as any).emit('voice:join', { playerId: myPlayerId, roomId });
-          startVoiceSession().catch(() => {});
+          // The microphone is only opened when the person asks for it. If
+          // they already did, the session starts now.
+          if (voiceStartedRef.current) startVoiceSession().catch(() => {});
           // Notify StudyRoom that the local user has joined so it can show them
           window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: myPlayerId } }));
         });
@@ -468,19 +575,19 @@ export default function VoiceChat({
           window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId } }));
         });
 
-        // Signaling server unreachable → fall back to free serverless
+        // Signaling server unreachable → use the free serverless
         // signaling (Trystero) so voice still works.
         (socket as any).on('connect_error', () => {
           if (cancelled || socketConnected) return;
           setMicError(null);
-          startP2PFallback();
+          joinServerlessRoom().catch(() => {});
         });
 
         // Also guard against silent hangs: if we never connect within 6s,
         // switch to the P2P fallback.
         connectTimeout = setTimeout(() => {
           if (!cancelled && !socketConnected && !trysteroRoomRef.current) {
-            startP2PFallback();
+            joinServerlessRoom().catch(() => {});
           }
         }, 6000);
 
@@ -504,7 +611,7 @@ export default function VoiceChat({
           window.dispatchEvent(new CustomEvent('voice:peer_left', { detail: { playerId } }));
         });
       } catch (e) {
-        if (!cancelled) startP2PFallback();
+        if (!cancelled) joinServerlessRoom().catch(() => {});
       }
     };
 
@@ -530,9 +637,9 @@ export default function VoiceChat({
       window.removeEventListener('touchstart', unlockAudio);
       window.removeEventListener('click', unlockAudio);
     };
-    // startVoiceSession / startP2PFallback are stable for the life of the
+    // startVoiceSession / joinServerlessRoom are stable for the life of the
     // socket — a changing peer list must not reconnect it.
-  }, [cleanupVoice, createPeerConnection, isVoiceActive, myPlayerId, roomId, voiceServerUrl, startP2PFallback, startVoiceSession]);
+  }, [cleanupVoice, createPeerConnection, isVoiceActive, joinServerlessRoom, myPlayerId, roomId, voiceServerUrl, startVoiceSession]);
 
   // When new peers appear in socket mode, call them. The stream is fetched
   // here rather than read from a ref, because a peer can be discovered
@@ -540,6 +647,8 @@ export default function VoiceChat({
   // call for good.
   useEffect(() => {
     if (!isVoiceActive || modeRef.current !== 'socket') return;
+    // The microphone is only opened once the person has asked for it.
+    if (!voiceStartedRef.current) return;
     const targets = effectivePeerIds.filter(id => id && id !== myPlayerId);
     if (!targets.length) return;
 
@@ -554,88 +663,157 @@ export default function VoiceChat({
 
   if (!isVoiceActive) return null;
 
+  const peerCount = signalingMode === 'p2p' ? voicePeers.length : discoveredPeers.length;
+  const pillButton: CSSProperties = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.35rem',
+    padding: '0.35rem 0.7rem',
+    borderRadius: '9999px',
+    border: '1px solid var(--border)',
+    background: 'var(--surface-2)',
+    color: 'var(--text)',
+    fontSize: '0.75rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+  };
+
   return (
-    <div style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: '0.5rem',
-      padding: '0.35rem 0.6rem',
-      borderRadius: '9999px',
-      border: '1px solid var(--border)',
-      background: 'var(--surface-1)',
-    }}>
-      {micError ? (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+      <div style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        flexWrap: 'wrap',
+        padding: '0.35rem 0.6rem',
+        borderRadius: '9999px',
+        border: '1px solid var(--border)',
+        background: 'var(--surface-1)',
+        width: 'fit-content',
+      }}>
+        {!voiceStarted ? (
+          <button
+            onClick={startVoiceNow}
+            disabled={voiceBusy}
+            title="Ask for the microphone and join the voice room"
+            style={{
+              ...pillButton,
+              background: 'var(--accent)',
+              color: 'var(--accent-contrast, #fff)',
+              borderColor: 'var(--accent)',
+              opacity: voiceBusy ? 0.7 : 1,
+            }}
+          >
+            <span style={{ fontSize: '0.8rem' }}><IconPlay size={14} /></span>
+            <span>{voiceBusy ? 'Starting…' : 'Start voice chat'}</span>
+          </button>
+        ) : (
+          <>
+            <button
+              onClick={toggleMute}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '2rem',
+                height: '2rem',
+                borderRadius: '9999px',
+                border: '1px solid transparent',
+                background: isMuted ? 'var(--danger-soft)' : 'var(--surface-2)',
+                color: isMuted ? 'var(--danger)' : 'var(--text)',
+                cursor: 'pointer',
+              }}
+              title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
+            >
+              {isMuted ? <span><IconVolumeOff size={15} /></span> : <span><IconMic size={15} /></span>}
+            </button>
+            <button
+              onClick={toggleDeafen}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '2rem',
+                height: '2rem',
+                borderRadius: '9999px',
+                border: '1px solid transparent',
+                background: isDeafened ? 'var(--danger-soft)' : 'var(--surface-2)',
+                color: isDeafened ? 'var(--danger)' : 'var(--text)',
+                cursor: 'pointer',
+              }}
+              title={isDeafened ? 'Undeafen Audio' : 'Deafen Audio'}
+            >
+              {isDeafened ? <span><IconMute size={15} /></span> : <span><IconBell size={15} /></span>}
+            </button>
+            <span
+              className="text-xs text-muted"
+              title={signalingMode === 'p2p'
+                ? 'Connected via free peer-to-peer signaling (no voice server needed)'
+                : 'Connected via the voice signaling server'}
+              style={{ fontSize: '0.7rem', userSelect: 'none' }}
+            >
+              {signalingMode === 'p2p' ? 'P2P' : 'Live'}
+            </span>
+          </>
+        )}
+
+        <span
+          className="text-xs text-muted"
+          title={peerCount > 0 ? 'People in the voice room' : 'Nobody else has joined the voice room yet'}
+          style={{ fontSize: '0.7rem', userSelect: 'none' }}
+        >
+          · {peerCount} in voice
+        </span>
+
         <button
-          onClick={() => {
-            if (modeRef.current === 'socket') startVoiceSession();
-            else { cleanupVoice(); startP2PFallback(); }
-          }}
+          onClick={runVoiceTest}
+          disabled={testing}
+          title="Check the microphone, the relays, and the peer-to-peer connection"
+          style={{ ...pillButton, opacity: testing ? 0.7 : 1 }}
+        >
+          <span style={{ fontSize: '0.8rem' }}><IconPlug size={14} /></span>
+          <span>{testing ? 'Testing…' : 'Test voice'}</span>
+        </button>
+      </div>
+
+      {micError && (
+        <p className="text-xs" style={{ color: 'var(--warning, var(--danger))', margin: 0 }}>
+          {micError}
+        </p>
+      )}
+
+      {diagnostics && (
+        <div
           style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.35rem 0.7rem',
-            borderRadius: '9999px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.25rem',
+            padding: '0.6rem 0.75rem',
+            borderRadius: 'var(--r, 8px)',
             border: '1px solid var(--border)',
             background: 'var(--surface-2)',
-            color: 'var(--text)',
             fontSize: '0.75rem',
-            fontWeight: 600,
-            cursor: 'pointer',
           }}
-          title={micError}
         >
-          <span style={{ fontSize: '0.8rem' }}><IconMic size={15} /></span>
-          <span>Enable Mic</span>
-        </button>
-      ) : (
-        <>
-          <button
-            onClick={toggleMute}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '2rem',
-              height: '2rem',
-              borderRadius: '9999px',
-              border: '1px solid transparent',
-              background: isMuted ? 'var(--danger-soft)' : 'var(--surface-2)',
-              color: isMuted ? 'var(--danger)' : 'var(--text)',
-              cursor: 'pointer',
-            }}
-            title={isMuted ? 'Unmute Microphone' : 'Mute Microphone'}
-          >
-            {isMuted ? <span><IconVolumeOff size={15} /></span> : <span><IconMic size={15} /></span>}
-          </button>
-          <button
-            onClick={toggleDeafen}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '2rem',
-              height: '2rem',
-              borderRadius: '9999px',
-              border: '1px solid transparent',
-              background: isDeafened ? 'var(--danger-soft)' : 'var(--surface-2)',
-              color: isDeafened ? 'var(--danger)' : 'var(--text)',
-              cursor: 'pointer',
-            }}
-            title={isDeafened ? 'Undeafen Audio' : 'Deafen Audio'}
-          >
-            {isDeafened ? <span><IconMute size={15} /></span> : <span><IconBell size={15} /></span>}
-          </button>
-          <span
-            className="text-xs text-muted"
-            title={signalingMode === 'p2p'
-              ? 'Connected via free peer-to-peer signaling (no voice server needed)'
-              : 'Connected via the voice signaling server'}
-            style={{ fontSize: '0.7rem', userSelect: 'none' }}
-          >
-            {signalingMode === 'p2p' ? 'P2P' : 'Live'}
+          <span style={{ fontWeight: 700, color: 'var(--text)' }}>
+            {diagnostics.ok ? 'Voice chat is ready' : 'Voice chat needs attention'}
           </span>
-        </>
+          {diagnostics.checks.map(check => (
+            <span key={check.id} style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  color: check.ok ? 'var(--success, var(--accent))' : 'var(--danger)',
+                  fontWeight: 700,
+                }}
+              >
+                {check.ok ? '✓' : '✕'}
+              </span>
+              <span style={{ color: 'var(--text)', fontWeight: 600, minWidth: '5.5rem' }}>{check.label}</span>
+              <span style={{ color: 'var(--text-2, var(--muted-foreground))' }}>{check.detail}</span>
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );
