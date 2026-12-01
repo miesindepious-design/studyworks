@@ -1,11 +1,11 @@
 {
-  "version": "0.2.8",
-  "notes": "Voice chat works. The peer events were being called as functions instead of being assigned, so the room never met anyone; the desktop security policy blocked every relay; and the app waited on a signaling server that was never there. The relays are now named in one place and allowed by the policy, and voice works without a separate server.",
-  "pub_date": "2026-12-01T15:55:42.000Z",
+  "version": "0.2.9",
+  "notes": "Voice chat now starts when you say so, and tells you what is happening. There is a Start voice chat button, a Test voice button that checks the microphone, the relays and the connection, and a count of how many people are in the voice room. The desktop app's security policy now allows Tauri's own IPC address and the fonts the interface asks for, so the app stops logging errors and the typefaces load.",
+  "pub_date": "2026-12-01T22:05:00.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3dUbUdtclNWVTBHdjl1RFV3OTFBNFpYTGhLay9XcThvU3hHOGlpcmZnRzE4RHJkRHFkbDBjUlViMnpwaTQxTzJlWmpaZXlOUGpjMGV0Wm02akw4NFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTM5NzUyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuOF94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjgKdlBZNjZPV0JZWVJiRzZoSzdPZXJLdkRPT3dNS3FIQk1yNmRVdC9PY2UyT2pvaTRLUDZZZ0twZEZoVTcxRkluaDQ3RURKSVV1YjV3cHg0OHE3RTJDQ1E9PQo=",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.8/StudyWorks_0.2.8_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzc5VUpQbTRBaDJOZ3RvOWl4bW5oWjdXL2xEeW5HTEdYTDFrWmxRai9WMUNnQjUxR3h3MkNyNSt2V1NzRU4zTkNtdHFRckRvNEJLNEQwQU1YNUg0UXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTU5NjQzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuOV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjkKODkyeERURngzZXlRS0R0VnZrc1BxTUMwcVVkMG5SWmVOcVZOQ3NHbE9JZzEyVFRpQXBJSDYyVCtYYklHSmZad3lHTzVMMGIwUDNEVDJOZXFQT1ZMQWc9PQo=",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.9/StudyWorks_0.2.9_x64-setup.exe"
     }
   }
 }
