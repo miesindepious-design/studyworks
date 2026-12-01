@@ -95,10 +95,19 @@ export default function VoiceChat({
   const [voicePeers, setVoicePeers] = useState<string[]>([]);
   const [diagnostics, setDiagnostics] = useState<VoiceDiagnostics | null>(null);
   const [testing, setTesting] = useState(false);
+  /** The browser refused to play the other person's voice until a click. */
+  const [audioBlocked, setAudioBlocked] = useState(false);
   /** Read inside callbacks, where the state value would be stale. */
   const voiceStartedRef = useRef(false);
-  const voicePeersRef = useRef<string[]>([]);
-  voicePeersRef.current = voicePeers;
+  /**
+   * The peers in the voice room, kept as they arrive.
+   *
+   * This is a plain set rather than the React state, because the moment the
+   * microphone opens the voice has to go to everybody who is already there.
+   * The state value is only painted on screen, and a paint can be a frame
+   * behind — which is exactly enough to leave one side talking to nobody.
+   */
+  const voicePeersRef = useRef<Set<string>>(new Set());
 
   // Everyone we could call: the parent's peer list plus whoever the signaling
   // server has told us about.
@@ -126,10 +135,15 @@ export default function VoiceChat({
     }
     audioEl.srcObject = stream;
     audioEl.muted = deafenedRef.current;
-    audioEl.play().catch((err: any) => {
+    audioEl.volume = 1;
+    audioEl.play().then(() => {
+      setAudioBlocked(false);
+    }).catch((err: any) => {
       // Refused until the user interacts with the page; the unlock handler
-      // retries on the next click.
+      // retries on the next click. Say so, because silence otherwise looks
+      // exactly like a broken microphone on the other end.
       console.warn('[VoiceChat] remote audio not playing yet:', err?.name);
+      setAudioBlocked(true);
     });
   }, []);
 
@@ -210,8 +224,13 @@ export default function VoiceChat({
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
+          // Echo cancellation and noise suppression are for a speakerphone:
+          // they gate quiet speech away and hollow the voice out. In a
+          // two-person call they cost more than they give. The gain control
+          // stays on, so a quiet microphone is still brought up to a normal
+          // level.
+          echoCancellation: false,
+          noiseSuppression: false,
           autoGainControl: true,
         },
         video: false,
@@ -300,6 +319,7 @@ export default function VoiceChat({
       room.onPeerJoin = (peerId: string) => {
         // Announce presence to StudyRoom (uses trystero's peer id, which is
         // not the logged-in user id — the UI shows it as a voice participant).
+        voicePeersRef.current.add(peerId);
         setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
         // The microphone is read from the ref, not captured: a peer can
@@ -310,6 +330,7 @@ export default function VoiceChat({
       };
 
       room.onPeerLeave = (peerId: string) => {
+        voicePeersRef.current.delete(peerId);
         setVoicePeers(prev => prev.filter(p => p !== peerId));
         window.dispatchEvent(new CustomEvent('voice:peer_left', { detail: { playerId: peerId } }));
         const audio = remoteAudiosRef.current[peerId];
@@ -321,6 +342,7 @@ export default function VoiceChat({
 
       room.onPeerStream = (remoteStream: MediaStream, peerId: string) => {
         attachRemoteAudio(peerId, remoteStream);
+        voicePeersRef.current.add(peerId);
         setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
       };
@@ -331,6 +353,38 @@ export default function VoiceChat({
       setMicError('Voice unavailable: the peer-to-peer room could not be opened.');
     }
   }, [attachRemoteAudio, roomId]);
+
+  /**
+   * Send the microphone to everybody in the voice room.
+   *
+   * The list comes from the library itself (`getPeers` is the authoritative
+   * set of connected peers) as well as from the peers we were told about.
+   * Both are used, because missing one peer is what makes a call one-way:
+   * that person can hear you and you cannot hear them.
+   */
+  const sendVoiceToEveryone = useCallback(async (stream: MediaStream) => {
+    const room = trysteroRoomRef.current as unknown as {
+      getPeers?: () => Record<string, unknown>;
+      addStream: (s: MediaStream, o?: any) => Promise<void[]>;
+    } | null;
+    if (!room) return;
+
+    const known = new Set<string>(voicePeersRef.current);
+    try {
+      const peers = room.getPeers?.();
+      if (peers) Object.keys(peers).forEach(id => known.add(id));
+    } catch {
+      /* the library may not expose the peers yet; the set we have will do */
+    }
+
+    for (const peerId of known) {
+      try {
+        await room.addStream(stream, { target: peerId });
+      } catch {
+        // A peer that has gone away is not an error worth stopping for.
+      }
+    }
+  }, []);
 
   /**
    * The "Start voice chat" button.
@@ -361,14 +415,9 @@ export default function VoiceChat({
       } else {
         await joinServerlessRoom();
         // The room may have been joined before the microphone was ready, so
-        // the voice is sent to everyone already there — not only to the
+        // the voice is sent to everybody already there — not only to the
         // people who arrive later.
-        const room = trysteroRoomRef.current;
-        if (room) {
-          for (const peerId of voicePeersRef.current) {
-            room.addStream(stream, { target: peerId }).catch(() => {});
-          }
-        }
+        await sendVoiceToEveryone(stream);
       }
     } catch (err) {
       console.warn('[VoiceChat] could not start:', err);
@@ -461,7 +510,7 @@ export default function VoiceChat({
     const unlockAudio = () => {
       Object.values(remoteAudiosRef.current).forEach((audio) => {
         if (audio && audio.paused && !audio.muted) {
-          audio.play().catch(() => {});
+          audio.play().then(() => setAudioBlocked(false)).catch(() => {});
         }
       });
     };
@@ -779,6 +828,12 @@ export default function VoiceChat({
       {micError && (
         <p className="text-xs" style={{ color: 'var(--warning, var(--danger))', margin: 0 }}>
           {micError}
+        </p>
+      )}
+
+      {audioBlocked && (
+        <p className="text-xs" style={{ color: 'var(--warning, var(--danger))', margin: 0 }}>
+          Click anywhere to let the browser play the other person's voice.
         </p>
       )}
 

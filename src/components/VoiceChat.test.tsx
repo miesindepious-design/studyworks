@@ -33,11 +33,13 @@ const { trysteroMock, socketMock, diagnosticsMock } = vi.hoisted(() => {
     onPeerJoin: null as ((peerId: string) => void) | null,
     onPeerLeave: null as ((peerId: string) => void) | null,
     onPeerStream: null as ((stream: MediaStream, peerId: string) => void) | null,
-    addStream: vi.fn(() => Promise.resolve()),
+    addStream: vi.fn((_stream: MediaStream, _options?: unknown) => Promise.resolve([])),
     removeStream: vi.fn(),
     leave: vi.fn(),
     makeAction: vi.fn(),
-    getPeers: vi.fn(() => ({})),
+    // The library's own list of connected peers. It is the authoritative
+    // one: the app's own list can be a frame behind.
+    getPeers: vi.fn(() => ({} as Record<string, unknown>)),
   };
 
   const joinRoom = vi.fn((_config: unknown, _roomId: string) => room);
@@ -286,6 +288,43 @@ describe('Voice chat — the controls', () => {
     await flush();
 
     expect(container.textContent).toContain('1 in voice');
+
+    await act(async () => root.unmount());
+  });
+
+
+  it('sends the voice to every peer the room knows about when Start is pressed', async () => {
+    const { container, root } = await mount('');
+
+    // A peer that was already in the room before the microphone opened.
+    trysteroMock.room.getPeers.mockReturnValue({ 'peer-1': {}, 'peer-2': {} });
+    await click(container, 'Start voice chat');
+
+    const targets = trysteroMock.room.addStream.mock.calls
+      .map(call => (call[1] as { target?: string } | undefined)?.target)
+      .filter(Boolean);
+    expect(targets).toContain('peer-1');
+    expect(targets).toContain('peer-2');
+
+    await act(async () => root.unmount());
+  });
+
+  it('keeps a peer that arrived before the microphone was ready', async () => {
+    const { container, root } = await mount('');
+
+    // The peer arrives first — the app is told about it, and the list is
+    // kept even though the microphone is not open yet.
+    await act(async () => { trysteroMock.room.onPeerJoin?.('peer-1'); });
+    await flush();
+
+    await click(container, 'Start voice chat');
+
+    const targets = trysteroMock.room.addStream.mock.calls
+      .map(call => (call[1] as { target?: string } | undefined)?.target)
+      .filter(Boolean);
+    // Without this, the person who was waiting hears nothing — a one-way
+    // call that looks like a broken microphone on their side.
+    expect(targets).toContain('peer-1');
 
     await act(async () => root.unmount());
   });
