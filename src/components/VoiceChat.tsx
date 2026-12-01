@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { IconBell, IconMic, IconMute, IconVolumeOff } from '../components/icons';
+import { VOICE_RELAY_URLS } from '../config/voice';
 /**
  * Voice chat — P2P WebRTC audio with two signaling paths:
  *
@@ -39,7 +40,11 @@ function buildIceServers(): RTCIceServer[] {
 }
 
 export interface VoiceChatProps {
-  signalingUrl: string;
+  /**
+   * The dedicated Socket.IO signaling server, if there is one. Voice works
+   * without it — the free serverless path is used instead.
+   */
+  signalingUrl?: string;
   roomId: string;
   myPlayerId: string;
   peerIds: string[];
@@ -55,6 +60,8 @@ export default function VoiceChat({
   peerIds,
   isVoiceActive = true,
 }: VoiceChatProps) {
+  // There may be no dedicated signaling server. Voice works without one.
+  const voiceServerUrl = signalingUrl ?? '';
   const [isMuted, setIsMuted] = useState(false);
   const [isDeafened, setIsDeafened] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
@@ -259,33 +266,41 @@ export default function VoiceChat({
         {
           appId: 'studyworks-voice',
           rtcConfig: { iceServers: buildIceServers() },
+          // The relays are named explicitly: the desktop app's Content
+          // Security Policy has to allow each one, so the list has to
+          // match the policy exactly rather than follow a library default.
+          relayConfig: { urls: VOICE_RELAY_URLS },
         },
         `voice-${roomId}`,
       );
       trysteroRoomRef.current = room;
 
-      room.onPeerJoin((peerId: string) => {
+      // These are properties, not methods. The library hands back a room
+      // whose `onPeerJoin` and friends are null until you assign them, so
+      // calling one is a TypeError — which is how the fallback used to die
+      // silently and leave the room with no way to meet anyone.
+      room.onPeerJoin = (peerId: string) => {
         // Announce presence to StudyRoom (uses trystero's peer id, which is
         // not the logged-in user id — the UI shows it as a voice participant).
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
         room.addStream(stream, { target: peerId }).catch(() => {});
-      });
+      };
 
-      room.onPeerLeave((peerId: string) => {
+      room.onPeerLeave = (peerId: string) => {
         window.dispatchEvent(new CustomEvent('voice:peer_left', { detail: { playerId: peerId } }));
         const audio = remoteAudiosRef.current[peerId];
         if (audio) {
           try { audio.pause(); audio.srcObject = null; } catch {}
           delete remoteAudiosRef.current[peerId];
         }
-      });
+      };
 
-      room.onPeerStream((remoteStream: MediaStream, peerId: string) => {
+      room.onPeerStream = (remoteStream: MediaStream, peerId: string) => {
         attachRemoteAudio(peerId, remoteStream);
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
-      });
+      };
 
-      console.info('[VoiceChat] Using free P2P signaling (Trystero/Nostr) — voice server unreachable.');
+      console.info('[VoiceChat] Using free P2P signaling (Trystero/Nostr).');
     } catch (e) {
       console.warn('[VoiceChat] P2P fallback failed:', e);
       setMicError('Voice unavailable: signaling and P2P fallback both failed.');
@@ -349,10 +364,19 @@ export default function VoiceChat({
     };
 
     const init = async () => {
+      // There is no dedicated signaling server. That is the normal case:
+      // the API is a serverless HTTP endpoint and cannot answer a Socket.IO
+      // handshake, so waiting on one would mean every session sat through a
+      // doomed connection before it tried anything that could work. Go
+      // straight to the serverless path instead.
+      if (!voiceServerUrl) {
+        await startP2PFallback();
+        return;
+      }
       try {
         const mod = await import('socket.io-client');
         const ioClient = mod.io || mod.default || mod;
-        socket = ioClient(signalingUrl, {
+        socket = ioClient(voiceServerUrl, {
           // Must match the server's Socket.IO mount path. The default
           // ('/socket.io/') is intercepted by the HTTP handler and never
           // reaches the signaling server.
@@ -508,7 +532,7 @@ export default function VoiceChat({
     };
     // startVoiceSession / startP2PFallback are stable for the life of the
     // socket — a changing peer list must not reconnect it.
-  }, [cleanupVoice, createPeerConnection, isVoiceActive, myPlayerId, roomId, signalingUrl, startP2PFallback, startVoiceSession]);
+  }, [cleanupVoice, createPeerConnection, isVoiceActive, myPlayerId, roomId, voiceServerUrl, startP2PFallback, startVoiceSession]);
 
   // When new peers appear in socket mode, call them. The stream is fetched
   // here rather than read from a ref, because a peer can be discovered

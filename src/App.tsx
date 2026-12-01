@@ -3,6 +3,7 @@ import './App.css';
 import './compat.css';
 import './design.css';
 import { productProfile } from './config/product';
+import { resolveVoiceServerUrl } from './config/voice';
 import AppShell from './components/AppShell';
 import Dashboard from './components/Dashboard';
 import NotesView from './components/NotesView';
@@ -1029,7 +1030,7 @@ export default function App() {
               tier={tier}
               setCurrentView={navigateTo}
               addToast={addToast}
-              signalingUrl={typeof import.meta.env.VITE_VOICE_SIGNALING_URL === 'string' && import.meta.env.VITE_VOICE_SIGNALING_URL ? import.meta.env.VITE_VOICE_SIGNALING_URL : window.location.origin}
+              signalingUrl={resolveVoiceServerUrl()}
               joinRoom={pendingStudyRoom}
               onRoomConsumed={() => setPendingStudyRoom(null)}
               onStudyWithTutor={studySharedFile}

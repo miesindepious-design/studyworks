@@ -6,7 +6,7 @@ import VoiceChat from './VoiceChat';
 import LobbyShare from './LobbyShare';
 import RoomFilesPanel from './RoomFilesPanel';
 
-import { IconAlert, IconBulb, IconCheck, IconMail, IconMic, IconMute, IconVolumeOff } from '../components/icons';
+import { IconBulb, IconCheck, IconMail, IconMic, IconMute, IconVolumeOff } from '../components/icons';
 interface Props {
   userId: string;
   userName: string;
@@ -423,7 +423,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
         )}
 
         {/* Voice chat */}
-        {voiceEnabled && signalingUrl && (
+        {voiceEnabled && (
           <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
               <VoiceChat
@@ -438,14 +438,9 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
           </div>
         )}
 
-        {/* No signaling URL warning */}
-        {voiceEnabled && !signalingUrl && (
-          <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1rem', borderColor: 'var(--warning)' }}>
-            <p className="text-sm" style={{ color: 'var(--warning)' }}>
-              <IconAlert size={15} /> Voice chat is not configured. Set <code>VITE_VOICE_SIGNALING_URL</code> in your Vercel environment variables.
-            </p>
-          </div>
-        )}
+        {/* Voice works without a dedicated signaling server — the free
+            serverless path is used instead — so there is nothing to warn
+            about when one is not configured. */}
 
         {/* Pomodoro timer */}
         <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem', textAlign: 'center' }}>
