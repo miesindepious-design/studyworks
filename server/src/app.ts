@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.9',
-    notes: 'Voice chat now starts when you say so, and tells you what is happening. There is a Start voice chat button, a Test voice button that checks the microphone, the relays and the connection, and a count of how many people are in the voice room. The desktop app\'s security policy now allows Tauri\'s own IPC address and the fonts the interface asks for, so the app stops logging errors and the typefaces load.',
-    pub_date: '2026-12-01T22:05:00.000Z',
+    version: '0.2.10',
+    notes: 'Voice chat is two-way and clear again. The microphone was only reaching the people who joined after you did, so half of every call was one-way; it now goes to everybody in the room, whether they arrived first or last. The microphone no longer gates quiet speech away with echo cancellation and noise suppression, which is what made the voice sound small and hollow. If the browser holds the sound back until you click, the panel says so instead of leaving you in silence.',
+    pub_date: '2026-12-02T00:05:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzc5VUpQbTRBaDJOZ3RvOWl4bW5oWjdXL2xEeW5HTEdYTDFrWmxRai9WMUNnQjUxR3h3MkNyNSt2V1NzRU4zTkNtdHFRckRvNEJLNEQwQU1YNUg0UXdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTU5NjQzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuOV94NjQtc2V0dXAuZXhlCXZlcnNpb246MC4yLjkKODkyeERURngzZXlRS0R0VnZrc1BxTUMwcVVkMG5SWmVOcVZOQ3NHbE9JZzEyVFRpQXBJSDYyVCtYYklHSmZad3lHTzVMMGIwUDNEVDJOZXFQT1ZMQWc9PQo=',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.9/StudyWorks_0.2.9_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzN6TVZQMWlaWjlPalFGTnZvSWRZclVUTUphek1VVWNVUEF4UDBZaXdEdm05ZWxnVnY0V2ZwT1czSWlpQStHQmpiN2xjeFdEcDdLcDBjOVJiNnplSEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY1NjA4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMApFNlJ1eGQxYitnYUpUdlNxbDBVV1RLajhqeDY3czg0cVZEVHBDRmtjdCsrc3I0S0hLUUU0R2pjSUtMZ2VsbDdSTkxKc3ZCSmlFbzdrdXp6U2V6Sm1BZz09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.10/StudyWorks_0.2.10_x64-setup.exe',
       },
     },
   });
