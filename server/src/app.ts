@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.11',
-    notes: 'The app now knows who is in the voice chat. The count is read from the room itself instead of from a list the app remembered, so a call that is already running is no longer reported as empty. The panel also says how many people are in the study room, so nobody being in the voice chat can no longer be mistaken for nobody being here.',
-    pub_date: '2026-12-02T01:05:00.000Z',
+    version: '0.2.12',
+    notes: 'Calls across networks now have a fair chance of connecting. The library gave the peers ten seconds to complete the handshake, which is not enough when the answer has to travel back through a slow relay; the peer was dropped and the call never connected, with nothing on screen to say why. The handshake is now given a minute, and a room that has not connected anybody is started over every half minute instead of being left stuck. The test report says what kind of route the device has, and asks you to check that both devices are in the same room.',
+    pub_date: '2026-12-02T23:30:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lrWkY4YmtQYm96NGo0dUZyaGVwNzB4YWZjcEdtQ2JJM29PdVZQeEF0TklXeW9PNWlRZTBWY2xXZFNqaE95R1hNcytMY3pvWk9nSzdva3IyV3F3NlFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY5NzM0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMQpYVDhOY0sxME1jbTJKOGFxUnRxdks4Q2pyNWZxbFZhMGJRZzRibHVFTW9YVFAwT3JJZTVsaEljUHN5RVprMXFkdFFMYkdlVXR4SFFXb0JEMFZHWFRDUT09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.11/StudyWorks_0.2.11_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3dlYTFKMU1BMWRBRzAwVEVOK1lsaUsvalYxSUErM2ExUnUxUG5KWGszcllSZ04wUUlTV0ovM2g5WmZXK3VYWFhYVXVrdExRd2dkZnNrc2lRV0tDQXdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjUyNzUxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMgp1VHlmOXlrTGlvd2x1UkdoazlxSzZOTHllaUZpdXcrZ3JETzJCb0FZcmVPTTVjVkE1U28wS3VIQ3FMNUl6QVdZeEJzQ1l1ZUJBTnh6dngrZG1wZWJEdz09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.12/StudyWorks_0.2.12_x64-setup.exe',
       },
     },
   });
