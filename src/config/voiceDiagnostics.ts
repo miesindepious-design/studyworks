@@ -187,7 +187,10 @@ export interface VoiceDiagnosticsInput {
   iceServers: RTCIceServer[];
   roomName?: string;
   roomJoined?: boolean;
+  /** People connected on the voice line. */
   peerCount?: number;
+  /** People in the study room, whether or not the voice line reached them. */
+  roomCount?: number;
 }
 
 /**
@@ -214,14 +217,19 @@ export async function runVoiceDiagnostics(input: VoiceDiagnosticsInput): Promise
     });
   }
   if (typeof input.peerCount === 'number') {
+    const roomCount = input.roomCount ?? 0;
     checks.push({
       id: 'peers',
       label: 'Other people',
       ok: input.peerCount > 0,
       detail:
         input.peerCount > 0
-          ? `${input.peerCount} connected`
-          : 'nobody has joined the voice room yet',
+          ? roomCount > input.peerCount
+            ? `${input.peerCount} connected on the voice line (${roomCount} in the room)`
+            : `${input.peerCount} connected on the voice line`
+          : roomCount > 0
+            ? `${roomCount} in the study room, but the voice line has not connected yet — press Test voice again, or both of you press Start voice chat`
+            : 'nobody else is in the study room yet',
     });
   }
 

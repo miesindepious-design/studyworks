@@ -212,6 +212,7 @@ describe('Voice chat — the controls', () => {
     trysteroMock.room.onPeerStream = null;
     socketMock.io.mockClear();
     diagnosticsMock.runVoiceDiagnostics.mockClear();
+    trysteroMock.room.getPeers.mockReturnValue({});
 
     (navigator as any).mediaDevices = {
       getUserMedia: vi.fn().mockResolvedValue(fakeStream),
@@ -325,6 +326,21 @@ describe('Voice chat — the controls', () => {
     // Without this, the person who was waiting hears nothing — a one-way
     // call that looks like a broken microphone on their side.
     expect(targets).toContain('peer-1');
+
+    await act(async () => root.unmount());
+  });
+
+
+  it('counts the people the room reports, not the ones it remembers', async () => {
+    // The room already knows about a peer that arrived before this
+    // component did — the events for it were sent long ago.
+    trysteroMock.room.getPeers.mockReturnValue({ 'peer-1': {} });
+
+    const { container, root } = await mount('');
+
+    // The count is read from the room, so a call that is already running is
+    // not reported as empty.
+    expect(container.textContent).toContain('1 in voice');
 
     await act(async () => root.unmount());
   });

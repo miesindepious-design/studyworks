@@ -92,7 +92,15 @@ export default function VoiceChat({
    */
   const [voiceStarted, setVoiceStarted] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const [voicePeers, setVoicePeers] = useState<string[]>([]);
+  /**
+   * How many people are actually connected on the voice line.
+   *
+   * This is read from the room itself rather than remembered, because a
+   * remembered number goes stale: the component can be mounted again while
+   * the call is still running, and nobody is going to announce the people
+   * who are already there a second time.
+   */
+  const [voicePeerCount, setVoicePeerCount] = useState(0);
   const [diagnostics, setDiagnostics] = useState<VoiceDiagnostics | null>(null);
   const [testing, setTesting] = useState(false);
   /** The browser refused to play the other person's voice until a click. */
@@ -320,18 +328,20 @@ export default function VoiceChat({
         // Announce presence to StudyRoom (uses trystero's peer id, which is
         // not the logged-in user id — the UI shows it as a voice participant).
         voicePeersRef.current.add(peerId);
-        setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
+        setVoicePeerCount(voicePeersRef.current.size);
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
         // The microphone is read from the ref, not captured: a peer can
         // arrive before the person has given the microphone permission, and
         // a captured value would then be missing for good.
         const local = localStreamRef.current;
         if (local) room.addStream(local, { target: peerId }).catch(() => {});
+        refreshVoicePeers();
       };
 
       room.onPeerLeave = (peerId: string) => {
         voicePeersRef.current.delete(peerId);
-        setVoicePeers(prev => prev.filter(p => p !== peerId));
+        setVoicePeerCount(voicePeersRef.current.size);
+        refreshVoicePeers();
         window.dispatchEvent(new CustomEvent('voice:peer_left', { detail: { playerId: peerId } }));
         const audio = remoteAudiosRef.current[peerId];
         if (audio) {
@@ -343,16 +353,45 @@ export default function VoiceChat({
       room.onPeerStream = (remoteStream: MediaStream, peerId: string) => {
         attachRemoteAudio(peerId, remoteStream);
         voicePeersRef.current.add(peerId);
-        setVoicePeers(prev => (prev.includes(peerId) ? prev : [...prev, peerId]));
+        setVoicePeerCount(voicePeersRef.current.size);
         window.dispatchEvent(new CustomEvent('voice:peer_joined', { detail: { playerId: peerId } }));
       };
 
       console.info('[VoiceChat] Using free P2P signaling (Trystero/Nostr).');
+      // Anyone already in the room is picked up straight away — the events
+      // for them were sent before this component existed.
+      refreshVoicePeers();
     } catch (e) {
       console.warn('[VoiceChat] P2P fallback failed:', e);
       setMicError('Voice unavailable: the peer-to-peer room could not be opened.');
     }
   }, [attachRemoteAudio, roomId]);
+
+  /**
+   * Read the people who are connected on the voice line, straight from the
+   * room. The room is the only thing that knows for certain.
+   */
+  const refreshVoicePeers = useCallback(() => {
+    const room = trysteroRoomRef.current as unknown as {
+      getPeers?: () => Record<string, unknown>;
+    } | null;
+    if (!room) {
+      setVoicePeerCount(0);
+      return [];
+    }
+    let ids: string[] = [];
+    try {
+      ids = Object.keys(room.getPeers?.() ?? {});
+    } catch {
+      ids = [];
+    }
+    // The room knows who is connected; the announcements know who arrived.
+    // Both are kept: a room that has not caught up yet must never make the
+    // app say the call is empty.
+    ids.forEach(id => voicePeersRef.current.add(id));
+    setVoicePeerCount(voicePeersRef.current.size);
+    return ids;
+  }, []);
 
   /**
    * Send the microphone to everybody in the voice room.
@@ -434,12 +473,16 @@ export default function VoiceChat({
   const runVoiceTest = useCallback(async () => {
     setTesting(true);
     try {
+      // Read the room first: the report has to describe now, not the moment
+      // the button was pressed.
+      refreshVoicePeers();
       const result = await runVoiceDiagnostics({
         relayUrls: VOICE_RELAY_URLS,
         iceServers: buildIceServers(),
         roomName: `voice-${roomId}`,
         roomJoined: Boolean(trysteroRoomRef.current) || modeRef.current === 'socket',
-        peerCount: voicePeers.length,
+        peerCount: signalingMode === 'p2p' ? voicePeerCount : discoveredPeers.length,
+        roomCount: effectivePeerIds.length,
       });
       setDiagnostics(result);
     } catch (err) {
@@ -457,7 +500,7 @@ export default function VoiceChat({
     } finally {
       setTesting(false);
     }
-  }, [roomId, voicePeers.length]);
+  }, [discoveredPeers.length, effectivePeerIds.length, refreshVoicePeers, roomId, signalingMode, voicePeerCount]);
 
   const toggleMute = useCallback(() => {
     const nextMuted = !isMuted;
@@ -690,6 +733,16 @@ export default function VoiceChat({
     // socket — a changing peer list must not reconnect it.
   }, [cleanupVoice, createPeerConnection, isVoiceActive, joinServerlessRoom, myPlayerId, roomId, voiceServerUrl, startVoiceSession]);
 
+  // The room is the only thing that knows who is really connected, so ask
+  // it now and then. A call can also drop without an announcement, and a
+  // counter that never notices is worse than no counter.
+  useEffect(() => {
+    if (!isVoiceActive) return;
+    refreshVoicePeers();
+    const timer = setInterval(refreshVoicePeers, 3000);
+    return () => clearInterval(timer);
+  }, [isVoiceActive, refreshVoicePeers]);
+
   // When new peers appear in socket mode, call them. The stream is fetched
   // here rather than read from a ref, because a peer can be discovered
   // before the microphone is ready — and a ref read would then skip the
@@ -712,7 +765,9 @@ export default function VoiceChat({
 
   if (!isVoiceActive) return null;
 
-  const peerCount = signalingMode === 'p2p' ? voicePeers.length : discoveredPeers.length;
+  // People connected on the voice line, and people in the study room.
+  const peerCount = signalingMode === 'p2p' ? voicePeerCount : discoveredPeers.length;
+  const inRoomCount = effectivePeerIds.length;
   const pillButton: CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
@@ -808,10 +863,16 @@ export default function VoiceChat({
 
         <span
           className="text-xs text-muted"
-          title={peerCount > 0 ? 'People in the voice room' : 'Nobody else has joined the voice room yet'}
+          title={
+            peerCount > 0
+              ? 'People connected on the voice line'
+              : inRoomCount > 0
+                ? 'People are in the study room, but the voice line has not connected yet'
+                : 'Nobody else is in the study room yet'
+          }
           style={{ fontSize: '0.7rem', userSelect: 'none' }}
         >
-          · {peerCount} in voice
+          · {peerCount} in voice{inRoomCount > peerCount ? ` (${inRoomCount} in the room)` : ''}
         </span>
 
         <button
