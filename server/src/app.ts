@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.10',
-    notes: 'Voice chat is two-way and clear again. The microphone was only reaching the people who joined after you did, so half of every call was one-way; it now goes to everybody in the room, whether they arrived first or last. The microphone no longer gates quiet speech away with echo cancellation and noise suppression, which is what made the voice sound small and hollow. If the browser holds the sound back until you click, the panel says so instead of leaving you in silence.',
-    pub_date: '2026-12-02T00:05:00.000Z',
+    version: '0.2.11',
+    notes: 'The app now knows who is in the voice chat. The count is read from the room itself instead of from a list the app remembered, so a call that is already running is no longer reported as empty. The panel also says how many people are in the study room, so nobody being in the voice chat can no longer be mistaken for nobody being here.',
+    pub_date: '2026-12-02T01:05:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzN6TVZQMWlaWjlPalFGTnZvSWRZclVUTUphek1VVWNVUEF4UDBZaXdEdm05ZWxnVnY0V2ZwT1czSWlpQStHQmpiN2xjeFdEcDdLcDBjOVJiNnplSEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY1NjA4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMApFNlJ1eGQxYitnYUpUdlNxbDBVV1RLajhqeDY3czg0cVZEVHBDRmtjdCsrc3I0S0hLUUU0R2pjSUtMZ2VsbDdSTkxKc3ZCSmlFbzdrdXp6U2V6Sm1BZz09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.10/StudyWorks_0.2.10_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lrWkY4YmtQYm96NGo0dUZyaGVwNzB4YWZjcEdtQ2JJM29PdVZQeEF0TklXeW9PNWlRZTBWY2xXZFNqaE95R1hNcytMY3pvWk9nSzdva3IyV3F3NlFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MTY5NzM0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMQpYVDhOY0sxME1jbTJKOGFxUnRxdks4Q2pyNWZxbFZhMGJRZzRibHVFTW9YVFAwT3JJZTVsaEljUHN5RVprMXFkdFFMYkdlVXR4SFFXb0JEMFZHWFRDUT09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.11/StudyWorks_0.2.11_x64-setup.exe',
       },
     },
   });
