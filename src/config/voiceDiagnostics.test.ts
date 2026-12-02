@@ -111,7 +111,7 @@ describe('voice diagnostics', () => {
     expect(check.detail).toContain('no WebRTC support');
   });
 
-  it('counts the direct routes a peer connection finds', async () => {
+  function fakePeerConnection(candidate: string) {
     (globalThis as any).RTCPeerConnection = class {
       onicecandidate: ((e: any) => void) | null = null;
       createDataChannel = vi.fn();
@@ -120,16 +120,41 @@ describe('voice diagnostics', () => {
       close = vi.fn();
       constructor() {
         setTimeout(() => {
-          this.onicecandidate?.({ candidate: { candidate: 'candidate:1 1 udp 1 1.2.3.4 1 typ host' } });
+          this.onicecandidate?.({ candidate: { candidate } });
           this.onicecandidate?.({ candidate: null });
         }, 0);
       }
     };
+  }
+
+  it('reports a route that can be reached from the internet', async () => {
+    fakePeerConnection('candidate:1 1 udp 1 1.2.3.4 1 typ srflx raddr 0.0.0.0 rport 0');
 
     const check = await checkWebRtc([{ urls: 'stun:stun.example' }]);
 
     expect(check.ok).toBe(true);
-    expect(check.detail).toContain('1 direct route');
+    expect(check.detail).toContain('direct route is available');
+  });
+
+  it('says when only a local route was found', async () => {
+    fakePeerConnection('candidate:1 1 udp 1 1.2.3.4 1 typ host');
+
+    const check = await checkWebRtc([{ urls: 'stun:stun.example' }]);
+
+    // A host address cannot be reached from another network, and the
+    // person reading the report has to be told that.
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain('same network only');
+    expect(check.detail).toContain('TURN relay');
+  });
+
+  it('says when a relay route is available', async () => {
+    fakePeerConnection('candidate:1 1 udp 1 1.2.3.4 1 typ relay');
+
+    const check = await checkWebRtc([{ urls: 'turn:turn.example' }]);
+
+    expect(check.ok).toBe(true);
+    expect(check.detail).toContain('relay route is available');
   });
 
   it('runs every check and reports the room and the people in it', async () => {

@@ -115,7 +115,7 @@ function probeRelay(url: string, timeoutMs: number): Promise<boolean> {
 }
 
 /** How many of the relays answer? These carry the meeting between browsers. */
-export async function checkRelays(urls: string[], timeoutMs = 8000): Promise<VoiceCheck> {
+export async function checkRelays(urls: string[], timeoutMs = 12000): Promise<VoiceCheck> {
   if (!urls.length) {
     return { id: 'relays', label: 'Relays', ok: false, detail: 'No relays are configured.' };
   }
@@ -148,27 +148,46 @@ export async function checkWebRtc(iceServers: RTCIceServer[]): Promise<VoiceChec
     connection.createDataChannel('probe');
     await connection.setLocalDescription(await connection.createOffer());
 
-    const candidates = await new Promise<number>(resolve => {
-      let count = 0;
-      const timer = setTimeout(() => resolve(count), 6000);
+    const candidates = await new Promise<string[]>(resolve => {
+      const found: string[] = [];
+      const timer = setTimeout(() => resolve(found), 6000);
       connection!.onicecandidate = event => {
         if (!event.candidate) {
           clearTimeout(timer);
-          resolve(count);
+          resolve(found);
           return;
         }
-        count += 1;
+        found.push(event.candidate.candidate);
       };
     });
+
+    // What kind of route was found matters more than how many.
+    //   host   - only from the same network
+    //   srflx  - from the internet, found through a STUN server
+    //   relay  - from anywhere, found through a TURN relay
+    const hasHost = candidates.some(c => /typ host/.test(c));
+    const hasSrflx = candidates.some(c => /typ srflx/.test(c));
+    const hasRelay = candidates.some(c => /typ relay/.test(c));
+
+    let detail: string;
+    let ok = true;
+    if (hasRelay) {
+      detail = 'a relay route is available, so calls connect from any network';
+    } else if (hasSrflx) {
+      detail = 'a direct route is available, so calls should connect over the internet';
+    } else if (hasHost) {
+      ok = false;
+      detail = 'only a local route was found. This device can be reached from the same network only, so a TURN relay is needed for calls across networks';
+    } else {
+      ok = false;
+      detail = 'no route was found. This network appears to block device-to-device audio';
+    }
 
     return {
       id: 'webrtc',
       label: 'WebRTC',
-      ok: candidates > 0,
-      detail:
-        candidates > 0
-          ? `${candidates} direct route${candidates === 1 ? '' : 's'} found`
-          : 'no direct route found — this network may block device-to-device audio',
+      ok,
+      detail: detail + ' (' + candidates.length + ' route' + (candidates.length === 1 ? '' : 's') + ')',
     };
   } catch (err: any) {
     return {
@@ -212,7 +231,7 @@ export async function runVoiceDiagnostics(input: VoiceDiagnosticsInput): Promise
       label: 'Room',
       ok: Boolean(input.roomJoined),
       detail: input.roomJoined
-        ? `joined ${input.roomName}`
+        ? `joined ${input.roomName} — both devices must show the same room name`
         : `not in ${input.roomName} yet — press Start voice chat`,
     });
   }

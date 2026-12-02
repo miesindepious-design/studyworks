@@ -42,7 +42,7 @@ const { trysteroMock, socketMock, diagnosticsMock } = vi.hoisted(() => {
     getPeers: vi.fn(() => ({} as Record<string, unknown>)),
   };
 
-  const joinRoom = vi.fn((_config: unknown, _roomId: string) => room);
+  const joinRoom = vi.fn((_config: unknown, _roomId: string, _callbacks?: unknown) => room);
 
   return {
     trysteroMock: { room, joinRoom },
@@ -187,6 +187,19 @@ describe('Voice chat — signaling', () => {
 
     // The room is told somebody arrived, so the UI can show them.
     expect(seen).toContain('peer-1');
+
+    await act(async () => root.unmount());
+  });
+
+  it('gives the handshake more than ten seconds', async () => {
+    const { root } = await mount('');
+
+    // Ten seconds is the library's default, and it is not enough when the
+    // answer has to travel back through a slow relay: the peer is dropped
+    // and the call never connects.
+    const callbacks = trysteroMock.joinRoom.mock.calls[0]?.[2] as
+      { handshakeTimeoutMs?: number } | undefined;
+    expect(callbacks?.handshakeTimeoutMs).toBeGreaterThan(10000);
 
     await act(async () => root.unmount());
   });
@@ -341,6 +354,39 @@ describe('Voice chat — the controls', () => {
     // The count is read from the room, so a call that is already running is
     // not reported as empty.
     expect(container.textContent).toContain('1 in voice');
+
+    await act(async () => root.unmount());
+  });
+
+
+  it('rebuilds the room when nobody has connected', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root: Root = createRoot(container);
+
+    await act(async () => {
+      root.render(createElement(VoiceChat, {
+        signalingUrl: '',
+        roomId: 'room-1',
+        myPlayerId: 'me',
+        peerIds: [],
+        isVoiceActive: true,
+        reconnectAfterMs: 60,
+      }));
+    });
+    await flush();
+    await act(async () => { await new Promise(r => setTimeout(r, 50)); });
+    await flush();
+
+    const joinsBefore = trysteroMock.joinRoom.mock.calls.length;
+
+    // With nobody in the room the room is started over, because a stale
+    // one never recovers by itself.
+    await act(async () => { await new Promise(r => setTimeout(r, 250)); });
+    await flush();
+
+    expect(trysteroMock.room.leave).toHaveBeenCalled();
+    expect(trysteroMock.joinRoom.mock.calls.length).toBeGreaterThan(joinsBefore);
 
     await act(async () => root.unmount());
   });

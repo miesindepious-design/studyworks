@@ -50,6 +50,11 @@ export interface VoiceChatProps {
   myPlayerId: string;
   peerIds: string[];
   isVoiceActive?: boolean;
+  /**
+   * How long to wait, with nobody connected, before the room is started
+   * over. A stale room never recovers on its own.
+   */
+  reconnectAfterMs?: number;
 }
 
 type SignalingMode = 'socket' | 'p2p';
@@ -59,7 +64,8 @@ export default function VoiceChat({
   roomId,
   myPlayerId,
   peerIds,
-  isVoiceActive = true,
+  isVoiceActive,
+  reconnectAfterMs = 30000,
 }: VoiceChatProps) {
   // There may be no dedicated signaling server. Voice works without one.
   const voiceServerUrl = signalingUrl ?? '';
@@ -317,6 +323,15 @@ export default function VoiceChat({
           relayConfig: { urls: VOICE_RELAY_URLS },
         },
         `voice-${roomId}`,
+        {
+          // Ten seconds is the library's default, and it is not enough on a
+          // slow network: the offer goes out through a relay and the
+          // answer has to come back the same way. When the answer is late
+          // the peer is dropped and the call never connects, with nothing
+          // on screen to say why. A minute of patience costs nothing when
+          // the connection succeeds in three.
+          handshakeTimeoutMs: 60000,
+        },
       );
       trysteroRoomRef.current = room;
 
@@ -424,6 +439,29 @@ export default function VoiceChat({
       }
     }
   }, []);
+
+  /**
+   * Start the room over.
+   *
+   * A room that has not connected anybody may be sitting on a relay
+   * connection that has quietly died, or on a state the library never
+   * recovers from. Leaving and joining again re-subscribes, re-announces
+   * and — if the microphone is already open — sends the voice to whoever
+   * turns up. It is the difference between a call that connects in a
+   * minute and a call that never connects at all.
+   */
+  const restartServerlessRoom = useCallback(async () => {
+    const room = trysteroRoomRef.current;
+    if (room) {
+      try { room.leave(); } catch { /* it may already be gone */ }
+      trysteroRoomRef.current = null;
+    }
+    voicePeersRef.current.clear();
+    setVoicePeerCount(0);
+    await joinServerlessRoom();
+    const stream = localStreamRef.current;
+    if (stream) await sendVoiceToEveryone(stream);
+  }, [joinServerlessRoom, sendVoiceToEveryone]);
 
   /**
    * The "Start voice chat" button.
@@ -742,6 +780,17 @@ export default function VoiceChat({
     const timer = setInterval(refreshVoicePeers, 3000);
     return () => clearInterval(timer);
   }, [isVoiceActive, refreshVoicePeers]);
+
+  // While nobody has connected, the room is rebuilt every half minute. A
+  // stale room never recovers on its own; a fresh one keeps trying.
+  useEffect(() => {
+    if (!isVoiceActive) return;
+    if (voicePeerCount > 0) return;
+    const timer = setInterval(() => {
+      if (voicePeerCount === 0) restartServerlessRoom();
+    }, reconnectAfterMs);
+    return () => clearInterval(timer);
+  }, [isVoiceActive, reconnectAfterMs, restartServerlessRoom, voicePeerCount]);
 
   // When new peers appear in socket mode, call them. The stream is fetched
   // here rather than read from a ref, because a peer can be discovered
