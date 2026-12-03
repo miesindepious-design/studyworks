@@ -13,6 +13,7 @@ import PricingView from './components/PricingView';
 import Toast from './components/Toast';
 import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
+import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
 import LoadingScreen from './components/LoadingScreen';
 import OpeningSequence from './components/OpeningSequence';
@@ -157,6 +158,11 @@ export default function App() {
   // "used before declaration" lint when other hooks reference them).
   const [toasts, setToasts]   = useState<ToastMessage[]>([]);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // The welcome tour: shown once to a new account, and again on demand from
+  // Settings. The sidebar entry it is talking about is pointed out.
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourHighlight, setTourHighlight] = useState<View | undefined>(undefined);
+  const [accountTourPending, setAccountTourPending] = useState(false);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
@@ -279,6 +285,12 @@ export default function App() {
     })(),
     []
   );
+  // A new account asked for the tour when it signed up. It is picked up
+  // here, so the tour shows even if the app was closed in between.
+  useEffect(() => {
+    if (takeWelcomeTourRequest()) setAccountTourPending(true);
+  }, []);
+
   const [currentView, setCurrentView] = useState<View>('dashboard');
 
   // A lobby code the player arrived with (?lobby=123456 in the URL, or a code
@@ -872,6 +884,7 @@ export default function App() {
         onProfileSaved={(u) => session.setUser(u)}
         addToast={addToast}
         isAdmin={isAdmin}
+        highlightView={tourHighlight}
         topbarExtra={(
           <>
             {syncing && (
@@ -1105,6 +1118,7 @@ export default function App() {
             <SettingsView
               notif={notif} tier={tier} onAddToast={addToast}
               onShowShortcuts={() => setShowShortcuts(true)}
+              onTakeTour={() => setTourOpen(true)}
               onAISaved={ai.reloadConfig}
               folders={db.folders}
               theme={theme} onThemeChange={db.setTheme}
@@ -1179,7 +1193,35 @@ export default function App() {
       <UpdateNotifier />
 
       {/* Modals */}
-      {!db.onboardingDone && <Onboarding onComplete={db.setOnboardingDone} product={productProfile} onLoadStarterPack={db.loadStarterPack} onAISaved={ai.reloadConfig} />}
+      {/* The welcome tour. A new account is shown it once — and anyone can
+          take it again from Settings. */}
+      {(!db.onboardingDone || accountTourPending) && (
+        <Onboarding
+          onComplete={() => {
+            db.setOnboardingDone();
+            setAccountTourPending(false);
+            markWelcomeTourSeen();
+            setTourHighlight(undefined);
+          }}
+          product={productProfile}
+          onLoadStarterPack={db.loadStarterPack}
+          onAISaved={ai.reloadConfig}
+          onHighlight={setTourHighlight}
+        />
+      )}
+      {tourOpen && (
+        <Onboarding
+          mode="tour"
+          onComplete={() => {
+            setTourOpen(false);
+            setTourHighlight(undefined);
+          }}
+          product={productProfile}
+          onLoadStarterPack={db.loadStarterPack}
+          onAISaved={ai.reloadConfig}
+          onHighlight={setTourHighlight}
+        />
+      )}
       {showShortcuts      && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
       {downgradeModal && (

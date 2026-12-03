@@ -41,6 +41,8 @@ interface AppShellProps {
   onProfileSaved?: (user: AuthUser) => void;
   /** Toast sink for profile edit feedback. */
   addToast?: (msg: string, type?: 'success' | 'error' | 'info') => void;
+  /** The sidebar entry the welcome tour is pointing at, if any. */
+  highlightView?: View;
   /** Extra controls rendered at the end of the topbar action row. */
   topbarExtra?: ReactNode;
   /** Extra controls rendered at the bottom of the sidebar. */
@@ -54,7 +56,7 @@ export default function AppShell(props: AppShellProps) {
     totalItems, notesCount, dueFlashcards, accentId, onAccentChange,
     onOpenCommandPalette, onOpenPricing, onSignOut, isAdmin,
     profileUser, tierLabel, onProfileSaved, addToast,
-    topbarExtra, sidebarExtra, children,
+    highlightView, topbarExtra, sidebarExtra, children,
   } = props;
 
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,9 +101,10 @@ export default function AppShell(props: AppShellProps) {
                   <button
                     key={item.view}
                     type="button"
-                    className={`sw-nav-item${active ? ' active' : ''}`}
+                    className={`sw-nav-item${active ? ' active' : ''}${highlightView === item.view ? ' tour-target' : ''}`}
                     onClick={() => go(item.view)}
                     aria-current={active ? 'page' : undefined}
+                    title={highlightView === item.view ? `This is what the tour is talking about` : undefined}
                   >
                     <span className="sw-nav-icon"><Icon size={17} /></span>
                     <span className="sw-nav-label-text">{item.label}</span>

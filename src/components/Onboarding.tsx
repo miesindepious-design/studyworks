@@ -1,7 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 
-import { IconBell, IconBook, IconBot, IconBulb, IconCap, IconChart, IconClock, IconGift, IconKey, IconNotes, IconPeople, IconRefresh, IconRocket, IconSearch, IconSparkles, IconStar, IconTag, IconTarget } from './icons';
+import { IconKey, IconSparkles } from './icons';
 import type { ProductProfile } from '../config/product';
+import { WELCOME_STEPS } from '../config/welcome';
+import type { View } from '../config/nav';
 import { fetchAISettings } from '../api/ai';
 import AIKeySetup from './AIKeySetup';
 
@@ -11,12 +13,22 @@ interface OnboardingProps {
   onLoadStarterPack?: () => void;
   /** Refresh the AI config after the user connects their key. */
   onAISaved?: () => void;
+  /**
+   * 'firstRun' is the account's first time here: the tour, then the AI key.
+   * 'tour' is the tour on its own — taken again from Settings, with no
+   * account setup to do.
+   */
+  mode?: 'firstRun' | 'tour';
+  /** Called with the sidebar entry the current step is about. */
+  onHighlight?: (view: View | undefined) => void;
 }
 
-export default function Onboarding({ onComplete, product, onLoadStarterPack, onAISaved }: OnboardingProps) {
+export default function Onboarding({
+  onComplete, product, onLoadStarterPack, onAISaved, mode = 'firstRun', onHighlight,
+}: OnboardingProps) {
   const name     = product?.name ?? 'StudyWorks';
-  const audience = product?.audience ?? 'students';
   const [step, setStep] = useState(0);
+  const isTour   = mode === 'tour';
 
   // Final phase: the registration-time "connect your AI key" step. Every new
   // user is prompted for their Google AI Studio API key here — even those who
@@ -32,75 +44,23 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
     }).catch(() => {});
   }, []);
 
-  const STEPS = [
-    {
-      icon: IconBook,
-      title: `Welcome to ${name}`,
-      body: `A study workspace for ${audience}. Capture notes, track people, and review flashcards. AI features need a key.`,
-      features: [
-        { icon: IconNotes,  label: 'Notes' },
-        { icon: IconBulb,   label: 'Flashcards' },
-        { icon: IconCap,    label: 'AI Tutor' },
-      ],
-      cta: 'Start',
-    },
-    {
-      icon: IconNotes,
-      title: 'Capture notes',
-      body: 'Save lecture notes, articles, ideas and projects. Tag them, highlight key passages, and attach files on Pro. AI can summarise any note.',
-      features: [
-        { icon: IconTag,    label: 'Tags' },
-        { icon: IconSearch, label: 'Full-text search' },
-        { icon: IconBot,    label: 'AI summaries' },
-      ],
-      cta: 'Next',
-    },
-    {
-      icon: IconBulb,
-      title: 'Make flashcards',
-      body: 'Create flashcards by hand or generate them from a note. The SM-2 scheduler sets the next review date.',
-      features: [
-        { icon: IconRefresh, label: 'Spaced repetition' },
-        { icon: IconTarget,  label: 'Adaptive scheduling' },
-        { icon: IconChart,   label: 'Progress tracking' },
-      ],
-      cta: 'Next',
-    },
-    {
-      icon: IconPeople,
-      title: 'Track people',
-      body: 'Track professors, classmates and collaborators. Set a follow-up date and overdue contacts are flagged.',
-      features: [
-        { icon: IconClock, label: 'Follow-up reminders' },
-        { icon: IconTag,   label: 'Contact tags' },
-        { icon: IconBell,  label: 'Notifications' },
-      ],
-      cta: 'Next',
-    },
-    {
-      icon: IconRocket,
-      title: 'You are set up',
-      body: `The 7-day Pro trial starts now: unlimited notes, AI Tutor, cloud sync and file uploads. No card is needed.`,
-      features: [
-        { icon: IconGift, label: '7-day Pro trial' },
-        { icon: IconStar, label: 'Pro: unlimited' },
-        { icon: IconTag,  label: 'Free: 50 items' },
-      ],
-      cta: aiDone ? 'Start' : 'Next',
-    },
-  ];
+  // The tour itself — one screen per group of features.
+  const STEPS = WELCOME_STEPS;
 
   const current = STEPS[step];
   const isLast  = step === STEPS.length - 1;
-  const totalDots = STEPS.length + (aiDone ? 0 : 1); // + the AI key step
 
   const finish = useCallback(() => { onComplete(); }, [onComplete]);
 
-  /** Move to the AI key step — or straight out when no key step is needed. */
+  /**
+   * Move to the AI key step — or straight out when no key step is needed.
+   * The tour on its own (taken again from Settings) never asks for a key:
+   * the account already has one, or has decided not to.
+   */
   const enterAiPhase = useCallback(() => {
-    if (aiDone) { finish(); return; }
+    if (isTour || aiDone) { finish(); return; }
     setAiPhase(true);
-  }, [aiDone, finish]);
+  }, [aiDone, finish, isTour]);
 
   const advance = useCallback(() => {
     if (aiPhase) return;             // the key step is button-driven
@@ -108,12 +68,23 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
     setStep(s => s + 1);
   }, [aiPhase, isLast, enterAiPhase]);
 
-  // "Skip" on the marketing carousel still lands on the AI key step — every
-  // new user is prompted for their API key, they just skip the tour.
+  /** Back — the tour can be read in either direction. */
+  const back = useCallback(() => {
+    if (aiPhase) return;
+    setStep(s => Math.max(0, s - 1));
+  }, [aiPhase]);
+
+  // "Skip" on the tour still lands on the AI key step — every new user is
+  // prompted for their API key, they just skip the tour.
   const skip = useCallback(() => {
     if (aiPhase) { finish(); return; }
     enterAiPhase();
   }, [aiPhase, finish, enterAiPhase]);
+
+  // Point the sidebar at whatever this step is about.
+  useEffect(() => {
+    onHighlight?.(current.view);
+  }, [current.view, onHighlight]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -124,11 +95,12 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
         return; // no arrow/space navigation while the form is on screen
       }
       if (e.key === 'ArrowRight' || e.key === ' ') { if (!typing) { e.preventDefault(); advance(); } }
+      if (e.key === 'ArrowLeft') { if (!typing) { e.preventDefault(); back(); } }
       if (e.key === 'Escape') { e.preventDefault(); skip(); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [advance, skip, finish, aiPhase]);
+  }, [advance, back, skip, finish, aiPhase]);
 
   const handleKeySaved = useCallback(() => {
     onAISaved?.();
@@ -151,17 +123,9 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
         }}><IconKey size={15} /></div>
 
           <div style={{ marginBottom: '1.25rem' }}>
-            <div style={{
-              display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.625rem',
-            }}>
-              {Array.from({ length: totalDots }).map((_, i) => (
-                <div key={i} className="progress-fill" style={{
-                  width: i === totalDots - 1 ? '1.75rem' : '0.5rem',
-                  height: '0.5rem', borderRadius: 'var(--r-full)',
-                  background: i === totalDots - 1 ? 'var(--accent)' : 'var(--border)',
-                  transition: 'all 0.35s cubic-bezier(0.4, 0, .2, 1)',
-                }} />
-              ))}
+            {/* The key is the last step of the tour, so the bar is full. */}
+            <div className="sw-tour-bar" style={{ marginBottom: '0.625rem' }}>
+              <span className="sw-tour-bar-fill" style={{ width: '100%' }} />
             </div>
             <p className="text-xs text-muted">Last step · connect your AI</p>
           </div>
@@ -191,104 +155,94 @@ export default function Onboarding({ onComplete, product, onLoadStarterPack, onA
     );
   }
 
-  // ── Marketing carousel ───────────────────────────────────────────────────
+  // ── The tour ──────────────────────────────────────────────────────────────
   return (
     <div className="modal-backdrop">
-      <div className="modal-panel" style={{ maxWidth: '520px', textAlign: 'center', position: 'relative' }}>
+      <div className="modal-panel sw-tour-panel" style={{ maxWidth: '560px', textAlign: 'center', position: 'relative' }}>
 
-        {!isLast && (
-          <button
-            className="btn btn-ghost btn-sm"
-            onClick={skip}
-            style={{
-              position: 'absolute', top: '1rem', right: '1rem',
-              color: 'var(--text-3)', fontWeight: 600,
-              padding: '0.4rem 0.75rem',
-            }}
-          >
-            {aiDone ? 'Skip >>' : 'Skip tour >>'}
-          </button>
-        )}
+        <button
+          className="btn btn-ghost btn-sm sw-tour-close"
+          onClick={skip}
+          aria-label={isTour ? 'Close the tour' : 'Skip the tour'}
+          title={isTour ? 'Close the tour' : 'Skip the tour'}
+        >
+          {isTour ? 'Close' : 'Skip'}
+        </button>
 
         <div style={{
-          marginBottom: '1.25rem',
+          marginBottom: '1rem',
           animation: 'pop 0.5s ease both',
           display: 'inline-block',
-          alignSelf: 'center',   // don't stretch: a full-width box swallowed clicks on the skip button
+          alignSelf: 'center',
           pointerEvents: 'none',
           color: 'var(--accent)',
         }}>
-          <current.icon size={56} strokeWidth={1.4} />
+          <current.icon size={48} strokeWidth={1.4} />
         </div>
 
-        <div style={{ marginBottom: '1.75rem' }}>
-          <div style={{
-            display: 'flex', justifyContent: 'center', gap: '0.5rem', marginBottom: '0.625rem',
-          }}>
-            {Array.from({ length: totalDots }).map((_, i) => (
-              <div
-                key={i}
-                className="progress-fill"
-                style={{
-                  width: i === step ? '1.75rem' : '0.5rem',
-                  height: '0.5rem',
-                  borderRadius: 'var(--r-full)',
-                  background: i <= step ? 'var(--accent)' : 'var(--border)',
-                  transition: 'all 0.35s cubic-bezier(0.4, 0, .2, 1)',
-                  cursor: 'pointer',
-                }}
-                onClick={() => setStep(i)}
-              />
-            ))}
+        <div style={{ marginBottom: '1.25rem' }}>
+          <div className="sw-tour-bar" role="presentation">
+            <span className="sw-tour-bar-fill" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
           </div>
-          <p className="text-xs text-muted">
-            Step {step + 1} of {totalDots}
+          <p className="text-xs text-muted" style={{ marginTop: '0.5rem' }}>
+            Step {step + 1} of {STEPS.length}
           </p>
         </div>
 
-        <h2 style={{
-          fontSize: '1.5rem', fontWeight: 800, marginBottom: '0.75rem',
-          letterSpacing: '-0.02em',
-          animation: 'slideUp 0.3s ease both',
-        }}>
+        <h2 className="sw-tour-title" style={{ animation: 'slideUp 0.3s ease both' }}>
           {current.title}
         </h2>
-        <p className="text-muted" style={{
-          lineHeight: 1.75, marginBottom: '1.75rem', fontSize: '0.9375rem',
-          animation: 'slideUp 0.3s 0.05s ease both',
-        }}>
+        <p className="sw-tour-body" style={{ animation: 'slideUp 0.3s 0.05s ease both' }}>
           {current.body}
         </p>
 
+        {current.where && (
+          <p className="sw-tour-where" style={{ animation: 'slideUp 0.3s 0.08s ease both' }}>
+            {current.where}
+          </p>
+        )}
+        {current.note && (
+          <p className="sw-tour-note" style={{ animation: 'slideUp 0.3s 0.1s ease both' }}>
+            {current.note}
+          </p>
+        )}
+
         <div className="grid" style={{
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-          gap: '0.75rem', marginBottom: '2rem',
-          animation: 'slideUp 0.3s 0.1s ease both',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+          gap: '0.5rem', margin: '1.25rem 0',
+          animation: 'slideUp 0.3s 0.12s ease both',
         }}>
-          {current.features.map(f => (
+          {current.chips.map(f => (
             <div
               key={f.label}
               className="stat-card"
-              style={{ flexDirection: 'column', alignItems: 'center', gap: '0.375rem', padding: '0.875rem 0.625rem' }}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: '0.5rem', padding: '0.625rem 0.75rem' }}
             >
-              <f.icon size={20} />
-              <span className="text-xs" style={{ fontWeight: 600, color: 'var(--text-2)', lineHeight: 1.3 }}>
+              <f.icon size={16} />
+              <span className="text-xs" style={{ fontWeight: 600, color: 'var(--text-2)', lineHeight: 1.3, textAlign: 'left' }}>
                 {f.label}
               </span>
             </div>
           ))}
         </div>
 
-        <button
-          className="btn btn-primary btn-lg"
-          style={{
-            width: '100%',
-            animation: 'slideUp 0.3s 0.15s ease both',
-          }}
-          onClick={advance}
-        >
-          {current.cta}
-        </button>
+        <div className="sw-tour-foot">
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={back}
+            disabled={step === 0}
+            style={{ animation: 'slideUp 0.3s 0.15s ease both' }}
+          >
+            Back
+          </button>
+          <button
+            className="btn btn-primary btn-lg"
+            style={{ flex: 1, animation: 'slideUp 0.3s 0.15s ease both' }}
+            onClick={advance}
+          >
+            {isLast ? (isTour ? 'Finish' : 'Continue') : 'Next'}
+          </button>
+        </div>
 
         <p className="text-xs text-muted" style={{ marginTop: '0.75rem', animation: 'slideUp 0.3s 0.2s ease both' }}>
           Press <kbd style={{ padding: '0.1rem 0.4rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>&rarr;</kbd> or <kbd style={{ padding: '0.1rem 0.4rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>Space</kbd> to continue &middot; <kbd style={{ padding: '0.1rem 0.3rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>Esc</kbd> to skip

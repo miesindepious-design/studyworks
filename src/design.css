@@ -5362,3 +5362,98 @@ select.sw-focus-select option {
   color: var(--sw-accent);
   font-weight: 600;
 }
+
+/* ══ 08  WELCOME TOUR ═════════════════════════════════════════════════════ */
+
+.sw-tour-panel {
+  animation: sw-tour-rise .22s var(--sw-ease);
+  text-align: center;
+}
+
+@keyframes sw-tour-rise {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* The progress bar — a step count is not enough for a fourteen-screen tour. */
+.sw-tour-bar {
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--sw-r-full);
+  background: var(--sw-line-soft);
+}
+
+.sw-tour-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--sw-r-full);
+  background: var(--sw-accent);
+  transition: width .3s var(--sw-ease);
+}
+
+.sw-tour-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 2;
+  color: var(--sw-text-faint);
+  font-weight: 600;
+  padding: .4rem .75rem;
+}
+.sw-tour-close:hover { color: var(--sw-text); }
+
+.sw-tour-title {
+  margin: 0 0 .5rem;
+  font-family: var(--sw-font-head);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: var(--sw-text);
+}
+
+.sw-tour-body {
+  margin: 0;
+  font-size: .9375rem;
+  line-height: 1.7;
+  color: color-mix(in srgb, var(--sw-text) 82%, var(--sw-page));
+}
+
+.sw-tour-where {
+  margin: .75rem 0 0;
+  font-size: .8rem;
+  color: var(--sw-text-faint);
+}
+
+.sw-tour-note {
+  margin: .75rem 0 0;
+  padding: .5rem .625rem;
+  border-left: 2px solid var(--sw-accent-line);
+  border-radius: 0 var(--sw-r-sm) var(--sw-r-sm) 0;
+  background: var(--sw-accent-soft);
+  text-align: left;
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--sw-text) 88%, var(--sw-page));
+}
+
+.sw-tour-foot {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  margin-top: .25rem;
+}
+
+/* The sidebar entry the current step is about. */
+.sw-nav-item.tour-target {
+  animation: sw-tour-pulse 1.6s var(--sw-ease-out) infinite;
+}
+
+@keyframes sw-tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-accent) 42%, transparent); }
+  50%      { box-shadow: 0 0 0 4px color-mix(in srgb, var(--sw-accent) 20%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-nav-item.tour-target { animation: none; box-shadow: 0 0 0 2px var(--sw-accent-line); }
+}

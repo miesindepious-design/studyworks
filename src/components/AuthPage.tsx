@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from 'react';
 import { signIn, signUp, forgotPassword, signInWithGoogle } from '../api/auth';
+import { requestWelcomeTour } from '../lib/welcomeTour';
 import type { AuthUser } from '../api/auth';
 import { saveStudentProfile } from '../api/ai';
 import {
@@ -162,6 +163,10 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
             console.warn('[Auth] Student profile save failed (non-blocking):', profileErr);
           }
         }
+        // A new account is shown the welcome tour — the request is written
+        // here and picked up by the app when it mounts, so the tour still
+        // appears if the app is closed and reopened straight after signing up.
+        requestWelcomeTour();
         onAuth(session.user);
 
       } else if (mode === 'signin') {

@@ -34,6 +34,8 @@ interface SettingsViewProps {
   tier: string;
   onAddToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onShowShortcuts: () => void;
+  /** Reopens the welcome tour. */
+  onTakeTour?: () => void;
   onAISaved?: () => void;
   folders: Folder[];
   theme: string;
@@ -73,7 +75,7 @@ const EMPTY_PROFILE: ProfileState = {
 };
 
 export default function SettingsView({
-  notif, tier, onAddToast, onShowShortcuts, onAISaved, folders,
+  notif, tier, onAddToast, onShowShortcuts, onTakeTour, onAISaved, folders,
   theme, onThemeChange, accent, onAccentChange, data, setFlashcards, displayName,
 }: SettingsViewProps) {
   const [testing, setTesting] = useState(false);
@@ -1266,6 +1268,31 @@ export default function SettingsView({
                 </div>
               </div>
             </div>
+
+            {/* ── The welcome tour ─────────────────────────────────────── */}
+            {onTakeTour && (
+              <div
+                className={`sw-settings-cell sw-span-3${matches('tour', 'welcome', 'features', 'walkthrough', 'guide') ? '' : ' is-filtered'}`}
+                id="settings-tour"
+              >
+                <div className="card">
+                  <div className="card-header">
+                    <div>
+                      <span className="card-title"><IconSparkles size={15} />Welcome Tour</span>
+                      <p className="card-note" style={{ margin: '4px 0 0' }}>What each feature is for</p>
+                    </div>
+                    <div className="sw-card-aside">
+                      <span className="sw-glyph" aria-hidden="true"><IconBook size={14} /></span>
+                      <button className="btn btn-secondary btn-sm" onClick={onTakeTour}>Take the tour</button>
+                    </div>
+                  </div>
+
+                  <p className="card-note">
+                    A short walk through every part of the app — what it does, and where to find it.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* ── AI features ──────────────────────────────────────────── */}
             <div
