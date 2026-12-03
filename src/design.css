@@ -5457,3 +5457,22 @@ select.sw-focus-select option {
 @media (prefers-reduced-motion: reduce) {
   .sw-nav-item.tour-target { animation: none; box-shadow: 0 0 0 2px var(--sw-accent-line); }
 }
+
+/* While the tour is pointing at a sidebar entry, that entry has to be
+   visible — so the sidebar sits above the tour's backdrop and the rest of
+   the app stays dimmed behind it. */
+.sw-tour-backdrop {
+  background: rgba(33, 29, 22, .34);
+  backdrop-filter: blur(3px) saturate(120%);
+  -webkit-backdrop-filter: blur(3px) saturate(120%);
+}
+
+.sw-shell.tour-open .sw-sidebar {
+  position: relative;
+  z-index: 1900;
+}
+
+.sw-shell.tour-open .sw-nav-item.tour-target {
+  background: var(--sw-accent-soft);
+  color: var(--sw-text);
+}

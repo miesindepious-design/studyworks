@@ -70,7 +70,7 @@ export default function AppShell(props: AppShellProps) {
   const initials = (userName || 'A').trim().charAt(0).toUpperCase();
 
   return (
-    <div className="sw-shell">
+    <div className={`sw-shell${highlightView ? ' tour-open' : ''}`}>
       {menuOpen && (
         <div className="sw-scrim show" onClick={() => setMenuOpen(false)} aria-hidden="true" />
       )}

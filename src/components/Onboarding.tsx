@@ -157,7 +157,7 @@ export default function Onboarding({
 
   // ── The tour ──────────────────────────────────────────────────────────────
   return (
-    <div className="modal-backdrop">
+    <div className="modal-backdrop sw-tour-backdrop">
       <div className="modal-panel sw-tour-panel" style={{ maxWidth: '560px', textAlign: 'center', position: 'relative' }}>
 
         <button
