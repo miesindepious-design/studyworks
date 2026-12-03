@@ -155,6 +155,8 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
   // names, and it works even with voice chat off. The voice peer events
   // stay as the fallback for a session without lobby tracking, and overlay
   // the mute/deafen state either way.
+  /** Read at the moment a room is created: is anyone in the old one? */
+  const sessionRosterRef = useRef<Participant[]>([]);
   const sessionRoster = useMemo<Participant[]>(() => {
     const base: Participant[] = roster.length > 0
       ? roster.map(p => ({ id: p.userId, name: p.name || 'Guest', status: 'connected' as const }))
@@ -164,6 +166,7 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
       status: p.id === userId ? 'me' as const : (voiceStatus[p.id] ?? p.status),
     }));
   }, [roster, participants, voiceStatus, userId]);
+  sessionRosterRef.current = sessionRoster;
 
   // ── Timer ─────────────────────────────────────────────────────────────────
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -210,11 +213,20 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
     setPhase('creating');
     try {
       const res = await createStudyRoom({ name: roomName || undefined, maxParticipants: 6 });
+      // Anyone already in the old room stays in the old room. The voice
+      // line is keyed by the room id, so the new code has to be shared
+      // again or the two sides never meet.
+      const hadPeople = sessionRosterRef.current.length > 1;
       setRoom({ id: res.id, name: res.name, url: res.url, provider: res.provider, maxParticipants: res.maxParticipants });
       setLobbyCode(res.lobbyCode ?? null);
       setPhase('ready');
       initParticipants();
-      addToast('Study room created!', 'success');
+      addToast(
+        hadPeople
+          ? 'New room created. Share the new code — anyone still in the old room stays there, and you will not be able to hear each other.'
+          : 'Study room created!',
+        hadPeople ? 'info' : 'success',
+      );
     } catch (e: any) {
       setPhase('error');
       addToast(e?.message || 'Could not create room', 'error');
@@ -485,7 +497,18 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
 
         {/* Room link + actions */}
         <div className="card" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
+          {/* The voice line is keyed by this id. Two people only hear each
+              other when their ids match, so it is shown plainly. */}
           <label className="text-muted text-xs">
+            Voice room id — both devices must show the same one
+          </label>
+          <div
+            className="input"
+            style={{ marginTop: '0.35rem', fontSize: '0.75rem', wordBreak: 'break-all' }}
+          >
+            {room.id}
+          </div>
+          <label className="text-muted text-xs" style={{ display: 'block', marginTop: '0.75rem' }}>
             {room.url ? 'Room link' : 'Room link (voice-only — no video URL available)'}
           </label>
           <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
