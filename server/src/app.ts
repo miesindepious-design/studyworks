@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.14',
-    notes: 'The echo and the hiss are gone. The microphone had echo cancellation and noise suppression switched off, so the call played into its own microphone and the other person heard themselves, and the gain control turned the room noise into a constant sharp hiss. Both are back on. The other persons voice is now also given real gain, because the microphones own gain control is conservative and the voice was arriving well below full volume.',
-    pub_date: '2026-12-03T02:30:00.000Z',
+    version: '0.2.16',
+    notes: 'The welcome tour now points at the sidebar entry it is talking about, and the entry is actually visible: the sidebar stays clear above the tour backdrop, and the entry is filled in rather than only ringed.',
+    pub_date: '2026-12-04T00:10:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pwK2hkT2JIaHNmT3Z1blNWcXl0SjUxZ2J0M1RRWnFzS1VGUXRlUm53RW9ndHlISWcwbDhKSHhnQ29sRE51UEFHM1pPUWw1bG56UkJXSmNiRVlxeXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzIxMjE4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xNApwd2ovYTlIUkdHTG5pSkFnWm52Tm9IdlY4S3pSdnJGN0NNMTRDYlFKSTB6UFlDRGh5Rzk4cEhGQ1RjU1dOUzdkTllUbjlobElYK0IrRGZmQ2tVaVZDQT09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.14/StudyWorks_0.2.14_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzBTR1JpRnh1R3JjZFZORGFvV0JxRjBadHVVWDFuY3oyTklCYTljZ01RNUg4b3NaUmN4amdPQ2VvcmxSdXl6a3MxelNHazZxeFBxSlUrRTIxS3RTUEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzQwMDk5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xNgpXSWNuUXVKLzZsYVRSTWR5MVdkSVY0ZVlvazdmeko3cFVXNjA0NHJPT3E4b2JkbnNEeEswNUVLNkVUbXZyeDFCT2FkUWNwV1cvRlJyMnU5S29kdEJDUT09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.16/StudyWorks_0.2.16_x64-setup.exe',
       },
     },
   });
