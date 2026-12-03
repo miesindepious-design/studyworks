@@ -16,6 +16,13 @@ import { runVoiceDiagnostics, type VoiceDiagnostics } from '../config/voiceDiagn
  * Optional TURN (Metered Open Relay, free 20 GB/month) is injected via env:
  *   VITE_TURN_USERNAME / VITE_TURN_CREDENTIAL
  */
+/**
+ * How much louder the other person's voice is played than it arrives.
+ * The microphone's own gain control is conservative, so without this the
+ * other person is barely there.
+ */
+const VOICE_PLAYBACK_GAIN = 2.5;
+
 function buildIceServers(): RTCIceServer[] {
   const base: RTCIceServer[] = [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -114,6 +121,21 @@ export default function VoiceChat({
   /** Read inside callbacks, where the state value would be stale. */
   const voiceStartedRef = useRef(false);
   /**
+   * The output the other people's voices are played through.
+   *
+   * An audio element can only go up to full volume, and the voice arrives
+   * well below that, so the sound is given real gain and then compressed
+   * so that one loud talker does not clip the rest. When the browser
+   * refuses to run the audio (it needs a click first), the plain element
+   * is used instead — quieter, but never silent.
+   */
+  const voiceOutputRef = useRef<{
+    ctx: AudioContext;
+    compressor: DynamicsCompressorNode;
+  } | null>(null);
+  /** One gain per peer, so one person can be deafened without the others. */
+  const peerGainsRef = useRef<Record<string, GainNode>>({});
+  /**
    * The peers in the voice room, kept as they arrive.
    *
    * This is a plain set rather than the React state, because the moment the
@@ -135,6 +157,56 @@ export default function VoiceChat({
   const peerIdsRef = useRef<string[]>([]);
   peerIdsRef.current = effectivePeerIds;
 
+  /**
+   * The shared output for the voices, created the first time it is needed.
+   * Returns null when the browser has no Web Audio.
+   */
+  const ensureVoiceOutput = useCallback(() => {
+    if (voiceOutputRef.current) return voiceOutputRef.current;
+    const Ctor =
+      (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+      const ctx: AudioContext = new Ctor();
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -20;
+      compressor.ratio.value = 8;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.2;
+      compressor.connect(ctx.destination);
+      voiceOutputRef.current = { ctx, compressor };
+      return voiceOutputRef.current;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  /**
+   * Play an audio element, whatever it gives back.
+   *
+   * The promise is the normal case; an element that is already playing, or
+   * a browser that refuses, gives something else — and a call that throws
+   * here would take the whole voice panel down with it.
+   */
+  const playRemoteAudio = useCallback((audio: HTMLAudioElement) => {
+    try {
+      const result = audio.play() as unknown as Promise<void> | undefined;
+      if (result && typeof result.then === 'function') {
+        result
+          .then(() => setAudioBlocked(false))
+          .catch((err: any) => {
+            // Refused until the user interacts with the page; the unlock
+            // handler retries on the next click. Say so, because silence
+            // otherwise looks like a broken microphone on the other end.
+            console.warn('[VoiceChat] remote audio not playing yet:', err?.name);
+            setAudioBlocked(true);
+          });
+      }
+    } catch {
+      setAudioBlocked(true);
+    }
+  }, []);
+
   const attachRemoteAudio = useCallback((peerId: string, stream: MediaStream) => {
     let audioEl = remoteAudiosRef.current[peerId];
     if (!audioEl) {
@@ -148,18 +220,38 @@ export default function VoiceChat({
       remoteAudiosRef.current[peerId] = audioEl;
     }
     audioEl.srcObject = stream;
-    audioEl.muted = deafenedRef.current;
     audioEl.volume = 1;
-    audioEl.play().then(() => {
+
+    // The sound is given real gain through Web Audio when the browser will
+    // run it. The element is kept as the fallback: a browser that will not
+    // start the audio graph still plays the voice, just at full volume
+    // rather than louder.
+    const output = ensureVoiceOutput();
+    let throughGraph = false;
+    if (output && output.ctx.state === 'running') {
+      try {
+        const source = output.ctx.createMediaStreamSource(stream);
+        const gain = output.ctx.createGain();
+        gain.gain.value = deafenedRef.current ? 0 : VOICE_PLAYBACK_GAIN;
+        source.connect(gain);
+        gain.connect(output.compressor);
+        peerGainsRef.current[peerId] = gain;
+        // The element must not play it as well, or the voice is heard twice.
+        audioEl.muted = true;
+        throughGraph = true;
+      } catch {
+        throughGraph = false;
+      }
+    }
+
+    if (throughGraph) {
       setAudioBlocked(false);
-    }).catch((err: any) => {
-      // Refused until the user interacts with the page; the unlock handler
-      // retries on the next click. Say so, because silence otherwise looks
-      // exactly like a broken microphone on the other end.
-      console.warn('[VoiceChat] remote audio not playing yet:', err?.name);
-      setAudioBlocked(true);
-    });
-  }, []);
+      return;
+    }
+
+    audioEl.muted = deafenedRef.current;
+    playRemoteAudio(audioEl);
+  }, [ensureVoiceOutput, playRemoteAudio]);
 
   const cleanupVoice = useCallback(() => {
     if (localStreamRef.current) {
@@ -238,13 +330,14 @@ export default function VoiceChat({
       }
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          // Echo cancellation and noise suppression are for a speakerphone:
-          // they gate quiet speech away and hollow the voice out. In a
-          // two-person call they cost more than they give. The gain control
-          // stays on, so a quiet microphone is still brought up to a normal
-          // level.
-          echoCancellation: false,
-          noiseSuppression: false,
+          // Echo cancellation matters here: the call is played out of the
+          // speakers, and without it the microphone picks the other person
+          // up again and sends it back. Noise suppression matters for the
+          // same reason — the gain control below would otherwise turn the
+          // room's noise into a constant hiss. The gain control itself
+          // stays on, so a quiet microphone is still brought up.
+          echoCancellation: true,
+          noiseSuppression: true,
           autoGainControl: true,
         },
         video: false,
@@ -363,6 +456,11 @@ export default function VoiceChat({
           try { audio.pause(); audio.srcObject = null; } catch {}
           delete remoteAudiosRef.current[peerId];
         }
+        const gain = peerGainsRef.current[peerId];
+        if (gain) {
+          try { gain.disconnect(); } catch {}
+          delete peerGainsRef.current[peerId];
+        }
       };
 
       room.onPeerStream = (remoteStream: MediaStream, peerId: string) => {
@@ -479,6 +577,13 @@ export default function VoiceChat({
       Object.values(remoteAudiosRef.current).forEach(audio => {
         if (audio && audio.paused && !audio.muted) audio.play().catch(() => {});
       });
+      // The browser will not start the audio graph without a click either,
+      // and this is the click. A voice that is louder than it arrives needs
+      // the graph running before the other person's sound comes in.
+      const output = ensureVoiceOutput();
+      if (output && output.ctx.state !== 'running') {
+        output.ctx.resume().catch(() => {});
+      }
 
       const stream = await ensureLocalStream();
       if (!stream) {
@@ -564,6 +669,10 @@ export default function VoiceChat({
     Object.values(remoteAudiosRef.current).forEach((audio) => {
       if (audio) audio.muted = nextDeafened;
     });
+    // The voices played through the audio graph have their own gain.
+    Object.values(peerGainsRef.current).forEach(gain => {
+      gain.gain.value = nextDeafened ? 0 : VOICE_PLAYBACK_GAIN;
+    });
     if (nextDeafened) {
       setIsMuted(true);
       localStreamRef.current?.getAudioTracks().forEach((t) => (t.enabled = false));
@@ -590,10 +699,12 @@ export default function VoiceChat({
 
     const unlockAudio = () => {
       Object.values(remoteAudiosRef.current).forEach((audio) => {
-        if (audio && audio.paused && !audio.muted) {
-          audio.play().then(() => setAudioBlocked(false)).catch(() => {});
-        }
+        if (audio && audio.paused && !audio.muted) playRemoteAudio(audio);
       });
+      // The audio graph can be suspended by the browser; any interaction
+      // is enough to wake it again.
+      const output = voiceOutputRef.current;
+      if (output && output.ctx.state !== 'running') output.ctx.resume().catch(() => {});
     };
 
     const init = async () => {
@@ -769,7 +880,7 @@ export default function VoiceChat({
     };
     // startVoiceSession / joinServerlessRoom are stable for the life of the
     // socket — a changing peer list must not reconnect it.
-  }, [cleanupVoice, createPeerConnection, isVoiceActive, joinServerlessRoom, myPlayerId, roomId, voiceServerUrl, startVoiceSession]);
+  }, [cleanupVoice, createPeerConnection, isVoiceActive, joinServerlessRoom, myPlayerId, playRemoteAudio, roomId, voiceServerUrl, startVoiceSession]);
 
   // The room is the only thing that knows who is really connected, so ask
   // it now and then. A call can also drop without an announcement, and a

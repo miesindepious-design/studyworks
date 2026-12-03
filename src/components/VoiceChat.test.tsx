@@ -391,6 +391,70 @@ describe('Voice chat — the controls', () => {
     await act(async () => root.unmount());
   });
 
+
+  it('asks for the microphone with echo cancellation and noise suppression', async () => {
+    const { container, root } = await mount('');
+
+    await click(container, 'Start voice chat');
+
+    const constraints = (navigator.mediaDevices.getUserMedia as any).mock.calls[0]?.[0];
+    // Without echo cancellation the call plays into its own microphone and
+    // the other person hears themselves. Without noise suppression the gain
+    // control turns the room's noise into a constant hiss.
+    expect(constraints?.audio?.echoCancellation).toBe(true);
+    expect(constraints?.audio?.noiseSuppression).toBe(true);
+    expect(constraints?.audio?.autoGainControl).toBe(true);
+
+    await act(async () => root.unmount());
+  });
+
+  it('plays the other voice louder than it arrives', async () => {
+    const gains: any[] = [];
+    (globalThis as any).AudioContext = class {
+      state = 'running';
+      destination = {};
+      createDynamicsCompressor() {
+        return { threshold: {}, ratio: {}, attack: {}, release: {}, connect: vi.fn() };
+      }
+      createGain() {
+        const node = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+        gains.push(node);
+        return node;
+      }
+      createMediaStreamSource() { return { connect: vi.fn() }; }
+    };
+
+    const { root } = await mount('');
+
+    await act(async () => { trysteroMock.room.onPeerStream?.(fakeStream, 'peer-1'); });
+    await flush();
+
+    // The voice arrives quiet, so it is given real gain — more than an
+    // audio element's volume of 1 can give.
+    const voiceGain = gains.find(g => g.gain.value > 1);
+    expect(voiceGain).toBeTruthy();
+    expect(voiceGain.gain.value).toBeGreaterThan(1);
+
+    await act(async () => root.unmount());
+    delete (globalThis as any).AudioContext;
+  });
+
+  it('falls back to the plain audio element when there is no Web Audio', async () => {
+    delete (globalThis as any).AudioContext;
+
+    const { root } = await mount('');
+
+    await act(async () => { trysteroMock.room.onPeerStream?.(fakeStream, 'peer-1'); });
+    await flush();
+
+    // No graph means the element plays it — quieter, but never silent.
+    const audios = document.querySelectorAll('audio');
+    expect(audios.length).toBeGreaterThan(0);
+    expect(audios[0].muted).toBe(false);
+
+    await act(async () => root.unmount());
+  });
+
   it('runs the test and shows what it found', async () => {
     const { container, root } = await mount('');
 
