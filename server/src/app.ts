@@ -104,13 +104,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.13',
-    notes: 'Two people can be in the same study room and still be unable to hear each other, because the voice line is keyed by the room id and a second room was created with a new code while the first one still had people in it. The room id is now shown on the study room page so both sides can be compared at a glance, and creating a room while others are in the old one now says that the code has changed and the new one has to be shared again.',
-    pub_date: '2026-12-03T01:15:00.000Z',
+    version: '0.2.14',
+    notes: 'The echo and the hiss are gone. The microphone had echo cancellation and noise suppression switched off, so the call played into its own microphone and the other person heard themselves, and the gain control turned the room noise into a constant sharp hiss. Both are back on. The other persons voice is now also given real gain, because the microphones own gain control is conservative and the voice was arriving well below full volume.',
+    pub_date: '2026-12-03T02:30:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pJU20xSlJxUzcxRENnMy9RNWF0Nlk2bE14c2ZkOHF0VzlBcCtLS0F4dE5CUnRyUmM1ZXA4Z0VGakNVL0UxUzk0RU5zd0lCS2pEN3d6NFBYcDkrU3c4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzEyODAzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xMwpnUnF5U2lrWXoybTBJanNJNmxEQ3FKblpRV0w5OStMc0hEMnQyZHk0M1ZCWnNzTXlIWFB4ekc2bk9zVGFHc1R4TzBTQVNXbTAwSVZXaFEwSG4xclBEUT09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.13/StudyWorks_0.2.13_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pwK2hkT2JIaHNmT3Z1blNWcXl0SjUxZ2J0M1RRWnFzS1VGUXRlUm53RW9ndHlISWcwbDhKSHhnQ29sRE51UEFHM1pPUWw1bG56UkJXSmNiRVlxeXdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzIxMjE4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xNApwd2ovYTlIUkdHTG5pSkFnWm52Tm9IdlY4S3pSdnJGN0NNMTRDYlFKSTB6UFlDRGh5Rzk4cEhGQ1RjU1dOUzdkTllUbjlobElYK0IrRGZmQ2tVaVZDQT09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.14/StudyWorks_0.2.14_x64-setup.exe',
       },
     },
   });
