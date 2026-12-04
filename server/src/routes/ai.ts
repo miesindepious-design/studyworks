@@ -496,7 +496,7 @@ Generate 4-5 insights. Each "body" should be 1-2 sentences, specific and actiona
 });
 
 // ── AI Tutor ──────────────────────────────────────────────────────────────────
-type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic';
+type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
 
 const TutorRequestBody = z.object({
   topic:       z.string().min(1),
@@ -792,6 +792,16 @@ aiRouter.post('/tutor', requireAI, zValidator('json', TutorRequestBody), async c
   const studentContext = studentPromptContext(profileBits);
 
   const modeInstructions: Record<TutorMode, string> = {
+    chat: `You are in a conversation with the student, not writing a document. Talk with them.
+
+Rules for every reply:
+- Answer the question they actually asked. Do not write exam notes, do not add a "likely exam questions" section, and do not start a lecture they did not ask for.
+- Keep it to what the question needs: a short question gets a short answer, a big one gets a proper explanation. Use short markdown headings and bullet lists when they help.
+- Remember what was said earlier in the conversation and build on it. If they ask "what about the second one", you know which one they mean.
+- If the student shares a file, use it. Quote their own material back to them where it helps.
+- If the question is about the app itself, say where the feature lives and give the one step they need.
+- If you do not know something, say so plainly and say what would help you answer it.
+- No disclaimers, no "as an AI", and never any mention of what you are built on.`,
     lesson: `Teach the requested topic from scratch as exam-ready study notes for a ${audience} student. Write comprehensive, well-explained notes the student can use to revise for exams: motivation, clear section headings, formal definitions, key formulas with explanations, worked examples, comparison tables where useful, common misconceptions and exam traps, and end with a "likely exam questions" section including model answers. Do not keep explanations brief — cover the topic's important sub-topics, prerequisites, and applications at a depth matching the student's level (foundational but precise for beginners; thorough and rigorous for university/graduate levels).`,
     simpler: `The student found the previous explanation too hard. Re-explain the same topic at a simpler level for ${audience}. Use more everyday analogies, shorter sentences, and explicit step-by-step reasoning. Avoid jargon where possible, or define every term you use.`,
     deeper: `The student wants to go beyond the standard curriculum. Extend the lesson into a more advanced, research-oriented treatment suitable for ${audience}. Include stronger formalism, edge cases, modern interpretations, and references to deeper ideas. Frame it as exam-grade advanced notes: likely exam topics, derivations, comparison tables, and common pitfalls.`,

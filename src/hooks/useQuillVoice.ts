@@ -1,65 +1,133 @@
 /**
- * useQuillVoice — talking to Quill without touching the keyboard.
+ * useQuillVoice — the hands-free assistant.
  *
- * Two ways in:
- *   1. The wake word. With it switched on, the app listens while it is open
- *      and opens Quill when it hears "hey Quill".
- *   2. The microphone button. Click it and speak.
+ * The wake word is always on while the app is open:
+ *   - "hey Quill"   → the assistant (the Copilot's knowledge): navigate the
+ *                     app, run a task, or answer a question.
+ *   - "tutor Quill" → the tutor starts listening. Any other sound is
+ *                     ignored and the tutor carries on working.
  *
  * Two ways of hearing:
  *   - The browser's own speech recognition, where it exists.
- *   - Otherwise the recording is sent to the server, which transcribes it.
- *     That is the path the desktop app takes.
+ *   - Otherwise short recordings are sent to the server, which transcribes
+ *     them. That is the path the desktop app takes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type QuillVoiceStatus = 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking' | 'unavailable';
 
+/** What a wake phrase asks for. */
+export type WakeTarget = 'assistant' | 'tutor';
+
 export interface QuillVoiceOptions {
-  /** Called with what the student said. */
-  onQuestion: (text: string) => void;
-  /** Called when the wake word is heard. */
-  onWake?: () => void;
-  /** Turn the microphone on (the student clicked the button). */
-  active: boolean;
-  /** Called when the microphone is released. */
+  /** Called with what the student said, after a wake word. */
+  onCommand: (text: string, target: WakeTarget) => void;
+  /** Called when the wake word is heard, before the words after it. */
+  onWake?: (target: WakeTarget) => void;
+  /** The tutor is speaking — the wake word should interrupt it. */
+  onInterrupt?: (target: WakeTarget) => void;
+  /** The microphone is off (the student closed it). */
   onStop?: () => void;
 }
 
-/** Words that mean "Quill, I'm here". */
-const WAKE_WORDS = ['hey quill', 'hey, quill', 'ok quill', 'okay quill', 'quill'];
+/** The phrases that wake the app up. The tutor has its own. */
+const WAKE_PHRASES: { phrase: string; target: WakeTarget }[] = [
+  { phrase: 'tutor quill', target: 'tutor' },
+  { phrase: 'hey quill', target: 'assistant' },
+  { phrase: 'hey, quill', target: 'assistant' },
+  { phrase: 'ok quill', target: 'assistant' },
+  { phrase: 'okay quill', target: 'assistant' },
+  { phrase: 'quill', target: 'assistant' },
+];
 
-function containsWakeWord(text: string): boolean {
-  const t = text.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  return WAKE_WORDS.some(w => t.includes(w));
+/**
+ * Which wake phrase was said, if any.
+ *
+ * "tutor quill" is checked first: it contains "quill", and the tutor must
+ * win.
+ */
+export function detectWake(text: string): WakeTarget | null {
+  const t = normalise(text);
+  if (!t) return null;
+  for (const w of WAKE_PHRASES) {
+    if (t.includes(w.phrase)) return w.target;
+  }
+  return null;
 }
 
-export function useQuillVoice({ onQuestion, onWake, active, onStop }: QuillVoiceOptions) {
+/** The words after the wake phrase — what the student actually asked. */
+export function stripWake(text: string): string {
+  const t = normalise(text);
+  for (const w of WAKE_PHRASES) {
+    const i = t.indexOf(w.phrase);
+    if (i >= 0) return t.slice(i + w.phrase.length).trim();
+  }
+  return t;
+}
+
+function normalise(text: string): string {
+  return text.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
   const [status, setStatus] = useState<QuillVoiceStatus>('off');
   const [transcript, setTranscript] = useState('');
-  const [wakeWordOn, setWakeWordOn] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(true);
+  /** Set while a wake word has been heard and the next words are the ask. */
+  const armedRef = useRef<WakeTarget | null>(null);
 
   const recognitionRef = useRef<any>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const commandRef = useRef(onCommand);
   const wakeRef = useRef(onWake);
-  const questionRef = useRef(onQuestion);
+  const interruptRef = useRef(onInterrupt);
   const stopRef = useRef(onStop);
-  const listeningRef = useRef(false);
 
+  commandRef.current = onCommand;
   wakeRef.current = onWake;
-  questionRef.current = onQuestion;
+  interruptRef.current = onInterrupt;
   stopRef.current = onStop;
 
-  // ── the browser's own speech recognition ────────────────────────────────
   const stopRecognition = useCallback(() => {
     const r = recognitionRef.current;
     recognitionRef.current = null;
     if (r) { try { r.stop(); } catch {} }
   }, []);
 
-  const startRecognition = useCallback((continuous: boolean, onText: (text: string, final: boolean) => void) => {
+  /**
+   * What to do with a phrase the microphone heard.
+   *
+   * A wake phrase arms the assistant; the words after it are the ask.
+   * Anything else is ignored — that is what "ignore the surrounding
+   * sounds and just continue working" means.
+   */
+  const handleHeard = useCallback((text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+
+    const armed = armedRef.current;
+    if (armed) {
+      armedRef.current = null;
+      const ask = stripWake(clean) || clean;
+      setStatus('thinking');
+      commandRef.current(ask, armed);
+      return;
+    }
+
+    const wake = detectWake(clean);
+    if (wake) {
+      setTranscript('');
+      // Saying "tutor Quill" while the tutor is talking interrupts it.
+      interruptRef.current?.(wake);
+      wakeRef.current?.(wake);
+      armedRef.current = wake;
+      setStatus('heard');
+    }
+  }, []);
+
+  const startRecognition = useCallback((onText: (text: string) => void) => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return false;
     if (recognitionRef.current) { try { recognitionRef.current.stop(); } catch {} }
@@ -67,7 +135,7 @@ export function useQuillVoice({ onQuestion, onWake, active, onStop }: QuillVoice
     recognitionRef.current = recognition;
     recognition.lang = 'en-US';
     recognition.interimResults = true;
-    recognition.continuous = continuous;
+    recognition.continuous = true;
     recognition.onresult = (event: any) => {
       let interim = '';
       let finalText = '';
@@ -77,7 +145,7 @@ export function useQuillVoice({ onQuestion, onWake, active, onStop }: QuillVoice
         else interim += t;
       }
       if (interim) setTranscript(interim);
-      if (finalText.trim()) { setTranscript(finalText.trim()); onText(finalText.trim(), true); }
+      if (finalText.trim()) { setTranscript(finalText.trim()); onText(finalText.trim()); }
     };
     recognition.onerror = (event: any) => {
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
@@ -89,12 +157,10 @@ export function useQuillVoice({ onQuestion, onWake, active, onStop }: QuillVoice
       recognitionRef.current = null;
       // Chrome ends the session after a pause. The wake word has to start
       // it again, or the app would go deaf after one sentence.
-      if (wakeWordOn && !listeningRef.current) {
-        try { startRecognition(true, onText); } catch {}
-      }
+      try { startRecognition(onText); } catch {}
     };
     try { recognition.start(); return true; } catch { return false; }
-  }, [wakeWordOn]);
+  }, []);
 
   // ── the server's transcription, for browsers without speech recognition ─
   const transcribeOnServer = useCallback(async (blob: Blob): Promise<string> => {
@@ -102,87 +168,95 @@ export function useQuillVoice({ onQuestion, onWake, active, onStop }: QuillVoice
     return transcribeAudio(blob);
   }, []);
 
-  const startRecording = useCallback(async () => {
+  /**
+   * The always-on fallback: record short chunks and ask the server what
+   * they said. Only chunks with sound in them are sent, so a quiet room
+   * costs nothing.
+   */
+  const startChunkedListening = useCallback(async () => {
     if (!navigator?.mediaDevices?.getUserMedia) {
       setStatus('unavailable');
       return;
     }
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    streamRef.current = stream;
     const recorder = new MediaRecorder(stream);
     recorderRef.current = recorder;
-    chunksRef.current = [];
-    recorder.ondataavailable = (e: any) => { if (e.data?.size) chunksRef.current.push(e.data); };
-    recorder.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
-      chunksRef.current = [];
-      if (blob.size < 1000) { setStatus('off'); stopRef.current?.(); return; }
-      setStatus('thinking');
+
+    recorder.ondataavailable = async (e: any) => {
+      if (!e.data?.size) return;
+      const blob = new Blob([e.data], { type: recorder.mimeType || 'audio/webm' });
+      if (blob.size < 1200) return;
       try {
         const text = await transcribeOnServer(blob);
-        setTranscript(text);
-        if (text.trim()) questionRef.current(text.trim());
-      } catch {
-        setStatus('unavailable');
-      }
-      setStatus('off');
-      stopRef.current?.();
+        if (text.trim()) handleHeard(text.trim());
+      } catch { /* a failed chunk is not worth stopping for */ }
+    };
+    recorder.onstop = () => {
+      // Keep going — the wake word has to be always on.
+      try { recorder.start(); } catch {}
     };
     recorder.start();
-  }, [transcribeOnServer]);
+    timerRef.current = window.setInterval(() => {
+      if (recorder.state === 'recording') { try { recorder.stop(); } catch {} }
+    }, 3000);
+  }, [handleHeard, transcribeOnServer]);
 
-  // ── the microphone button ───────────────────────────────────────────────
+  // ── always on, for as long as the app is open ──────────────────────────
   useEffect(() => {
-    if (!active) {
-      stopRecognition();
-      setStatus(wakeWordOn ? 'listening' : 'off');
-      return;
-    }
-    setStatus('listening');
-    const ok = startRecognition(false, (text) => {
-      setStatus('thinking');
-      questionRef.current(text);
-    });
-    if (!ok) {
-      // No speech recognition here — record and let the server do it.
-      startRecording().catch(() => setStatus('unavailable'));
-    }
-    return () => { stopRecognition(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+    let cancelled = false;
 
-  // ── the wake word ───────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!wakeWordOn) {
-      stopRecognition();
-      return;
-    }
-    setStatus('listening');
-    const ok = startRecognition(true, (text, final) => {
-      if (!final) return;
-      if (containsWakeWord(text)) {
-        setTranscript('');
-        wakeRef.current?.();
+    const begin = async () => {
+      setStatus('starting');
+      const ok = startRecognition(handleHeard);
+      if (!ok) {
+        setSpeechAvailable(false);
+        // The browser cannot listen in the background, so the app falls
+        // back to recording chunks and asking the server.
+        try {
+          if (!cancelled) await startChunkedListening();
+          if (!cancelled) setStatus('listening');
+        } catch {
+          if (!cancelled) setStatus('unavailable');
+        }
+      } else {
+        setStatus('listening');
       }
-    });
-    if (!ok) {
-      setSpeechAvailable(false);
-      setStatus('unavailable');
-    }
-    return () => { stopRecognition(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wakeWordOn]);
+    };
 
-  const toggleWakeWord = useCallback(() => {
-    setWakeWordOn(on => !on);
+    begin();
+
+    return () => {
+      cancelled = true;
+      stopRecognition();
+      if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+      const r = recorderRef.current;
+      recorderRef.current = null;
+      if (r) { try { r.stop(); } catch {} }
+      streamRef.current?.getTracks().forEach(t => t.stop());
+      streamRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Say something out loud. */
+  const speak = useCallback((text: string) => {
+    if (!text) return;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 1.03;
+      utterance.lang = 'en-US';
+      window.speechSynthesis.speak(utterance);
+    } catch { /* no speech synthesis here */ }
   }, []);
 
   return {
     status,
     transcript,
-    wakeWordOn,
     speechAvailable,
-    toggleWakeWord,
-    stop: () => { stopRecognition(); setStatus(wakeWordOn ? 'listening' : 'off'); },
+    /** True when the app is listening for the wake word. */
+    alwaysOn: true,
+    speak,
+    stop: () => { stopRecognition(); setStatus('off'); stopRef.current?.(); },
   };
 }

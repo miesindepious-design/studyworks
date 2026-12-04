@@ -14,7 +14,10 @@ import Toast from './components/Toast';
 import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
 import QuillVoiceButton from './components/QuillVoiceButton';
-import { featureLocationAnswer, findFeature, isLocationQuestion } from './utils/featureMap';
+import TutorChat from './components/TutorChat';
+import { parseCommand } from './utils/appCommands';
+import { speakText } from './utils/speak';
+import type { WakeTarget } from './hooks/useQuillVoice';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
 import LoadingScreen from './components/LoadingScreen';
@@ -167,6 +170,8 @@ export default function App() {
   const [accountTourPending, setAccountTourPending] = useState(false);
   // A question the student spoke. It is handed to Quill when the tutor opens.
   const [pendingVoiceQuestion, setPendingVoiceQuestion] = useState<string | null>(null);
+  // Bumped when the student interrupts the tutor with "tutor Quill".
+  const [tutorInterrupt, setTutorInterrupt] = useState(0);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
@@ -409,34 +414,6 @@ export default function App() {
   // ── Helpers ───────────────────────────────────────────────────────────────
   const navigateTo  = (view: string) => setCurrentView(view as View);
 
-  /**
-   * What the student said.
-   *
-   * "Where is the study room?" is answered here and now — the app knows
-   * exactly where everything is, so there is no reason to ask a model and
-   * wait. Everything else goes to Quill.
-   */
-  const handleVoiceQuestion = useCallback((text: string) => {
-    const q = text.trim();
-    if (!q) return;
-
-    if (isLocationQuestion(q)) {
-      const feature = findFeature(q);
-      if (feature) {
-        const answer = featureLocationAnswer(feature);
-        addToast(answer, 'info');
-        try {
-          const utterance = new SpeechSynthesisUtterance(answer);
-          window.speechSynthesis.speak(utterance);
-        } catch { /* no speech synthesis here — the toast still says it */ }
-        navigateTo(feature.view);
-        return;
-      }
-    }
-
-    setPendingVoiceQuestion(q);
-    navigateTo('tutor');
-  }, [addToast, navigateTo]);
 
   const tier        = (db.tier as Tier) || 'free';
 
@@ -843,6 +820,48 @@ export default function App() {
     }
   };
 
+  /**
+   * What the student said.
+   *
+   * The voice has the same knowledge the Copilot panel has, so it can do
+   * what the panel can do: open a page, run a task, or say where
+   * something lives. Anything else is a question for Quill.
+   */
+  const handleVoiceCommand = useCallback((text: string, target: WakeTarget) => {
+    const q = text.trim();
+    if (!q) return;
+
+    // "tutor Quill" — the student is talking to the tutor.
+    if (target === 'tutor') {
+      setPendingVoiceQuestion(q);
+      navigateTo('tutor');
+      return;
+    }
+
+    const command = parseCommand(q);
+
+    switch (command.kind) {
+      case 'navigate':
+        navigateTo(command.view);
+        addToast(command.say, 'info');
+        speakText(command.say);
+        break;
+      case 'action':
+        handleCopilotAction(command.action);
+        addToast(command.say, 'info');
+        speakText(command.say);
+        break;
+      case 'locate':
+        addToast(command.say, 'info');
+        speakText(command.say);
+        break;
+      case 'ask':
+        setPendingVoiceQuestion(command.text);
+        navigateTo('tutor');
+        break;
+    }
+  }, [addToast, handleCopilotAction, navigateTo]);
+
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
   // declared before these early returns, otherwise the hook call order changes
@@ -1100,6 +1119,20 @@ export default function App() {
               onDuelFiles={startDuelFromFiles}
             />
           )}          {currentView === 'tutor' && (
+            <TutorChat
+              tier={tier}
+              aiUnlocked={tier === 'pro' || ai.hasOwnKey}
+              setCurrentView={navigateTo}
+              addToast={addToast}
+              pendingQuestion={pendingVoiceQuestion}
+              onPendingQuestionConsumed={() => setPendingVoiceQuestion(null)}
+              interruptSignal={tutorInterrupt}
+              addDocuments={(docs) => {
+                db.setDocuments([...docs, ...db.documents]);
+              }}
+            />
+          )}
+          {currentView === 'noteMaker' && (
             <TutorView
               tier={tier}
               aiUnlocked={tier === 'pro' || ai.hasOwnKey}
@@ -1220,10 +1253,20 @@ export default function App() {
         </div>
       </AppShell>
 
-      {/* The microphone that opens Quill. */}
+      {/* The microphone. Always listening for "hey Quill" and "tutor Quill". */}
       <QuillVoiceButton
-        onQuestion={handleVoiceQuestion}
-        onOpen={() => navigateTo('tutor')}
+        onCommand={handleVoiceCommand}
+        onWake={(target) => {
+          if (target === 'tutor') {
+            // Saying "tutor Quill" during an answer stops it.
+            setTutorInterrupt(c => c + 1);
+            navigateTo('tutor');
+          }
+        }}
+        onInterrupt={(target) => {
+          if (target === 'tutor') setTutorInterrupt(c => c + 1);
+        }}
+        onOpenPanel={() => setCopilotOpen(true)}
       />
 
       {/* Toasts */}

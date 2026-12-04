@@ -206,7 +206,7 @@ export function narrowPracticeQuestion(
 
 export interface TutorRequest {
   topic: string;
-  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic';
+  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
   educationLevel?: string | null;
   history?: { role: 'system' | 'user' | 'assistant'; content: string }[];
   lastAnswer?: string | null;
@@ -235,7 +235,7 @@ export interface KeyPoint {
 
 export interface TutorResponse {
   topic: string;
-  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz';
+  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
   educationLevel: string | null;
   response: string;
   /** The important points for this topic — rendered as a revision panel. */

@@ -167,6 +167,21 @@ export const WELCOME_STEPS: WelcomeStep[] = [
     note: 'It can talk back to you too — press the microphone in the tutor.',
   },
   {
+    id: 'notemaker',
+    title: 'Note maker',
+    body:
+      'The other half of the tutor: give it a topic or a document and it writes the notes properly, ' +
+      'with the formulas, the examples and the exam traps — ready to save as Word, a PDF or a slide deck.',
+    icon: IconNotes,
+    chips: [
+      { icon: IconNotes, label: 'Exam-ready notes' },
+      { icon: IconFolder, label: 'From a document' },
+      { icon: IconTarget, label: 'Word, PDF or slides' },
+    ],
+    view: 'noteMaker',
+    where: 'The Note maker is in the sidebar under Create, next to Quill',
+  },
+  {
     id: 'studyroom',
     title: 'Study Room',
     body:

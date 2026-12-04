@@ -16,7 +16,7 @@ import {
 
 export type View =
   | 'dashboard' | 'notes' | 'contacts' | 'flashcards' | 'pricing' | 'settings'
-  | 'multiplayer' | 'studyRoom' | 'tutor' | 'timer' | 'admin' | 'lobby'
+  | 'multiplayer' | 'studyRoom' | 'tutor' | 'noteMaker' | 'timer' | 'admin' | 'lobby'
   | 'leaderboard' | 'duel' | 'plan' | 'recall' | 'grades' | 'citations' | 'collab';
 
 export interface NavItem {
@@ -55,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Create',
     items: [
       { view: 'tutor',       label: 'Quill',       icon: IconTutor },
+      { view: 'noteMaker',   label: 'Note maker',  icon: IconNotes },
       { view: 'lobby',       label: 'Lobby',       icon: IconLobby },
       { view: 'studyRoom',   label: 'Study Room',  icon: IconStudyRoom },
       { view: 'multiplayer', label: 'Quiz Battle', icon: IconQuiz },
@@ -83,6 +84,7 @@ export const PAGE_TITLES: Record<View, string> = {
   recall:      'Recall Notes',
   pricing:     'Pricing',
   tutor:       'Quill',
+  noteMaker:   'Note maker',
   multiplayer: 'Quiz Battle',
   studyRoom:   'Study Room',
   lobby:       'Lobby',
