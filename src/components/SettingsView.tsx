@@ -505,7 +505,7 @@ export default function SettingsView({
                 </div>
 
                 <p className="card-note">
-                  The AI Tutor, flashcard generator and Quiz Battle all read this, so lessons
+                  Quill, the flashcard generator and Quiz Battle all read this, so lessons
                   match your exact class or year instead of guessing.
                 </p>
 
@@ -1360,7 +1360,7 @@ export default function SettingsView({
 
                   {/* AI Tutor level — read-only pointer to the Student Profile card. */}
                   <div className="sw-mini">
-                    <div className="sw-mini-title"><IconCap size={15} />AI Tutor level</div>
+                    <div className="sw-mini-title"><IconCap size={15} />Quill level</div>
                     <div className="sw-mini-body" style={{ marginTop: 6 }}>
                       Lessons are pitched at <strong style={{ color: 'var(--text-2)' }}>{levelLabel}</strong>
                       {profile.schoolStage ? ` · ${profileSummary}` : ''}.
@@ -1501,20 +1501,13 @@ export default function SettingsView({
                 {aiConfig.provider === 'gemini' && (
                   <div className="sw-mini" style={{ marginTop: '1rem' }}>
                     <div className="sw-mini-body">
-                     <IconStar size={15} /> <strong>Gemini free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
+                     <IconStar size={15} /> <strong>Quill free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
                       Perfect for all StudyWorks features at zero cost.
                       <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ marginLeft: '0.375rem', color: 'var(--sw-accent)' }}>Get your free key →</a>
                     </div>
                   </div>
                 )}
-                {aiConfig.provider === 'openai' && (
-                  <div className="sw-mini" style={{ marginTop: '1rem' }}>
-                    <div className="sw-mini-body">
-                     <IconSparkles size={15} /> <strong>OpenAI cost estimate:</strong> GPT-4o Mini ≈ $0.00015/1K tokens.
-                      A typical summary costs &lt;$0.001. Smart Q&amp;A with 10 notes ≈ $0.002.
-                    </div>
-                  </div>
-                )}
+
               </div>
             </div>
 

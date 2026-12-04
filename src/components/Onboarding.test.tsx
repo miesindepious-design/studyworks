@@ -105,7 +105,7 @@ describe('the welcome tour', () => {
     const { container, root } = await mount({ mode: 'tour' });
 
     expect(text(container)).toContain('Welcome to StudyWorks');
-    expect(text(container)).toContain('Step 1 of');
+    expect(text(container)).toContain('1 of ' + WELCOME_STEPS.length);
 
     await act(async () => root.unmount());
   });
@@ -121,7 +121,7 @@ describe('the welcome tour', () => {
       expect(text(container)).not.toBe(before);
     }
 
-    expect(text(container)).toContain('Step ' + WELCOME_STEPS.length + ' of');
+    expect(text(container)).toContain(WELCOME_STEPS.length + ' of ' + WELCOME_STEPS.length);
     await click(container, 'Finish');
     expect(onComplete).toHaveBeenCalledTimes(1);
 
@@ -132,10 +132,10 @@ describe('the welcome tour', () => {
     const { container, root } = await mount({ mode: 'tour' });
 
     await click(container, 'Next');
-    expect(text(container)).toContain('Step 2 of');
+    expect(text(container)).toContain('2 of ' + WELCOME_STEPS.length);
 
     await click(container, 'Back');
-    expect(text(container)).toContain('Step 1 of');
+    expect(text(container)).toContain('1 of ' + WELCOME_STEPS.length);
 
     // There is nowhere before the first screen.
     expect((button(container, 'Back') as HTMLButtonElement).disabled).toBe(true);
@@ -163,6 +163,67 @@ describe('the welcome tour', () => {
     expect(step).toBeTruthy();
     await click(container, 'Next');
     expect(onHighlight).toHaveBeenLastCalledWith(WELCOME_STEPS[1].view);
+
+    await act(async () => root.unmount());
+  });
+
+
+  it('lights up the feature it is explaining', async () => {
+    // The feature being explained gets a hole cut in the dark screen.
+    const target = document.createElement('button');
+    target.setAttribute('data-tour-target', 'dashboard');
+    document.body.appendChild(target);
+    target.getBoundingClientRect = () => ({
+      top: 100, left: 10, width: 180, height: 36,
+      right: 190, bottom: 136, x: 10, y: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+
+    const { container, root } = await mount({ mode: 'tour' });
+
+    // Step one has nothing to point at, so the whole screen is dark.
+    expect(document.querySelector('.tour-hole')).toBeNull();
+    expect(document.querySelector('.tour-scrim')).toBeTruthy();
+
+    await click(container, 'Next');
+
+    const hole = document.querySelector('.tour-hole') as HTMLElement;
+    expect(hole).toBeTruthy();
+    // The hole sits over the feature, with a little breathing room.
+    expect(hole.style.top).toBe('94px');
+    expect(hole.style.left).toBe('4px');
+    expect(hole.style.width).toBe('192px');
+    expect(hole.style.height).toBe('48px');
+
+    await act(async () => root.unmount());
+  });
+
+  it('opens the feature when the student clicks the lit one', async () => {
+    const target = document.createElement('button');
+    target.setAttribute('data-tour-target', 'dashboard');
+    document.body.appendChild(target);
+    target.getBoundingClientRect = () => ({
+      top: 100, left: 10, width: 180, height: 36,
+      right: 190, bottom: 136, x: 10, y: 100,
+      toJSON: () => ({}),
+    }) as DOMRect;
+
+    const onNavigate = vi.fn();
+    const { container, root } = await mount({ mode: 'tour', onNavigate });
+
+    await click(container, 'Next');
+    const hole = document.querySelector('.tour-hole') as HTMLElement;
+    expect(hole).toBeTruthy();
+
+    await act(async () => {
+      hole.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 10));
+    });
+    await flush();
+
+    // The feature is opened, and the tour moves on to the next one.
+    expect(onNavigate).toHaveBeenCalledWith('dashboard');
+    expect(text(container)).toContain('3 of ' + WELCOME_STEPS.length);
 
     await act(async () => root.unmount());
   });

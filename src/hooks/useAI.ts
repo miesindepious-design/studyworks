@@ -81,7 +81,7 @@ export interface UseAIResult {
 /** Map server config → local AIConfig shape (with a placeholder key). */
 function serverToLocal(s: ServerAIConfig): AIConfig {
   return {
-    provider: s.provider,
+    provider: 'gemini',
     model:    s.model,
     enabled:  s.enabled,
     apiKey:   s.hasApiKey ? '(saved on server)' : '',

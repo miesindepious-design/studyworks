@@ -1,16 +1,16 @@
 /**
- * PricingView — shows Free / Pro cards. Upgrade button now actually calls
- * Stripe Checkout via /api/stripe/checkout (server route already exists).
- * The earlier demo-only modal that flipped db.tier='pro' for free has been
- * removed; the only path to Pro is via Stripe.
+ * PricingView — shows Free / Pro cards.
  *
- * If Stripe isn't configured server-side (no STRIPE_PRO_*_PRICE_ID env),
- * the upgrade button is replaced with a friendly "Stripe not configured"
- * message so devs can still see the UI without env setup.
+ * The prices are in naira and the payment is taken by Paystack, a Nigerian
+ * provider: card, bank transfer or USSD, settled in naira. The student
+ * leaves for Paystack's page to pay and comes back to a verified plan.
+ *
+ * If the server has not been given a Paystack key, the upgrade button says
+ * so instead of failing.
  */
 
 import { useState, useEffect } from 'react';
-import { getPriceIds, createCheckoutSession } from '../api/billing';
+import { createPaystackCheckout, formatNaira, getPrices, verifyPaystackPayment, type NairaPrices } from '../api/billing';
 
 import { IconArrowRight, IconBriefcase, IconCap, IconCheck, IconCompass, IconGem, IconParty, IconStar } from '../components/icons';
 type Tier = 'free' | 'pro';
@@ -91,49 +91,49 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
   const [billing, setBilling]   = useState<Billing>('monthly');
   const [userType, setUserType] = useState<UserType>('student');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [stripePrices, setStripePrices] = useState<{ monthly: string; yearly: string } | null>(null);
+  const [prices, setPrices] = useState<NairaPrices | null>(null);
 
-  // Fetch Stripe price IDs once on mount. If empty, we render a "not configured" notice.
+  // The prices, in naira. The server owns them.
   useEffect(() => {
-    getPriceIds()
-      .then(setStripePrices)
+    getPrices()
+      .then(setPrices)
       .catch(err => {
-        console.warn('[Pricing] Failed to load Stripe prices:', err);
-        setStripePrices({ monthly: '', yearly: '' });
+        console.warn('[Pricing] Failed to load prices:', err);
+        setPrices(null);
       });
   }, []);
 
-  const price = billing === 'monthly'
-    ? (userType === 'student' ? '$4.99' : '$8.99')
-    : '$29';
-  const priceSub = billing === 'monthly' ? '/mo' : '/yr';
+  const price = prices
+    ? formatNaira(
+        billing === 'monthly'
+          ? (userType === 'student' ? prices.studentMonthly : prices.monthly)
+          : (userType === 'student' ? prices.studentYearly : prices.yearly),
+      )
+    : '—';
+  const priceSub = billing === 'monthly' ? '/month' : '/year';
 
   const handleUpgrade = async () => {
-    if (!stripePrices) {
+    if (!prices) {
       addToast('Loading payment options…', 'info');
       return;
     }
-    const priceId = billing === 'monthly' ? stripePrices.monthly : stripePrices.yearly;
-    if (!priceId) {
-      addToast('Stripe is not configured. Set STRIPE_PRO_*_PRICE_ID in server .env.', 'error');
+    if (!prices.configured) {
+      addToast('Payments are not switched on yet. Set PAYSTACK_SECRET_KEY in server .env.', 'error');
       return;
     }
     setCheckoutLoading(true);
     try {
-      const url = await createCheckoutSession(priceId);
+      const url = await createPaystackCheckout(billing, userType === 'student');
       window.location.href = url;
     } catch (err: any) {
-      addToast(`Checkout failed: ${err.message}`, 'error');
+      addToast(`Could not start the payment: ${err.message}`, 'error');
       setCheckoutLoading(false);
     }
   };
 
-  // `stripeConfigured` becomes true only when the server has at least one
-  // price ID env var set. When the fetch hasn't completed yet, treat as
-  // not-configured (the button will show a brief loading state).
-  const stripeConfigured = stripePrices
-    ? Boolean(stripePrices.monthly || stripePrices.yearly)
-    : null;
+  // True once the server says payments are switched on. Until the fetch
+  // comes back, treat it as unknown and show a loading state.
+  const paymentsConfigured = prices ? prices.configured : null;
 
   return (
     <div style={{ maxWidth: 980, margin: '0 auto' }}>
@@ -173,7 +173,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
           <p className="text-sm text-muted" style={{ marginBottom: '1.25rem' }}>Free with usage limits, Pro without them</p>
 
           <div style={{ marginBottom: '1.5rem' }}>
-            <span style={{ fontSize: '2.5rem', fontWeight: 900 }}>$0</span>
+            <span style={{ fontSize: '2.5rem', fontWeight: 900 }}>{formatNaira(0)}</span>
             <span className="text-muted"> / forever</span>
           </div>
 
@@ -248,12 +248,11 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
 
           {currentTier === 'pro' ? (
             <button className="btn btn-primary" style={{ width: '100%' }} disabled>Current Plan</button>
-          ) : stripeConfigured === false ? (
+          ) : paymentsConfigured === false ? (
             <>
               <button className="btn btn-primary" style={{ width: '100%' }} disabled>Upgrade to Pro →</button>
               <p className="text-xs text-muted" style={{ textAlign: 'center', marginTop: '0.5rem' }}>
-                Stripe is not configured. Set <code>STRIPE_PRO_MONTHLY_PRICE_ID</code> and
-                <code>STRIPE_PRO_YEARLY_PRICE_ID</code> in <code>server/.env</code>.
+                Payments are not switched on yet. Set <code>PAYSTACK_SECRET_KEY</code> in <code>server/.env</code>.
               </p>
             </>
           ) : (
@@ -261,15 +260,15 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
               className="btn btn-primary btn-lg"
               style={{ width: '100%' }}
               onClick={handleUpgrade}
-              disabled={checkoutLoading || stripeConfigured === null}
+              disabled={checkoutLoading || paymentsConfigured === null}
             >
-              {checkoutLoading ? 'Redirecting…' : stripeConfigured === null ? 'Loading…' : 'Upgrade to Pro →'}
+              {checkoutLoading ? 'Redirecting…' : paymentsConfigured === null ? 'Loading…' : 'Upgrade to Pro →'}
             </button>
           )}
         </div>
       </div>
 
-      {/* Checkout result (success/cancel) — only visible briefly after Stripe redirect */}
+      {/* Payment result (success/cancel) — only visible briefly after the payment page */}
       <CheckoutResultHandler onResult={onCheckoutResult} />
 
       {/* Roadmap */}
@@ -296,7 +295,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
 /**
  * Watches the URL for ?checkout=success|cancel and invokes `onResult` once,
  * then strips the param from the URL so refreshes don't re-fire it.
- * The server's Stripe routes redirect here; the parent (App.tsx) uses the
+ * The payment provider redirects here; the parent (App.tsx) uses the
  * signal to re-pull sync so the new tier from the webhook is reflected.
  */
 function CheckoutResultHandler({ onResult }: { onResult: (r: 'success' | 'cancel') => void }) {
@@ -304,7 +303,16 @@ function CheckoutResultHandler({ onResult }: { onResult: (r: 'success' | 'cancel
     const params = new URLSearchParams(window.location.search);
     const result = params.get('checkout');
     if (result === 'success' || result === 'cancel') {
-      onResult(result);
+      const reference = params.get('reference');
+      // A naira payment comes back with its reference. Check it really was
+      // paid before telling the student it worked.
+      if (result === 'success' && reference) {
+        verifyPaystackPayment(reference)
+          .then(v => onResult(v.ok ? 'success' : 'cancel'))
+          .catch(() => onResult('cancel'));
+      } else {
+        onResult(result);
+      }
       // Clean the URL without reloading
       window.history.replaceState({}, '', window.location.pathname);
     }

@@ -104,6 +104,7 @@ export default function AppShell(props: AppShellProps) {
                     className={`sw-nav-item${active ? ' active' : ''}${highlightView === item.view ? ' tour-target' : ''}`}
                     onClick={() => go(item.view)}
                     aria-current={active ? 'page' : undefined}
+                    data-tour-target={item.view}
                     title={highlightView === item.view ? `This is what the tour is talking about` : undefined}
                   >
                     <span className="sw-nav-icon"><Icon size={17} /></span>

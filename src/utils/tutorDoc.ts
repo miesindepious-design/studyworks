@@ -259,7 +259,7 @@ const MODE_LABEL: Record<TutorTurnInput['mode'], string> = {
 export function buildTutorDoc(input: BuildDocInput): TutorDocModel {
   const blocks: DocBlock[] = [];
   const topic = input.topic.trim();
-  const title = (input.title || `AI Tutor: ${topic}`).trim();
+  const title = (input.title || `Quill: ${topic}`).trim();
 
   for (const turn of input.turns) {
     const parsed = parseMarkdownBlocks(turn.response);
@@ -312,7 +312,7 @@ export function buildTutorDoc(input: BuildDocInput): TutorDocModel {
   const questionCount = input.turns.reduce((n, t) => n + (t.analysis?.questions?.length ?? 0), 0);
 
   const meta: string[] = [
-    `Prepared by the StudyWorks AI Tutor`,
+    `Prepared by Quill`,
     input.sourceLabel ? `Material: ${input.sourceLabel}` : `Topic: ${topic}`,
     `${input.turns.length} section${input.turns.length === 1 ? '' : 's'}`,
   ];

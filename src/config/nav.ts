@@ -54,7 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Create',
     items: [
-      { view: 'tutor',       label: 'AI Tutor',    icon: IconTutor },
+      { view: 'tutor',       label: 'Quill',       icon: IconTutor },
       { view: 'lobby',       label: 'Lobby',       icon: IconLobby },
       { view: 'studyRoom',   label: 'Study Room',  icon: IconStudyRoom },
       { view: 'multiplayer', label: 'Quiz Battle', icon: IconQuiz },
@@ -82,7 +82,7 @@ export const PAGE_TITLES: Record<View, string> = {
   flashcards:  'Flashcards',
   recall:      'Recall Notes',
   pricing:     'Pricing',
-  tutor:       'AI Tutor',
+  tutor:       'Quill',
   multiplayer: 'Quiz Battle',
   studyRoom:   'Study Room',
   lobby:       'Lobby',

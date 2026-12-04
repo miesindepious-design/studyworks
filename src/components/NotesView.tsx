@@ -735,8 +735,8 @@ export default function NotesView({
           </div>
           {tab === 'notes' && (<>
           {ai.isReady
-            ? <span className="tag success" title={`Provider: ${ai.config.provider} · Model: ${ai.config.model}`}>
-                <IconBot size={15} /> {ai.config.provider === 'gemini' ? 'Gemini' : 'OpenAI'} on
+            ? <span className="tag success" title="Quill AI">
+                <IconBot size={15} /> Quill on
               </span>
             : <span className="tag" title="Configure AI in Settings" style={{ cursor: 'pointer' }} onClick={() => setCurrentView('settings')}>
                 <IconBot size={15} />AI off
@@ -980,7 +980,7 @@ export default function NotesView({
           {!ai.isReady && (
             <div style={{ background: 'var(--accent-soft)', border: '1px solid var(--accent)', borderRadius: 'var(--radius)', padding: '0.75rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
               <span><IconAlert size={15} /></span>
-              <p className="text-sm" style={{ flex: 1 }}>Add your OpenAI API key in <strong>Settings</strong> to enable real answers.</p>
+              <p className="text-sm" style={{ flex: 1 }}>Add your Quill key in <strong>Settings</strong> to enable real answers.</p>
               <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('settings')}>Settings →</button>
             </div>
           )}

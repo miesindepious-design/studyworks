@@ -175,7 +175,7 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     view: 'settings',
     keywords: ['student profile', 'school', 'grade', 'year', 'level', 'university', 'education'],
     aliases: ['profile', 'my level', 'class'],
-    summary: 'Settings → Student Profile stores your education level, class and department. The AI Tutor uses it to pitch explanations at the right level.',
+    summary: 'Settings → Student Profile stores your education level, class and department. Quill uses it to pitch explanations at the right level.',
     steps: [
       'Open Settings.',
       'Find the Student Profile card.',
@@ -618,16 +618,16 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
   // ── AI ────────────────────────────────────────────────────────────────────
   {
     id: 'ask-tutor',
-    title: 'How do I ask the AI Tutor a question?',
+    title: 'How do I ask Quill a question?',
     category: 'AI',
     view: 'tutor',
     action: 'ask-tutor',
     cta: 'Ask the tutor',
     keywords: ['tutor', 'ai tutor', 'ask a question', 'explain', 'help me understand', 'lesson'],
     aliases: ['teach me', 'explain this', 'ai help'],
-    summary: 'The AI Tutor explains any topic. You can ask for a lesson, ask for something simpler, go deeper, or turn it into a quiz — and save the answer as a note.',
+    summary: 'Quill explains any topic. You can ask for a lesson, ask for something simpler, go deeper, or turn it into a quiz — and save the answer as a note.',
     steps: [
-      'Open AI Tutor from the sidebar.',
+      'Open Quill from the sidebar.',
       'Type your question.',
       'Use Lesson, Simpler, Deeper or Quiz to shape the answer, then save it as a note.',
     ],

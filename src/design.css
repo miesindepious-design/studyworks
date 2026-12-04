@@ -5476,3 +5476,230 @@ select.sw-focus-select option {
   background: var(--sw-accent-soft);
   color: var(--sw-text);
 }
+
+/* ══ 09  THE SPOTLIGHT TOUR ══════════════════════════════════════════════ */
+
+.tour-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+}
+
+/* The lit hole. Its spread shadow darkens the whole screen, so the only
+   thing that is not dark is the feature being explained. */
+.tour-hole {
+  position: fixed;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  border-radius: var(--sw-r-lg);
+  background: transparent;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 9999px rgba(18, 15, 10, .72),
+    0 0 0 2px var(--sw-accent),
+    0 0 26px 2px color-mix(in srgb, var(--sw-accent) 55%, transparent);
+  animation: sw-tour-halo 1.8s var(--sw-ease-out) infinite;
+}
+
+@keyframes sw-tour-halo {
+  0%, 100% { box-shadow: 0 0 0 9999px rgba(18, 15, 10, .72), 0 0 0 2px var(--sw-accent), 0 0 18px 0 color-mix(in srgb, var(--sw-accent) 40%, transparent); }
+  50%      { box-shadow: 0 0 0 9999px rgba(18, 15, 10, .72), 0 0 0 2px var(--sw-accent), 0 0 34px 5px color-mix(in srgb, var(--sw-accent) 65%, transparent); }
+}
+
+/* Used when a step has nothing to point at — the whole screen is dark. */
+.tour-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: rgba(18, 15, 10, .72);
+}
+
+.tour-card {
+  position: fixed;
+  z-index: 2;
+  max-width: calc(100vw - 32px);
+  padding: 18px 20px 16px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-xl);
+  background: var(--sw-panel);
+  box-shadow: var(--sw-shadow-lg);
+  animation: sw-tour-rise .22s var(--sw-ease);
+}
+
+.tour-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.tour-count {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--sw-text-faint);
+}
+
+.tour-close {
+  border: 0;
+  background: transparent;
+  padding: .25rem .5rem;
+  border-radius: var(--sw-r-sm);
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--sw-text-faint);
+  cursor: pointer;
+}
+.tour-close:hover { color: var(--sw-text); background: var(--sw-hover); }
+.tour-close:focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
+
+.tour-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin: 12px 0 10px;
+  border-radius: var(--sw-r-lg);
+  background: var(--sw-accent-soft);
+  color: var(--sw-accent);
+}
+
+.tour-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 14px;
+}
+
+.tour-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-full);
+  background: var(--sw-sunken);
+  font-size: .74rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--sw-text) 78%, var(--sw-page));
+}
+
+.tour-hint {
+  margin: 10px 0 0;
+  font-size: .72rem;
+  color: var(--sw-text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole { animation: none; }
+}
+
+/* ══ 10  QUILL'S MICROPHONE ═════════════════════════════════════════════ */
+
+.quill-voice {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quill-voice-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-full);
+  background: var(--sw-panel);
+  color: var(--sw-text);
+  box-shadow: var(--sw-shadow-md);
+  cursor: pointer;
+  transition: transform .15s var(--sw-ease-out), background .15s var(--sw-ease-out), color .15s var(--sw-ease-out);
+}
+.quill-voice-mic:hover { transform: translateY(-1px); border-color: var(--sw-accent-line); color: var(--sw-accent); }
+.quill-voice-mic:focus-visible { outline: 2px solid var(--sw-accent); outline-offset: 2px; }
+
+.quill-voice-mic.on {
+  background: var(--sw-accent);
+  border-color: var(--sw-accent);
+  color: var(--sw-accent-ink);
+  animation: quill-pulse 1.5s var(--sw-ease-out) infinite;
+}
+
+.quill-voice-mic.busy { opacity: .7; animation: none; }
+
+@keyframes quill-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-accent) 45%, transparent); }
+  50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-accent) 0%, transparent); }
+}
+
+/* The little square that means "stop". */
+.quill-voice-stop {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.quill-voice-options-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-full);
+  background: var(--sw-panel);
+  color: var(--sw-text-faint);
+  cursor: pointer;
+}
+.quill-voice-options-btn:hover { color: var(--sw-accent); border-color: var(--sw-accent-line); }
+.quill-voice-options-btn.on { color: var(--sw-accent); border-color: var(--sw-accent-line); }
+
+.quill-voice-options {
+  position: absolute;
+  right: 0;
+  bottom: 56px;
+  width: 260px;
+  padding: 12px 14px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-lg);
+  background: var(--sw-panel);
+  box-shadow: var(--sw-shadow-lg);
+}
+
+.quill-voice-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.quill-voice-option input { margin-top: 2px; }
+.quill-voice-option span { display: flex; flex-direction: column; gap: 2px; }
+.quill-voice-option strong { font-size: .82rem; color: var(--sw-text); }
+.quill-voice-option em { font-style: normal; font-size: .74rem; color: var(--sw-text-faint); }
+
+.quill-voice-note {
+  margin: 8px 0 0;
+  font-size: .72rem;
+  line-height: 1.45;
+  color: var(--sw-text-faint);
+}
+
+.quill-voice-transcript {
+  margin: 8px 0 0;
+  font-size: .78rem;
+  font-style: italic;
+  color: var(--sw-text-2, var(--sw-text));
+}
+
+@media (max-width: 640px) {
+  .quill-voice { right: 14px; bottom: 14px; }
+}

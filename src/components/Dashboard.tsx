@@ -605,7 +605,7 @@ export default function Dashboard({
       items.push({
         id: 'ai',
         title: 'Ask the AI tutor',
-        sub: `${aiProvider === 'gemini' ? 'Gemini' : 'OpenAI'} is ready when you are`,
+        sub: 'Quill is ready when you are',
         time: 'Now',
         view: 'tutor',
       });
@@ -1251,7 +1251,7 @@ export default function Dashboard({
               <span className="sw-alert-icon"><IconTarget size={16} /></span>
               <span className="sw-alert-body">
                 <span className="sw-alert-title">Your AI tutor has new suggestions</span>
-                <span className="sw-alert-sub">{aiProvider === 'gemini' ? 'Gemini' : 'OpenAI'} is ready when you are</span>
+                <span className="sw-alert-sub">Quill is ready when you are</span>
               </span>
               <span className="sw-alert-action">Explore </span>
             </button>

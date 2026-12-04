@@ -22,6 +22,7 @@ import {
   type KeyPoint,
 } from '../lib/keyPoints.js';
 import { studentProfileBits, studentPromptContext } from '../lib/studentProfile.js';
+import { APP_CONTEXT } from '../lib/featureMap.js';
 import {
   webSearch, logSearchUsage,
   type SearchResult,
@@ -37,7 +38,7 @@ aiRouter.use('/*', rateLimitMiddleware(60, 60_000));
 // ── AI Settings CRUD ──────────────────────────────────────────────────────────
 
 const AISettingsBody = z.object({
-  provider:             z.enum(['gemini', 'openai']),
+  provider:             z.enum(['gemini']),
   model:                z.string().min(1),
   enabled:              z.boolean(),
   apiKey:               z.string().optional(), // only set when key is being changed
@@ -130,7 +131,7 @@ aiRouter.put('/settings', zValidator('json', AISettingsBody), async c => {
 // feedback on whether the key they pasted works. The key is never persisted
 // here — only a single tiny provider call is made.
 const TestKeyBody = z.object({
-  provider: z.enum(['gemini', 'openai']).optional(),
+  provider: z.enum(['gemini']).optional(),
   model:    z.string().optional(),
   apiKey:   z.string().optional(),
 });
@@ -157,7 +158,7 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
   }
 
   provider = provider ?? 'gemini';
-  model    = model ?? (provider === 'gemini' ? DEFAULT_GEMINI_MODEL : 'gpt-4o-mini');
+  model    = model ?? DEFAULT_GEMINI_MODEL;
 
   try {
     const reply = await callProvider({
@@ -174,6 +175,59 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
 // ── Helper: server-managed fallback AI config ────────────────────────────────
 // AI provider helpers (loadAIConfig / callProvider / SYSTEM_BASE) live in
 // ../lib/aiProvider.ts so other features (quiz battles) can reuse them.
+
+// ── POST /api/ai/transcribe ───────────────────────────────────────────────────
+//
+// Turns a recording into words, for the browsers that cannot hear on their
+// own — the desktop app, for one. The audio is sent to the model as inline
+// data and it writes down what it heard.
+//
+// This talks to the provider directly rather than through callProvider(),
+// because callProvider() only carries text.
+aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
+  audio:    z.string().min(1),
+  mimeType: z.string().optional(),
+})), async c => {
+  const user = c.get('user');
+
+  let cfg;
+  try { cfg = await loadAIConfig(user.id); }
+  catch (e) { return c.json({ error: (e as Error).message }, 400); }
+
+  const mime = c.req.valid('json').mimeType || 'audio/webm';
+  let bytes: Buffer;
+  try { bytes = Buffer.from(c.req.valid('json').audio, 'base64'); }
+  catch { return c.json({ error: 'Could not read the recording.' }, 400); }
+  if (!bytes.length) return c.json({ error: 'The recording was empty.' }, 400);
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`;
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          role: 'user',
+          parts: [
+            { inline_data: { mime_type: mime, data: bytes.toString('base64') } },
+            { text: 'Write down exactly what this recording says. Reply with the words only — no quotes, no notes, no extra punctuation.' },
+          ],
+        }],
+        generationConfig: { temperature: 0, maxOutputTokens: 256 },
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(`Quill ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
+    }
+    const data = await res.json();
+    const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+    const text = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('');
+    return c.json({ text: text.trim() });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+});
 
 // ── POST /api/ai/summary ──────────────────────────────────────────────────────
 aiRouter.post('/summary', requireAI, zValidator('json', z.object({
@@ -557,7 +611,7 @@ async function runTutorWithSearch(opts: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, generationConfig: buildGenerationConfig({ model, temperature, maxTokens, thinking }) }),
     });
-    if (!res.ok) throw new Error(`Gemini ${res.status}`);
+    if (!res.ok) throw new Error(`Quill ${res.status}`);
     const data = await res.json();
     const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('');
@@ -601,7 +655,7 @@ async function runTutorWithSearch(opts: {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(`Gemini ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
+      throw new Error(`Quill ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
     }
 
     const data     = await res.json();
@@ -804,7 +858,7 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
   // Extend the system prompt with web-search instructions when Tavily is
   // configured. This way the model understands exactly when to call web_search
   // and how to cite results — it only reaches the model when the tool is live.
-  const systemInstructionBase = `${SYSTEM_BASE}\nYou are an expert AI tutor. ${modeInstructions[mode]}${studentContext}\n${FORMAT_RULES}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
+  const systemInstructionBase = `${SYSTEM_BASE}\nYou are Quill, the study assistant in StudyWorks. ${modeInstructions[mode]}${studentContext}${APP_CONTEXT}\n${FORMAT_RULES}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
   const systemInstruction = process.env.TAVILY_API_KEY
     ? `${systemInstructionBase}${WEB_SEARCH_INSTRUCTION}`
     : systemInstructionBase;

@@ -256,7 +256,7 @@ export async function buildDocx(model: TutorDocModel): Promise<BuiltDocument> {
   }
 
   const doc = new Document({
-    creator: 'StudyWorks AI Tutor',
+    creator: 'StudyWorks Quill',
     title: model.title,
     description: model.subtitle,
     sections: [{
@@ -289,7 +289,7 @@ export async function buildPptx(model: TutorDocModel): Promise<BuiltDocument> {
 
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
-  pptx.author = 'StudyWorks AI Tutor';
+  pptx.author = 'StudyWorks Quill';
   pptx.title = model.title;
 
   // ── Title slide ──────────────────────────────────────────────────────────
@@ -417,7 +417,7 @@ export async function buildPdf(model: TutorDocModel): Promise<BuiltDocument> {
 
   const pdf = await PDFDocument.create();
   pdf.setTitle(model.title);
-  pdf.setAuthor('StudyWorks AI Tutor');
+  pdf.setAuthor('StudyWorks Quill');
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);

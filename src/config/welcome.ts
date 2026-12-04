@@ -154,9 +154,9 @@ export const WELCOME_STEPS: WelcomeStep[] = [
   },
   {
     id: 'tutor',
-    title: 'AI Tutor',
+    title: 'Quill',
     body:
-      'Ask anything and get an answer that teaches rather than tells. It knows your year and subject, and it can read your own notes.',
+      'Ask anything and get an answer that teaches rather than tells. It knows your year and subject, it reads your own notes, and it can talk back to you.',
     icon: IconTutor,
     chips: [
       { icon: IconTutor, label: 'Socratic tutor' },

@@ -218,7 +218,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
           <ul className="auth-brand-list">
             <li><span className="auth-brand-bullet"><IconNotes size={15} /></span> Rich notes with AI summaries &amp; PDF attachments</li>
             <li><span className="auth-brand-bullet"><IconBulb size={15} /></span> Flashcards with spaced repetition (SM-2)</li>
-            <li><span className="auth-brand-bullet"><IconCap size={15} /></span> AI Tutor pitched to your exact class or year</li>
+            <li><span className="auth-brand-bullet"><IconCap size={15} /></span> Quill pitched to your exact class or year</li>
             <li><span className="auth-brand-bullet"><IconVideo size={15} /></span> Study rooms with free peer-to-peer voice chat</li>
           </ul>
 

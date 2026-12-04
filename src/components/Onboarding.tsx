@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
-import { IconKey, IconSparkles } from './icons';
+import { IconArrowRight, IconKey, IconSparkles } from './icons';
 import type { ProductProfile } from '../config/product';
 import { WELCOME_STEPS } from '../config/welcome';
 import type { View } from '../config/nav';
@@ -21,10 +21,12 @@ interface OnboardingProps {
   mode?: 'firstRun' | 'tour';
   /** Called with the sidebar entry the current step is about. */
   onHighlight?: (view: View | undefined) => void;
+  /** Opens a view — used when the student clicks the feature being explained. */
+  onNavigate?: (view: View) => void;
 }
 
 export default function Onboarding({
-  onComplete, product, onLoadStarterPack, onAISaved, mode = 'firstRun', onHighlight,
+  onComplete, product, onLoadStarterPack, onAISaved, mode = 'firstRun', onHighlight, onNavigate,
 }: OnboardingProps) {
   const name     = product?.name ?? 'StudyWorks';
   const [step, setStep] = useState(0);
@@ -80,6 +82,56 @@ export default function Onboarding({
     if (aiPhase) { finish(); return; }
     enterAiPhase();
   }, [aiPhase, finish, enterAiPhase]);
+
+
+  // ── The spotlight ──────────────────────────────────────────────────────────
+  //
+  // The tour darkens the whole screen and cuts a hole over the feature it is
+  // talking about, so that feature is the only thing that is lit. The hole is
+  // measured from the real element, so it stays put when the window changes
+  // size and the sidebar collapses.
+  const [spot, setSpot] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  const measure = useCallback(() => {
+    const view = current.view;
+    if (!view) { setSpot(null); return; }
+    const el = document.querySelector<HTMLElement>(`[data-tour-target="${view}"]`);
+    if (!el) { setSpot(null); return; }
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) { setSpot(null); return; }
+    // A little breathing room around the thing being explained.
+    const pad = 6;
+    setSpot({
+      top: r.top - pad,
+      left: r.left - pad,
+      width: r.width + pad * 2,
+      height: r.height + pad * 2,
+    });
+  }, [current.view]);
+
+  useEffect(() => {
+    measure();
+    const onResize = () => measure();
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    // The sidebar can animate or the data can settle a frame later.
+    const t = setTimeout(measure, 60);
+    const raf = requestAnimationFrame(measure);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onResize, true);
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, [measure, step]);
+
+  /** Clicking the lit feature opens it, and the tour moves on. */
+  const openFeature = useCallback(() => {
+    if (!current.view) return;
+    onNavigate?.(current.view);
+    advance();
+  }, [advance, current.view, onNavigate]);
 
   // Point the sidebar at whatever this step is about.
   useEffect(() => {
@@ -156,102 +208,121 @@ export default function Onboarding({
   }
 
   // ── The tour ──────────────────────────────────────────────────────────────
+  //
+  // A stage: the app behind is darkened, the feature being explained is lit
+  // through a hole, and the card sits next to that hole. Clicking the lit
+  // feature opens it and moves the tour on — the tour is a thing you use, not
+  // a thing you watch.
+  const cardStyle = (() => {
+    if (!spot) return undefined;
+    const gap = 20;
+    const cardWidth = 380;
+    const cardHeight = 320;
+    // Beside the hole when there is room, otherwise below it.
+    const right = spot.left + spot.width + gap;
+    const fitsRight = right + cardWidth <= window.innerWidth - 16;
+    const left = fitsRight ? right : Math.max(16, spot.left - cardWidth - gap);
+    let top = spot.top + spot.height / 2 - cardHeight / 2;
+    top = Math.max(16, Math.min(top, window.innerHeight - cardHeight - 16));
+    return { left, top, width: cardWidth };
+  })();
+
+  const Icon = current.icon;
+
   return (
-    <div className="modal-backdrop sw-tour-backdrop">
-      <div className="modal-panel sw-tour-panel" style={{ maxWidth: '560px', textAlign: 'center', position: 'relative' }}>
-
+    <div className="tour-stage" ref={stageRef}>
+      {/* The hole. Its spread shadow darkens everything else on the screen. */}
+      {spot && (
         <button
-          className="btn btn-ghost btn-sm sw-tour-close"
-          onClick={skip}
-          aria-label={isTour ? 'Close the tour' : 'Skip the tour'}
-          title={isTour ? 'Close the tour' : 'Skip the tour'}
-        >
-          {isTour ? 'Close' : 'Skip'}
-        </button>
+          type="button"
+          className="tour-hole"
+          style={{ top: spot.top, left: spot.left, width: spot.width, height: spot.height }}
+          onClick={openFeature}
+          aria-label={current.view ? `Open ${current.title}` : undefined}
+          title={current.view ? 'Click to open it' : undefined}
+        />
+      )}
+      {!spot && (
+        <div className="tour-scrim" onClick={skip} aria-hidden="true" />
+      )}
 
-        <div style={{
-          marginBottom: '1rem',
-          animation: 'pop 0.5s ease both',
-          display: 'inline-block',
-          alignSelf: 'center',
-          pointerEvents: 'none',
-          color: 'var(--accent)',
-        }}>
-          <current.icon size={48} strokeWidth={1.4} />
+      {/* The card. */}
+      <div className="tour-card" style={cardStyle}>
+        <div className="tour-card-top">
+          <span className="tour-count">
+            {step + 1} of {STEPS.length}
+          </span>
+          <button
+            type="button"
+            className="tour-close"
+            onClick={skip}
+            aria-label={isTour ? 'Close the tour' : 'Skip the tour'}
+            title={isTour ? 'Close the tour' : 'Skip the tour'}
+          >
+            {isTour ? 'Close' : 'Skip'}
+          </button>
         </div>
 
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div className="sw-tour-bar" role="presentation">
-            <span className="sw-tour-bar-fill" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
-          </div>
-          <p className="text-xs text-muted" style={{ marginTop: '0.5rem' }}>
-            Step {step + 1} of {STEPS.length}
-          </p>
+        <div className="sw-tour-bar" role="presentation">
+          <span className="sw-tour-bar-fill" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
         </div>
 
-        <h2 className="sw-tour-title" style={{ animation: 'slideUp 0.3s ease both' }}>
-          {current.title}
-        </h2>
-        <p className="sw-tour-body" style={{ animation: 'slideUp 0.3s 0.05s ease both' }}>
-          {current.body}
-        </p>
+        <div className="tour-icon" aria-hidden="true"><Icon size={20} /></div>
 
-        {current.where && (
-          <p className="sw-tour-where" style={{ animation: 'slideUp 0.3s 0.08s ease both' }}>
-            {current.where}
-          </p>
-        )}
-        {current.note && (
-          <p className="sw-tour-note" style={{ animation: 'slideUp 0.3s 0.1s ease both' }}>
-            {current.note}
-          </p>
-        )}
+        <h2 className="sw-tour-title">{current.title}</h2>
+        <p className="sw-tour-body">{current.body}</p>
 
-        <div className="grid" style={{
-          gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-          gap: '0.5rem', margin: '1.25rem 0',
-          animation: 'slideUp 0.3s 0.12s ease both',
-        }}>
+        {current.where && <p className="sw-tour-where">{current.where}</p>}
+        {current.note && <p className="sw-tour-note">{current.note}</p>}
+
+        <div className="tour-chips">
           {current.chips.map(f => (
-            <div
-              key={f.label}
-              className="stat-card"
-              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: '0.5rem', padding: '0.625rem 0.75rem' }}
-            >
-              <f.icon size={16} />
-              <span className="text-xs" style={{ fontWeight: 600, color: 'var(--text-2)', lineHeight: 1.3, textAlign: 'left' }}>
-                {f.label}
-              </span>
-            </div>
+            <span className="tour-chip" key={f.label}>
+              <f.icon size={13} />
+              {f.label}
+            </span>
           ))}
         </div>
 
         <div className="sw-tour-foot">
           <button
+            type="button"
             className="btn btn-ghost btn-sm"
             onClick={back}
             disabled={step === 0}
-            style={{ animation: 'slideUp 0.3s 0.15s ease both' }}
           >
             Back
           </button>
+          {current.view && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={openFeature}
+            >
+              Open it
+            </button>
+          )}
           <button
-            className="btn btn-primary btn-lg"
-            style={{ flex: 1, animation: 'slideUp 0.3s 0.15s ease both' }}
+            type="button"
+            className="btn btn-primary btn-sm"
             onClick={advance}
           >
             {isLast ? (isTour ? 'Finish' : 'Continue') : 'Next'}
+            {!isLast && <IconArrowRight size={13} />}
           </button>
         </div>
 
-        <p className="text-xs text-muted" style={{ marginTop: '0.75rem', animation: 'slideUp 0.3s 0.2s ease both' }}>
-          Press <kbd style={{ padding: '0.1rem 0.4rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>&rarr;</kbd> or <kbd style={{ padding: '0.1rem 0.4rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>Space</kbd> to continue &middot; <kbd style={{ padding: '0.1rem 0.3rem', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', fontFamily: 'inherit', fontSize: '0.8rem' }}>Esc</kbd> to skip
+        <p className="tour-hint">
+          {current.view
+            ? 'Click the lit feature to open it, or press the arrow keys.'
+            : 'Press the arrow keys to move, or Esc to skip.'}
         </p>
 
         {isLast && onLoadStarterPack && (
           <button
+            type="button"
             className="btn btn-ghost btn-sm"
-            style={{ width: '100%', marginTop: '0.75rem', animation: 'slideUp 0.3s 0.25s ease both' }}
+            style={{ width: '100%', marginTop: '0.5rem' }}
             onClick={() => { onLoadStarterPack(); skip(); }}
           >
             <IconSparkles size={15} /> Load exam-prep starter pack

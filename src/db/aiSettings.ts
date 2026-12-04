@@ -2,42 +2,34 @@
  * AI provider + model settings stored in IndexedDB.
  *
  * Keys:
- *   ai-provider  — 'gemini' | 'openai'
- *   ai-api-key   — API key for the selected provider
+ *   ai-provider  — 'gemini'
+ *   ai-api-key   — API key for the provider
  *   ai-model     — model id string
  *   ai-enabled   — '1' when enabled
+ *
+ * There is one provider. The student never sees which one it is, and the
+ * app never names it to them: the assistant is Quill, and Quill is Quill.
  */
 
 import { settingsDB } from './helpers';
 
-export type AIProvider = 'gemini' | 'openai';
+export type AIProvider = 'gemini';
 
 export const PROVIDERS: { id: AIProvider; label: string; getKeyUrl: string; free: string }[] = [
   {
     id:        'gemini',
-    label:     'Google Gemini',
+    label:     'Quill AI',
     getKeyUrl: 'https://aistudio.google.com/app/apikey',
-    free:      'Free tier: Gemini 4 Hydrogen is free to call · rate limits are per project',
-  },
-  {
-    id:        'openai',
-    label:     'OpenAI',
-    getKeyUrl: 'https://platform.openai.com/api-keys',
-    free:      'Pay-as-you-go — ~$0.00015/1K tokens on GPT-4o Mini',
+    free:      'Free tier · rate limits are per project',
   },
 ];
 
 export const MODELS_BY_PROVIDER: Record<AIProvider, { id: string; label: string }[]> = {
   gemini: [
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (newest, free tier)' },
-    { id: 'gemini-2.5-flash',   label: 'Gemini 2.5 Flash (stable, fast)'     },
-    { id: 'gemini-2.5-pro',     label: 'Gemini 2.5 Pro (best)'               },
-    { id: 'gemini-2.0-flash',   label: 'Gemini 2.0 Flash (fast)'            },
-  ],
-  openai: [
-    { id: 'gpt-4o-mini',     label: 'GPT-4o Mini (cheap)'  },
-    { id: 'gpt-4o',          label: 'GPT-4o (best)'        },
-    { id: 'gpt-3.5-turbo',   label: 'GPT-3.5 Turbo'       },
+    { id: 'gemini-4-hydrogen', label: 'Quill Fast (free tier)' },
+    { id: 'gemini-2.5-flash',   label: 'Quill Balanced'        },
+    { id: 'gemini-2.5-pro',     label: 'Quill Best'            },
+    { id: 'gemini-2.0-flash',   label: 'Quill Light'           },
   ],
 };
 

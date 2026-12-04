@@ -76,7 +76,7 @@ export default function TutorDocuments({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') inputRef.current?.click(); }}
-        aria-label="Upload documents for the AI Tutor"
+        aria-label="Upload documents for Quill"
       >
         <span className="sw-tutor-drop-icon"><IconPaperclip size={15} /></span>
         <span className="sw-tutor-drop-title">

@@ -17,7 +17,7 @@ import { apiGet, apiPost, apiPut } from './client';
 import type { Note, Flashcard } from '../types';
 
 export interface ServerAIConfig {
-  provider:             'gemini' | 'openai';
+  provider:             'gemini';
   model:                string;
   enabled:              boolean;
   hasApiKey:            boolean;
@@ -44,7 +44,7 @@ export async function fetchAISettings(): Promise<ServerAIConfig | null> {
 }
 
 export interface SaveAISettingsBody {
-  provider:             'gemini' | 'openai';
+  provider:             'gemini';
   model:                string;
   enabled:              boolean;
   apiKey?:              string;        // optional — only sent when changing the key
@@ -364,3 +364,27 @@ export async function saveFullStudentProfile(profile: StudentProfile & { educati
   return apiPut<StudentProfileResponse>('/api/ai/profile', profile);
 }
 
+/**
+ * Transcribe a recording, for the browsers that cannot hear on their own.
+ *
+ * The audio goes to the server, which sends it to the model and returns the
+ * words. Used by the Quill microphone in the desktop app.
+ */
+export async function transcribeAudio(blob: Blob): Promise<string> {
+  const buf = await blob.arrayBuffer();
+  let binary = '';
+  const bytes = new Uint8Array(buf);
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  const res = await fetch('/api/ai/transcribe', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audio: btoa(binary), mimeType: blob.type || 'audio/webm' }),
+  });
+  if (!res.ok) throw new Error('Could not transcribe the recording.');
+  const data = await res.json();
+  return String(data?.text || '').trim();
+}

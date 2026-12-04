@@ -6,10 +6,10 @@
  * AI Studio API key step by step, validates the key with one tiny provider
  * call, and saves it encrypted on the server.
  *
- * Why a key? The AI Tutor, summaries, flashcards, practice questions and
- * Smart Q&A all run on Gemini. With the student's own key, calls bill to
- * their free Google quota instead of a shared backend key — so AI features
- * are unlocked on any plan (BYOK: bring your own key).
+ * Why a key? Quill, summaries, flashcards, practice questions and Smart Q&A
+ * all need one. With the student's own key, calls bill to their own free
+ * quota instead of a shared backend key — so AI features are unlocked on any
+ * plan (BYOK: bring your own key).
  */
 
 import { useState } from 'react';
@@ -82,9 +82,9 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
     <div className="sw-aikey">
       {/* Why */}
       <p className="sw-aikey-why">
-        Use the <strong>AI Tutor</strong>, note <strong>summaries</strong>,{' '}
+        Use <strong>Quill</strong>, note <strong>summaries</strong>,{' '}
         <strong>flashcards</strong>, <strong>practice questions</strong> and{' '}
-        <strong>Smart Q&A</strong> with your own free Google AI Studio key —
+        <strong>Smart Q&A</strong> with your own free AI Studio key —
         no credit card, and it works on every plan.
       </p>
 
@@ -150,7 +150,7 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
           </div>
           {trimmed && !looksLikeGeminiKey && (
             <p className="text-xs" style={{ color: 'var(--warning)', marginTop: '0.375rem' }}>
-              Gemini keys usually start with <code>AIza</code> and are ~39 characters. Make sure you copied the whole key.
+              AI Studio keys start with <code>AIza</code> and are ~39 characters. Make sure you copied the whole key.
             </p>
           )}
         </div>

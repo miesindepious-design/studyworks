@@ -111,6 +111,10 @@ interface Props {
   pendingDocument?: PendingTutorDocument | null;
   /** Called once the pending document has been taken in. */
   onPendingDocumentConsumed?: () => void;
+  /** A question the student spoke. It is asked as soon as it arrives. */
+  initialQuestion?: string | null;
+  /** Called once the spoken question has been asked. */
+  onInitialQuestionConsumed?: () => void;
 }
 
 type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic';
@@ -273,7 +277,7 @@ function formatTime(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, notes = [], onSaveNote, addDocuments, updateDocument, onSaveFlashcard, pendingDocument, onPendingDocumentConsumed }: Props) {
+export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, notes = [], onSaveNote, addDocuments, updateDocument, onSaveFlashcard, pendingDocument, onPendingDocumentConsumed, initialQuestion, onInitialQuestionConsumed }: Props) {
   const { award } = useProgression();
   // Quiz turns already saved as flashcards, so the button does not offer twice.
   const [savedFlashcardTurns, setSavedFlashcardTurns] = useState<string[]>([]);
@@ -628,7 +632,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     const effectiveTopic = payloadTopic || topic.trim();
     if (!effectiveTopic) { addToast('Enter a topic first.', 'info'); return; }
     if (!unlocked) {
-      addToast('Connect your free AI Studio key in Settings to use the AI Tutor.', 'info');
+      addToast('Connect your free Quill key in Settings to use Quill.', 'info');
       setCurrentView('settings');
       return;
     }
@@ -919,6 +923,16 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
   }, [pendingDocument, addDocuments, onPendingDocumentConsumed, unlocked, runAnalysis, addToast]);
 
   // Keep the refs pointing at the latest callbacks
+  // A question the student spoke. It is asked as soon as it arrives, so the
+  // voice path does not need the student to touch the input box.
+  useEffect(() => {
+    const q = initialQuestion?.trim();
+    if (!q) return;
+    setTopic(q);
+    onInitialQuestionConsumed?.();
+    void send('lesson', q);
+  }, [initialQuestion, onInitialQuestionConsumed, send]);
+
   sendRef.current = send;
   startListeningRef.current = startListening;
 
@@ -1000,7 +1014,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         .slice(0, 400);
 
       const content = [
-        `${model.title} — prepared by the AI Tutor on ${model.generatedAt.toLocaleDateString()}.`,
+        `${model.title} — prepared by Quill on ${model.generatedAt.toLocaleDateString()}.`,
         summary,
         `The full lesson is in the attached ${formatLabel(format)} document (${built.fileName}).`,
       ].filter(Boolean).join('\n\n');
@@ -1498,11 +1512,11 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
      old version was trapped inside the page column and covered half the
      screen. */
   const fullscreenOverlay = (
-    <div className="sw-tutor-fs" role="dialog" aria-modal="true" aria-label="AI Tutor full screen">
+    <div className="sw-tutor-fs" role="dialog" aria-modal="true" aria-label="Quill full screen">
       <div className="sw-tutor-fs-bar">
         <div className="sw-tutor-fs-heading">
           <span className="sw-label">Create</span>
-          <h2>AI Tutor</h2>
+          <h2>Quill</h2>
         </div>
         <button
           type="button"
@@ -1537,7 +1551,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
       <div className="page-header">
         <div>
           <span className="sw-label">Create</span>
-          <h2>AI Tutor</h2>
+          <h2>Quill</h2>
           <p className="text-sm text-muted">
             Ask anything about your coursework and get an explanation at your level — or upload your
             notes and get the important points pulled out for you.

@@ -116,44 +116,7 @@ async function callGeminiOnce(opts: ChatOptions): Promise<string> {
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
-// ── OpenAI ────────────────────────────────────────────────────────────────────
-async function callOpenAIOnce(opts: ChatOptions): Promise<string> {
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method:  'POST',
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${opts.apiKey}`,
-    },
-    body: JSON.stringify({
-      model:       opts.model,
-      messages:    opts.messages,
-      temperature: opts.temperature ?? 0.4,
-      max_tokens:  opts.maxTokens   ?? 1024,
-      ...(opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
-    }),
-  });
-
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const errBody = await res.json();
-      detail = errBody?.error?.message || detail;
-    } catch {}
-    const msg = res.status === 429
-      ? `Rate limit hit. Please wait a moment and try again.`
-      : `OpenAI error ${res.status}: ${detail}`;
-    throw new AIError(res.status, msg, RETRYABLE_STATUSES.has(res.status));
-  }
-
-  const data = await res.json();
-  return data?.choices?.[0]?.message?.content ?? '';
-}
-
 // ── Unified entry point with retry ───────────────────────────────────────────
 export async function chatComplete(opts: ChatOptions): Promise<string> {
-  switch (opts.provider) {
-    case 'gemini': return withRetry(() => callGeminiOnce(opts));
-    case 'openai': return withRetry(() => callOpenAIOnce(opts));
-    default:       throw new AIError(0, `Unknown AI provider: ${opts.provider}`);
-  }
+  return withRetry(() => callGeminiOnce(opts));
 }

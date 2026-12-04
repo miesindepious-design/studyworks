@@ -13,6 +13,8 @@ import PricingView from './components/PricingView';
 import Toast from './components/Toast';
 import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
+import QuillVoiceButton from './components/QuillVoiceButton';
+import { featureLocationAnswer, findFeature, isLocationQuestion } from './utils/featureMap';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
 import LoadingScreen from './components/LoadingScreen';
@@ -163,6 +165,8 @@ export default function App() {
   const [tourOpen, setTourOpen] = useState(false);
   const [tourHighlight, setTourHighlight] = useState<View | undefined>(undefined);
   const [accountTourPending, setAccountTourPending] = useState(false);
+  // A question the student spoke. It is handed to Quill when the tutor opens.
+  const [pendingVoiceQuestion, setPendingVoiceQuestion] = useState<string | null>(null);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
@@ -404,6 +408,36 @@ export default function App() {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const navigateTo  = (view: string) => setCurrentView(view as View);
+
+  /**
+   * What the student said.
+   *
+   * "Where is the study room?" is answered here and now — the app knows
+   * exactly where everything is, so there is no reason to ask a model and
+   * wait. Everything else goes to Quill.
+   */
+  const handleVoiceQuestion = useCallback((text: string) => {
+    const q = text.trim();
+    if (!q) return;
+
+    if (isLocationQuestion(q)) {
+      const feature = findFeature(q);
+      if (feature) {
+        const answer = featureLocationAnswer(feature);
+        addToast(answer, 'info');
+        try {
+          const utterance = new SpeechSynthesisUtterance(answer);
+          window.speechSynthesis.speak(utterance);
+        } catch { /* no speech synthesis here — the toast still says it */ }
+        navigateTo(feature.view);
+        return;
+      }
+    }
+
+    setPendingVoiceQuestion(q);
+    navigateTo('tutor');
+  }, [addToast, navigateTo]);
+
   const tier        = (db.tier as Tier) || 'free';
 
   // ── Lobby referral ─────────────────────────────────────────────────────────
@@ -1112,6 +1146,8 @@ export default function App() {
               }}
               pendingDocument={pendingTutorDoc}
               onPendingDocumentConsumed={() => setPendingTutorDoc(null)}
+              initialQuestion={pendingVoiceQuestion}
+              onInitialQuestionConsumed={() => setPendingVoiceQuestion(null)}
             />
           )}
           {currentView === 'settings' && (
@@ -1184,6 +1220,12 @@ export default function App() {
         </div>
       </AppShell>
 
+      {/* The microphone that opens Quill. */}
+      <QuillVoiceButton
+        onQuestion={handleVoiceQuestion}
+        onOpen={() => navigateTo('tutor')}
+      />
+
       {/* Toasts */}
       <div className="toast-stack">
         {toasts.map(t => <Toast key={t.id} message={t.message} type={t.type} onClose={() => removeToast(t.id)} />)}
@@ -1207,6 +1249,7 @@ export default function App() {
           onLoadStarterPack={db.loadStarterPack}
           onAISaved={ai.reloadConfig}
           onHighlight={setTourHighlight}
+          onNavigate={navigateTo}
         />
       )}
       {tourOpen && (
@@ -1220,6 +1263,7 @@ export default function App() {
           onLoadStarterPack={db.loadStarterPack}
           onAISaved={ai.reloadConfig}
           onHighlight={setTourHighlight}
+          onNavigate={navigateTo}
         />
       )}
       {showShortcuts      && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}

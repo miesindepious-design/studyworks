@@ -15,6 +15,7 @@ import { practiceRouter } from './routes/practice.js';
 import { searchRouter } from './routes/search.js';
 import { syncRouter } from './routes/sync.js';
 import { stripeRouter } from './routes/stripe.js';
+import { paystackRouter } from './routes/paystack.js';
 import { aiRouter } from './routes/ai.js';
 import { attachmentsRouter } from './routes/attachments.js';
 import { streakRouter } from './routes/streak.js';
@@ -67,6 +68,7 @@ app.route('/api/practice',  practiceRouter);
 app.route('/api/search',    searchRouter);
 app.route('/api/sync',      syncRouter);
 app.route('/api/stripe',    stripeRouter);
+app.route('/api/paystack',  paystackRouter);
 app.route('/api/ai',        aiRouter);
 app.route('/api/attachments', attachmentsRouter);
 
