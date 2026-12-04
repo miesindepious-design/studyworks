@@ -77,13 +77,13 @@ const ROADMAP = [
     phase: 'Phase 1',
     subtitle: 'While in school · 0–6 months',
     color: 'var(--accent)',
-    items: ['All current features shipped', 'Target: 50 paying users', '~$250 / mo MRR', 'Reddit, campus clubs, word of mouth'],
+    items: ['All current features shipped', 'Target: 50 paying users', '~₦380,000 / mo MRR', 'Reddit, campus clubs, word of mouth'],
   },
   {
     phase: 'Phase 2',
     subtitle: 'Post-graduation · 6–24 months',
     color: 'var(--accent-2)',
-    items: ['Browser extension', 'Mobile app (iOS & Android)', 'Notion, Google Drive, Twitter integrations', 'Target: 200–500 users', '$1,600–6,000 MRR'],
+    items: ['Browser extension', 'Mobile app (iOS & Android)', 'Notion, Google Drive, Twitter integrations', 'Target: 200–500 users', '₦2.4m–9m MRR'],
   },
 ];
 
