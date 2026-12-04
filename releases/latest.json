@@ -1,11 +1,11 @@
 {
-  "version": "0.2.18",
-  "notes": "The pricing notes are in naira as well — no dollar amounts left on the page.",
-  "pub_date": "2026-12-04T19:55:00.000Z",
+  "version": "0.2.19",
+  "notes": "The voice is always on now. Say hey Quill to open the assistant — it drives the app, opens pages, runs tasks and tells you where things are. Say tutor Quill and the tutor starts listening, and it can cut in mid-answer. The tutor is now a proper conversation with documents you can work through together, and making notes from a document is its own feature: the Note maker.",
+  "pub_date": "2026-12-05T00:40:00.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzFiWW1mOFlhZEhDbFpDVThtY1FkYklZRU5jcUxRZ3oraTMwM0lNNmdXdUM2V3o3Y3BNZkF5NzBIRUJsdVEzRFRRaC9MNG85eGRrSTIwSE4rd0dKVXc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDIxMzg0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMThfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xOAorSEdSaytDZFhITEgvTmpLZm9zY3FZTTd4SUhqMWc2b2R2ai9QeHhVOGVDYWFIcGM2YTFkK01obFppcTUxYm9XeEljOTkrc0JSU3ZvRWhCM09HT1NBZz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.18/StudyWorks_0.2.18_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLytxRzZTUmx5dk1UT1NsNGs4YVQ4WWtQYU1Ga0YvQTlrakxzRStGTXdoWnc3dmw4bGZPaFlVbnBQbEU3bEJwbjA4QmFaUmlrc3Z2TVlsRS9tYUM5MEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDI2Njc0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xOQpDL3lwVHFkYVhSQUJSYXo4ZmxOaDBtRlZxRG1seTFveVF3UFNEckZnVUxSR1hZMllkV2gyaTR2b0tSSGJqaE5ENVBuREdpQVVtd2xaWVRsM09PZ2dDZz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.19/StudyWorks_0.2.19_x64-setup.exe"
     }
   }
 }
