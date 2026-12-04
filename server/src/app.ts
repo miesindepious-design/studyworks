@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.16',
-    notes: 'The welcome tour now points at the sidebar entry it is talking about, and the entry is actually visible: the sidebar stays clear above the tour backdrop, and the entry is filled in rather than only ringed.',
-    pub_date: '2026-12-04T00:10:00.000Z',
+    version: '0.2.17',
+    notes: 'The welcome tour is interactive now: the screen goes dark, the feature being explained lights up through a hole in the darkness, and you can click it to open it. The assistant is called Quill, and it never names the model or the company behind it. A microphone in the corner opens Quill — say hey Quill to wake it while the app is open, and ask it where anything is. Payments are now in naira through Paystack: card, bank transfer or USSD.',
+    pub_date: '2026-12-04T19:30:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzBTR1JpRnh1R3JjZFZORGFvV0JxRjBadHVVWDFuY3oyTklCYTljZ01RNUg4b3NaUmN4amdPQ2VvcmxSdXl6a3MxelNHazZxeFBxSlUrRTIxS3RTUEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MzQwMDk5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xNgpXSWNuUXVKLzZsYVRSTWR5MVdkSVY0ZVlvazdmeko3cFVXNjA0NHJPT3E4b2JkbnNEeEswNUVLNkVUbXZyeDFCT2FkUWNwV1cvRlJyMnU5S29kdEJDUT09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.16/StudyWorks_0.2.16_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzlRMU5NTVh2Mi9KdHhzSGRKK1JQVkZJN3pSY01YdHVOQWdoRVdMcFpQcE5FUGxpT3dBTFRrdVIyRnNqWjRTRUJUWDhwMEZUNDhpRkk0TXNuS2RpWXdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDE5Mzg4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xNwpjakdoQUlLbnZ2ZXJjVkxUZFI5djFhQUN6TkZkd1NGM0NnditwOWgvazlBUzRPckRRNkVWZ1VVaHJOdnBiT3NMV1RSWm8rUkI4SzlpbGpqVUFVNXFBdz09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.17/StudyWorks_0.2.17_x64-setup.exe',
       },
     },
   });
