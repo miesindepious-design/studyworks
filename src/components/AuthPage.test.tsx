@@ -21,6 +21,7 @@ const { authMock, welcomeMock, aiMock } = vi.hoisted(() => ({
     signIn: vi.fn(),
     signUp: vi.fn(),
     forgotPassword: vi.fn(),
+    resetPassword: vi.fn().mockResolvedValue(undefined),
     signInWithGoogle: vi.fn(),
   },
   welcomeMock: {
@@ -80,13 +81,13 @@ async function click(container: HTMLElement, label: string) {
   await flush();
 }
 
-async function mount() {
+async function mount(resetToken?: string | null) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
 
   await act(async () => {
-    root.render(createElement(AuthPage, { onAuth: vi.fn() }));
+    root.render(createElement(AuthPage, { onAuth: vi.fn(), resetToken }));
   });
   await flush();
 
@@ -99,6 +100,21 @@ beforeEach(() => {
   authMock.signUp.mockResolvedValue({
     user: { id: 'u1', email: 'student@example.com', name: 'Ada' },
     token: 't',
+  });
+});
+
+describe('password recovery', () => {
+  it('uses the email link token to set a new password', async () => {
+    const { container, root } = await mount('reset-token-123');
+    const passwords = container.querySelectorAll('input[type="password"]');
+    expect(passwords).toHaveLength(2);
+    setValue(passwords[0] as HTMLInputElement, 'NewStudyworks123');
+    setValue(passwords[1] as HTMLInputElement, 'NewStudyworks123');
+    await flush();
+    await click(container, 'Update password');
+    expect(authMock.resetPassword).toHaveBeenCalledWith('reset-token-123', 'NewStudyworks123');
+    expect(container.textContent).toContain('Password updated');
+    await act(async () => root.unmount());
   });
 });
 

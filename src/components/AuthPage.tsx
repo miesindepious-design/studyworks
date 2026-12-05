@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect } from 'react';
-import { signIn, signUp, forgotPassword, signInWithGoogle } from '../api/auth';
+import { signIn, signUp, forgotPassword, resetPassword, signInWithGoogle } from '../api/auth';
 import { requestWelcomeTour } from '../lib/welcomeTour';
 import type { AuthUser } from '../api/auth';
 import { saveStudentProfile } from '../api/ai';
@@ -17,7 +17,7 @@ import {
 } from '../config/studentProfile';
 
 import { IconBulb, IconCap, IconCheck, IconClose, IconEye, IconEyeOff, IconGift, IconLink, IconLock, IconNotes, IconVideo } from '../components/icons';
-type AuthMode = 'signin' | 'signup' | 'forgot';
+type AuthMode = 'signin' | 'signup' | 'forgot' | 'reset';
 
 function passwordStrength(pw: string): { score: number; label: string; color: string } {
   if (!pw) return { score: 0, label: '', color: 'transparent' };
@@ -37,13 +37,16 @@ interface AuthPageProps {
   onAuth: (user: AuthUser) => void;
   /** Why the desktop sign-in handoff failed, shown on this screen. */
   desktopAuthError?: string | null;
+  /** Token from a password-reset email. Its presence opens the reset form. */
+  resetToken?: string | null;
 }
 
-export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
-  const [mode,  setMode]  = useState<AuthMode>('signin');
+export default function AuthPage({ onAuth, desktopAuthError, resetToken }: AuthPageProps) {
+  const [mode,  setMode]  = useState<AuthMode>(resetToken !== undefined ? 'reset' : 'signin');
   const isSignin = mode === 'signin';
   const isSignup = mode === 'signup';
   const isForgot = mode === 'forgot';
+  const isReset = mode === 'reset';
   const [name,  setName]  = useState('');
   const [email, setEmail] = useState('');
   const [pass,  setPass]  = useState('');
@@ -125,6 +128,30 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
     setLoading(true);
 
     try {
+      if (mode === 'reset') {
+        if (!resetToken) {
+          setError('This reset link is missing its token. Request a new password reset link.');
+          setLoading(false); return;
+        }
+        if (pass.length < 8) {
+          setError('Your new password must be at least 8 characters long.');
+          setLoading(false); return;
+        }
+        if (pass !== confirmPass) {
+          setError('Passwords do not match. Please re-type your new password.');
+          setLoading(false); return;
+        }
+        await resetPassword(resetToken, pass);
+        setPass(''); setConfirmPass('');
+        setMode('signin');
+        setSuccess('Password updated. Sign in with your new password.');
+        // The token is single-use; do not leave it in the address bar.
+        if (window.location.pathname === '/reset-password') {
+          window.history.replaceState({}, '', '/');
+        }
+        return;
+      }
+
       if (mode === 'signup') {
         if (pass !== confirmPass) {
           setError('Passwords do not match. Please re-type your password carefully.');
@@ -251,6 +278,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
             {mode === 'signin'  && 'Sign in to your account'}
             {mode === 'signup'  && 'Create your free account'}
             {mode === 'forgot'  && 'Reset your password'}
+            {mode === 'reset'   && 'Choose a new password'}
           </p>
         </div>
 
@@ -286,7 +314,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
           )}
 
           {/* Google sign-in — hidden on forgot-password screen */}
-          {mode !== 'forgot' && (
+          {!isForgot && !isReset && (
             <>
               <button
                 type="button"
@@ -431,21 +459,23 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
               </>
             )}
 
-            {/* Email */}
-            <div className="form-group">
-              <label className="form-label">Email address</label>
-              <input
-                type="email" className="input" placeholder="you@example.com"
-                value={email} onChange={e => setEmail(e.target.value)} required
-                autoComplete={mode === 'signup' ? 'email' : 'username'}
-              />
-            </div>
+            {/* Email — a reset link proves who the student is already. */}
+            {!isReset && (
+              <div className="form-group">
+                <label className="form-label">Email address</label>
+                <input
+                  type="email" className="input" placeholder="you@example.com"
+                  value={email} onChange={e => setEmail(e.target.value)} required
+                  autoComplete={mode === 'signup' ? 'email' : 'username'}
+                />
+              </div>
+            )}
 
             {/* Password */}
             {!isForgot && (
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className="form-label">Password</label>
+                  <label className="form-label">{isReset ? 'New password' : 'Password'}</label>
                   {isSignin && (
                     <button type="button" className="btn btn-ghost btn-xs" onClick={() => switchMode('forgot')} style={{ color: 'var(--accent)', padding: 0 }}>
                       Forgot password?
@@ -455,10 +485,10 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                 <div style={{ position: 'relative' }}>
                   <input
                     type={showPass ? 'text' : 'password'} className="input"
-                    placeholder={isSignup ? 'Minimum 8 characters' : 'Your password'}
+                    placeholder={isSignup || isReset ? 'Minimum 8 characters' : 'Your password'}
                     value={pass} onChange={e => setPass(e.target.value)} required
-                    autoComplete={isSignup ? 'new-password' : 'current-password'}
-                    minLength={isSignup ? 8 : undefined}
+                    autoComplete={isSignup || isReset ? 'new-password' : 'current-password'}
+                    minLength={isSignup || isReset ? 8 : undefined}
                     style={{ paddingRight: '2.75rem' }}
                   />
                   <button
@@ -491,8 +521,8 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
               </div>
             )}
 
-            {/* Confirm password — signup only */}
-            {isSignup && (
+            {/* Confirm password — signup and password reset */}
+            {(isSignup || isReset) && (
               <div className="form-group">
                 <label className="form-label">Confirm password</label>
                 <div style={{ position: 'relative' }}>
@@ -543,12 +573,13 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
                 ? 'Please wait…'
                 : mode === 'signin' ? 'Sign In'
                 : mode === 'signup' ? 'Create Account'
+                : mode === 'reset' ? 'Update password'
                 : 'Send Reset Link'}
             </button>
           </form>
 
           {/* Sign-in ⇄ Sign-up toggle */}
-          {!isForgot && (
+          {!isForgot && !isReset && (
             <p className="text-sm" style={{ textAlign: 'center', marginTop: '1.25rem', color: 'var(--text-2)' }}>
               {isSignin ? (
                 <>Don't have an account?{' '}
@@ -566,15 +597,15 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
             </p>
           )}
 
-          {/* Forgot → back to sign in */}
-          {isForgot && (
+          {/* Forgot or reset → back to sign in */}
+          {(isForgot || isReset) && (
             <button className="btn btn-ghost btn-sm" onClick={() => switchMode('signin')} style={{ width: '100%', marginTop: '1rem', color: 'var(--text-2)' }}>
               ← Back to Sign In
             </button>
           )}
 
           {/* Social proof / trust indicators */}
-          {!isForgot && (
+          {!isForgot && !isReset && (
             <div className="card" style={{
               marginTop: '1.5rem', padding: '0.875rem 1rem',
               background: 'var(--surface-2)', border: '1px solid var(--border)',

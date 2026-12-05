@@ -124,6 +124,14 @@ const isDesktopAuthPage =
   typeof window !== 'undefined' &&
   window.location.pathname.replace(/\/+$/, '') === '/desktop-auth';
 
+// A reset email lands here with a single-use token. Undefined means this is
+// not a reset link; null means the link is missing its token.
+const passwordResetToken =
+  typeof window !== 'undefined' &&
+  window.location.pathname.replace(/\/+$/, '') === '/reset-password'
+    ? new URLSearchParams(window.location.search).get('token')
+    : undefined;
+
 export default function App() {
   // ── Session ───────────────────────────────────────────────────────────────
   const session = useSession();
@@ -885,7 +893,7 @@ export default function App() {
   if (isDesktopAuthPage) return <DesktopAuthView />;
 
   if (session.status === 'unauthenticated') {
-    return <AuthPage onAuth={user => { session.setUser(user); }} desktopAuthError={desktopAuthError} />;
+    return <AuthPage onAuth={user => { session.setUser(user); }} desktopAuthError={desktopAuthError} resetToken={passwordResetToken} />;
   }
 
   // ── Render ────────────────────────────────────────────────────────────────
