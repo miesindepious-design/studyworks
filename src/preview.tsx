@@ -598,7 +598,7 @@ function Preview() {
         <MultiplayerQuiz db={mockDb} userId="u1" userName="Alex Morgan" {...shared} />
       );
       case 'pricing': return (
-        <PricingView currentTier="pro" onDowngrade={noop} onCheckoutResult={noop} addToast={noop} />
+        <PricingView currentTier="pro" onCheckoutResult={noop} addToast={noop} />
       );
       case 'admin': return <AdminDashboard adminEmail="alex@studyworks.app" addToast={noop} />;
       case 'onboarding': return <OnboardingPreview />;

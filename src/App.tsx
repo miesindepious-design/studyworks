@@ -30,7 +30,6 @@ import LobbyView from './components/LobbyView';
 import AuthPage from './components/AuthPage';
 import DesktopAuthView from './components/DesktopAuthView';
 import { startDesktopAuth, completeDesktopSignIn } from './lib/desktopAuth';
-import ConfirmModal from './components/ConfirmModal';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useShortcutOverrides } from './hooks/useShortcuts';
 import { SHORTCUT_BY_ID, isShortcutCaptureActive, matchesCombo, resolveCombo } from './config/shortcuts';
@@ -694,22 +693,6 @@ export default function App() {
   // onboarding and never worked for a normal signed-in user.
   useKeyboardShortcuts(shortcutMap, db.onboardingDone && db.status === 'ready');
 
-  // ── Tier management ───────────────────────────────────────────────────────
-  // Upgrades are now real Stripe flows triggered inside PricingView. The
-  // only thing App-level tier logic handles is the free-tier downgrade
-  // (a local IDB flag flip) and the post-Stripe sync re-pull above.
-  const [downgradeModal, setDowngradeModal] = useState(false);
-
-  const handleDowngradeRequest = () => {
-    if (totalItems > 50) { addToast('You have more than 50 items. Delete some first.', 'error'); return; }
-    setDowngradeModal(true);
-  };
-  const handleDowngradeConfirm = () => {
-    db.setTier('free');
-    addToast('Downgraded to Free plan', 'info');
-    setDowngradeModal(false);
-  };
-
   // ── Import / Export ───────────────────────────────────────────────────────
   const handleImportFile = (file: File) => {
     if (tier !== 'pro' && trialDaysLeft <= 0) { addToast('Import is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
@@ -1085,7 +1068,6 @@ export default function App() {
           {currentView === 'pricing' && (
             <PricingView
               currentTier={tier}
-              onDowngrade={handleDowngradeRequest}
               onCheckoutResult={handleCheckoutResult}
               addToast={addToast}
             />
@@ -1312,17 +1294,6 @@ export default function App() {
       )}
       {showShortcuts      && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
 
-      {downgradeModal && (
-        <ConfirmModal
-          title="Downgrade to Free?"
-          description="You'll lose access to Pro features. Your data will be kept; items beyond the 50-item free limit will be hidden until you delete some."
-          confirmLabel="Downgrade"
-          cancelLabel="Stay on Pro"
-          danger
-          onConfirm={handleDowngradeConfirm}
-          onCancel={() => setDowngradeModal(false)}
-        />
-      )}
 
       {/* Command palette */}
       <CommandPalette

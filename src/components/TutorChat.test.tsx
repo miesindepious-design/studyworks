@@ -7,7 +7,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
 import TutorChat from './TutorChat';
-import { serverTutor } from '../api/ai';
+import { serverTutor, type TutorResponse } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
 
 vi.mock('../api/ai', () => ({
@@ -101,6 +101,44 @@ describe("Quill's agent workspace", () => {
 
     await click(container, 'Remove biology.txt');
     expect(container.querySelector('.sw-chat-attachment')).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it('ignores an answer that arrives after Stop', async () => {
+    let finish!: (value: TutorResponse) => void;
+    vi.mocked(serverTutor).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { container, root } = await mount();
+    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(textarea, 'Explain osmosis');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(container, 'Send message');
+    await click(container, 'Stop');
+    finish({ response: 'This answer should be ignored', sources: [], topic: 'Explain osmosis', mode: 'chat', educationLevel: null });
+    await flush();
+    expect(container.textContent).not.toContain('This answer should be ignored');
+    await act(async () => root.unmount());
+  });
+
+  it('does not let an old request write into a new conversation', async () => {
+    let finish!: (value: TutorResponse) => void;
+    vi.mocked(serverTutor).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const { container, root } = await mount();
+    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(textarea, 'Explain osmosis');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(container, 'Send message');
+    await click(container, 'Stop');
+    await click(container, 'New conversation');
+    finish({ response: 'This answer belongs to the old conversation', sources: [], topic: 'Explain osmosis', mode: 'chat', educationLevel: null });
+    await flush();
+    expect(container.querySelector('.sw-chat-welcome')).toBeTruthy();
+    expect(container.textContent).not.toContain('This answer belongs to the old conversation');
     await act(async () => root.unmount());
   });
 

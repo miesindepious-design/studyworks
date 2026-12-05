@@ -19,7 +19,6 @@ type UserType = 'student' | 'regular';
 
 interface PricingViewProps {
   currentTier: Tier;
-  onDowngrade: () => void;          // free-tier downgrade is local-only
   onCheckoutResult: (result: 'success' | 'cancel') => void;
   addToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -87,7 +86,7 @@ const ROADMAP = [
   },
 ];
 
-export default function PricingView({ currentTier, onDowngrade, onCheckoutResult, addToast }: PricingViewProps) {
+export default function PricingView({ currentTier, onCheckoutResult, addToast }: PricingViewProps) {
   const [billing, setBilling]   = useState<Billing>('monthly');
   const [userType, setUserType] = useState<UserType>('student');
   const [checkoutLoading, setCheckoutLoading] = useState(false);
@@ -111,6 +110,14 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
       )
     : '—';
   const priceSub = billing === 'monthly' ? '/month' : '/year';
+
+  // The saving is purchase information, so derive it from the prices that
+  // came back from the server rather than advertising a fixed percentage.
+  const monthlyForAudience = userType === 'student' ? prices?.studentMonthly : prices?.monthly;
+  const yearlyForAudience = userType === 'student' ? prices?.studentYearly : prices?.yearly;
+  const yearlyDiscount = monthlyForAudience && yearlyForAudience
+    ? Math.max(0, Math.round((1 - yearlyForAudience / (monthlyForAudience * 12)) * 100))
+    : 0;
 
   const handleUpgrade = async () => {
     if (!prices) {
@@ -155,7 +162,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
               className={`sw-tab${billing === b ? ' active' : ''}`}
               onClick={() => setBilling(b)}
             >
-              {b === 'monthly' ? 'Monthly' : <>Yearly <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.75rem' }}>−52%</span></>}
+              {b === 'monthly' ? 'Monthly' : <>Yearly {yearlyDiscount > 0 && <span style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.75rem' }}>−{yearlyDiscount}%</span>}</>}
             </button>
           ))}
         </div>
@@ -196,7 +203,9 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
           {currentTier === 'free' ? (
             <button className="btn btn-secondary w-full" style={{ width: '100%' }} disabled>Current Plan</button>
           ) : (
-            <button className="btn btn-secondary" style={{ width: '100%' }} onClick={onDowngrade}>Downgrade to Free</button>
+            <p className="text-sm text-muted" style={{ margin: 0 }}>
+              Pro is active on your account. Billing is handled by your payment provider.
+            </p>
           )}
         </div>
 
@@ -235,7 +244,7 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
             <span style={{ fontSize: '2.5rem', fontWeight: 900 }}>{price}</span>
             <span className="text-muted">{priceSub}</span>
           </div>
-          {billing === 'yearly' && <p style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.8125rem', marginBottom: '1.25rem' }}><IconParty size={15} />Save 52% vs monthly</p>}
+          {billing === 'yearly' && yearlyDiscount > 0 && <p style={{ color: 'var(--success)', fontWeight: 700, fontSize: '0.8125rem', marginBottom: '1.25rem' }}><IconParty size={15} />Save {yearlyDiscount}% vs monthly</p>}
 
           <p className="text-xs" style={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-3)', marginBottom: '0.75rem' }}>Everything in Free, plus</p>
           <ul style={{ listStyle: 'none', padding: 0, marginBottom: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

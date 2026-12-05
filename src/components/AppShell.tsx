@@ -140,17 +140,19 @@ export default function AppShell(props: AppShellProps) {
             <div className="sw-pro-card-top">
               <span className="sw-pro-card-icon"><IconCrown size={12} strokeWidth={2} /></span>
               <span className="sw-pro-card-tier">
-                {trialDaysLeft > 0 ? `Pro trial · ${trialDaysLeft}d left` : 'Pro plan'}
+                {tier === 'pro' ? 'Pro plan' : trialDaysLeft > 0 ? `Pro trial · ${trialDaysLeft}d left` : 'Free plan'}
               </span>
               <span className="sw-pro-card-pip" aria-hidden="true" />
             </div>
             <p className="sw-pro-card-copy">
-              {trialDaysLeft > 0
-                ? `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your free Pro trial.`
-                : 'You are on the Pro plan.'}
+              {tier === 'pro'
+                ? 'You are on the Pro plan.'
+                : trialDaysLeft > 0
+                  ? `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your free Pro trial.`
+                  : 'Upgrade for unlimited items and AI study tools.'}
             </p>
             <button type="button" className="sw-pro-card-link" onClick={onOpenPricing}>
-              Manage subscription <IconChevronRight size={11} strokeWidth={2.2} />
+              {tier === 'pro' ? 'Manage subscription' : 'See plans'} <IconChevronRight size={11} strokeWidth={2.2} />
             </button>
           </div>
 

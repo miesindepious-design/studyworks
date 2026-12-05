@@ -81,6 +81,9 @@ export default function TutorChat({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<Message[]>([]);
   historyRef.current = messages;
+  // A stopped or replaced conversation must not accept a late response.
+  const generationRef = useRef(0);
+  const mountedRef = useRef(true);
   const unlocked = aiUnlocked ?? tier === 'pro';
   const hasConversation = messages.length > 0;
 
@@ -88,6 +91,17 @@ export default function TutorChat({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; generationRef.current += 1; };
+  }, []);
+
+  const cancelPending = useCallback(() => {
+    generationRef.current += 1;
+    try { window.speechSynthesis.cancel(); } catch {}
+    setBusy(false);
+  }, []);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -117,6 +131,7 @@ export default function TutorChat({
       addToast('Let your document finish reading before you ask about it.', 'info');
       return;
     }
+    const generation = ++generationRef.current;
     const mine: Message = { id: `m${Date.now()}`, role: 'you', text: ask };
     setMessages(prev => [...prev, mine]);
     setInput('');
@@ -132,11 +147,14 @@ export default function TutorChat({
           .map(m => ({ role: m.role === 'you' ? 'user' : 'assistant', content: m.text })),
         documents: context,
       });
+      if (generation !== generationRef.current || !mountedRef.current) return;
       setMessages(prev => [...prev, { id: `m${Date.now()}q`, role: 'quill', text: res.response }]);
     } catch (err: any) {
-      addToast(err?.message || 'Quill could not answer that.', 'error');
+      if (generation === generationRef.current && mountedRef.current) {
+        addToast(err?.message || 'Quill could not answer that.', 'error');
+      }
     } finally {
-      setBusy(false);
+      if (generation === generationRef.current && mountedRef.current) setBusy(false);
     }
   }, [addToast, busy, docs, level, setCurrentView, unlocked]);
 
@@ -150,9 +168,8 @@ export default function TutorChat({
 
   useEffect(() => {
     if (!interruptSignal) return;
-    try { window.speechSynthesis.cancel(); } catch {}
-    setBusy(false);
-  }, [interruptSignal]);
+    cancelPending();
+  }, [interruptSignal, cancelPending]);
 
   const onFiles = useCallback(async (incoming: File[]) => {
     if (!unlocked) {
@@ -197,9 +214,9 @@ export default function TutorChat({
   }, [addDocuments, addToast, docs.length, setCurrentView, unlocked]);
 
   const newConversation = useCallback(() => {
-    try { window.speechSynthesis.cancel(); } catch {}
-    setMessages([]); setDocs([]); setInput(''); setBusy(false);
-  }, []);
+    cancelPending();
+    setMessages([]); setDocs([]); setInput('');
+  }, [cancelPending]);
 
   const usePrompt = useCallback((prompt: string) => {
     setInput(prompt);
@@ -288,8 +305,7 @@ export default function TutorChat({
         </div>
         <div className="sw-chat-head-actions">
           {busy && (
-            <button type="button" className="sw-chat-stop"
-              onClick={() => { try { window.speechSynthesis.cancel(); } catch {} setBusy(false); }}>
+            <button type="button" className="sw-chat-stop" onClick={cancelPending}>
               <span className="sw-chat-stop-square" /> Stop
             </button>
           )}
