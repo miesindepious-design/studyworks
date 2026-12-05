@@ -35,7 +35,7 @@ interface Props {
   disabledReason?: string;
 }
 
-const ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,image/*';
+export const TUTOR_DOCUMENT_ACCEPT = '.pdf,.docx,.pptx,.txt,.md,.csv,.json,.html,.htm,image/*';
 
 const KIND_ICON: Record<string, IconComponent> = {
   pdf: IconFile, docx: IconBook, pptx: IconGrid, image: IconImage,
@@ -91,7 +91,7 @@ export default function TutorDocuments({
           ref={inputRef}
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={TUTOR_DOCUMENT_ACCEPT}
           className="sw-tutor-file-input"
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);

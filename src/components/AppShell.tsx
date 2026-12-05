@@ -267,7 +267,7 @@ export default function AppShell(props: AppShellProps) {
           </div>
         </header>
 
-        <main className="sw-content">{children}</main>
+        <main className={`sw-content${currentView === 'tutor' ? ' sw-content-agent' : ''}`}>{children}</main>
       </div>
     </div>
   );

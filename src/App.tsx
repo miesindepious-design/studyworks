@@ -986,11 +986,11 @@ export default function App() {
       >
 
         {/* Pages — keyed wrapper animates on view switch */}
-        <div className="page-content view-enter" key={currentView}>
+        <div className={`page-content view-enter${currentView === 'tutor' ? ' page-content-agent' : ''}`} key={currentView}>
           {/* Notification permission nudge — shows once until granted or
               dismissed. Hidden on Settings, which owns a full Notifications
               card, so the two don't compete. */}
-          {notif.supported && notif.permission === 'default' && currentView !== 'settings' && (
+          {notif.supported && notif.permission === 'default' && currentView !== 'settings' && currentView !== 'tutor' && (
             <NotifBanner onEnable={async () => {
               const result = await notif.request();
               if (result === 'granted') addToast('Reminders enabled! You\'ll get notified when items are due.', 'success');

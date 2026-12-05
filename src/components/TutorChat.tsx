@@ -1,20 +1,13 @@
 /**
- * TutorChat — the conversation with Quill.
- *
- * This is the tutor as an agent you talk to, not a form that writes a
- * document:
- *   - a conversation that keeps its thread;
- *   - documents the student can attach to work on together;
- *   - and a voice that listens when the student says "tutor Quill", so a
- *     reply can interrupt an answer that is still being spoken.
- *
- * Making notes from a document is a different feature now — the Note
- * maker (src/components/TutorView.tsx) does that.
+ * TutorChat — Quill's full-screen agent workspace.
+ * Documents attach through the composer; the Note maker keeps its own panel.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-import { IconBot, IconClose, IconPaperclip, IconSend, IconSpinner } from './icons';
-import TutorDocuments, { type AttachedDoc } from './TutorDocuments';
+import {
+  IconBook, IconClose, IconFile, IconNotes, IconPlus,
+  IconSend, IconSparkles, IconSpinner,
+} from './icons';
+import { formatBytes, TUTOR_DOCUMENT_ACCEPT, type AttachedDoc } from './TutorDocuments';
 import { serverTutor } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
 
@@ -23,25 +16,16 @@ interface Props {
   aiUnlocked?: boolean;
   addToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   setCurrentView: (view: any) => void;
-  /** A question the student spoke. It is asked as soon as it arrives. */
   pendingQuestion?: string | null;
-  /** Called once the spoken question has been asked. */
   onPendingQuestionConsumed?: () => void;
-  /** Bumped when the student interrupts with "tutor Quill". */
   interruptSignal?: number;
-  /** The student's level, so Quill pitches itself. */
   level?: string | null;
-  /** Save uploaded files into the document library under Notes. */
   addDocuments?: (docs: any[]) => void;
 }
-
-interface Message {
-  id: string;
-  role: 'you' | 'quill';
-  text: string;
-}
+interface Message { id: string; role: 'you' | 'quill'; text: string; }
 
 const MAX_DOC_BYTES = 40 * 1024 * 1024;
+const MAX_DOCS = 10;
 
 export default function TutorChat({
   tier, aiUnlocked, addToast, setCurrentView,
@@ -51,18 +35,35 @@ export default function TutorChat({
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [docs, setDocs] = useState<AttachedDoc[]>([]);
+  const [dragging, setDragging] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<Message[]>([]);
   historyRef.current = messages;
-
   const unlocked = aiUnlocked ?? tier === 'pro';
+  const hasConversation = messages.length > 0;
 
-  // Keep the newest message in view.
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy]);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = '0px';
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [input, hasConversation]);
+
+  const openFilePicker = useCallback(() => {
+    if (!unlocked) {
+      addToast('Connect your free Quill key in Settings to work with files.', 'info');
+      setCurrentView('settings');
+      return;
+    }
+    fileRef.current?.click();
+  }, [addToast, setCurrentView, unlocked]);
 
   const send = useCallback(async (text: string) => {
     const ask = text.trim();
@@ -72,24 +73,22 @@ export default function TutorChat({
       setCurrentView('settings');
       return;
     }
-
+    if (docs.some(d => d.status === 'reading')) {
+      addToast('Let your document finish reading before you ask about it.', 'info');
+      return;
+    }
     const mine: Message = { id: `m${Date.now()}`, role: 'you', text: ask };
     setMessages(prev => [...prev, mine]);
     setInput('');
     setBusy(true);
-
-    // The documents the student attached are the tutor's context.
-    const context = docs
-      .filter(d => d.status === 'ready' && d.text)
+    const context = docs.filter(d => d.status === 'ready' && d.text)
       .map(d => ({ name: d.name, text: d.text }));
-
     try {
       const res = await serverTutor({
         topic: ask,
         mode: 'chat',
         educationLevel: level ?? null,
-        history: historyRef.current
-          .filter(m => m.id !== mine.id)
+        history: historyRef.current.filter(m => m.id !== mine.id)
           .map(m => ({ role: m.role === 'you' ? 'user' : 'assistant', content: m.text })),
         documents: context,
       });
@@ -101,7 +100,6 @@ export default function TutorChat({
     }
   }, [addToast, busy, docs, level, setCurrentView, unlocked]);
 
-  // A question the student spoke arrives here.
   useEffect(() => {
     const q = pendingQuestion?.trim();
     if (!q) return;
@@ -110,47 +108,41 @@ export default function TutorChat({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingQuestion]);
 
-  // "tutor Quill" during an answer: stop it and listen.
   useEffect(() => {
     if (!interruptSignal) return;
-    // The reply already arrived by the time the signal lands, so all that
-    // is left is to make sure nothing is still speaking.
     try { window.speechSynthesis.cancel(); } catch {}
     setBusy(false);
   }, [interruptSignal]);
 
-  const onFiles = useCallback(async (files: File[]) => {
+  const onFiles = useCallback(async (incoming: File[]) => {
     if (!unlocked) {
       addToast('Connect your free Quill key in Settings to work with files.', 'info');
       setCurrentView('settings');
       return;
     }
+    if (!incoming.length) return;
+    const room = Math.max(0, MAX_DOCS - docs.length);
+    const files = incoming.slice(0, room);
+    if (files.length < incoming.length) addToast(`Quill can work with up to ${MAX_DOCS} files at once.`, 'info');
+    if (!files.length) return;
     const slots: AttachedDoc[] = files.map((file, i) => ({
-      id: `d${Date.now()}_${i}`,
-      name: file.name,
-      size: file.size,
-      text: '',
-      truncated: false,
-      status: 'reading' as const,
+      id: `d${Date.now()}_${i}`, name: file.name, size: file.size,
+      text: '', truncated: false, status: 'reading' as const,
     }));
     setDocs(prev => [...prev, ...slots]);
-
     const saved: any[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const slot = slots[i];
       if (file.size > MAX_DOC_BYTES) {
-        setDocs(prev => prev.map(d => d.id === slot.id
-          ? { ...d, status: 'error', error: 'File is larger than 40 MB.' }
-          : d));
+        setDocs(prev => prev.map(d => d.id === slot.id ? { ...d, status: 'error', error: 'Larger than 40 MB' } : d));
         continue;
       }
       try {
         const res = await extractTextFromFile(file);
-        if (!res.text.trim()) throw new Error('No readable text in this file.');
+        if (!res.text.trim()) throw new Error('No readable text');
         setDocs(prev => prev.map(d => d.id === slot.id
-          ? { ...d, text: res.text, pages: res.pageCount, truncated: res.truncated, kind: res.kind, status: 'ready' }
-          : d));
+          ? { ...d, text: res.text, pages: res.pageCount, truncated: res.truncated, kind: res.kind, status: 'ready' } : d));
         saved.push({
           id: slot.id, name: file.name, kind: res.kind || 'text', size: file.size,
           text: res.text, pages: res.pageCount, truncated: res.truncated,
@@ -158,107 +150,159 @@ export default function TutorChat({
         });
       } catch (err: any) {
         setDocs(prev => prev.map(d => d.id === slot.id
-          ? { ...d, status: 'error', error: err?.message || 'Could not read this file.' }
-          : d));
+          ? { ...d, status: 'error', error: err?.message || 'Could not read this file' } : d));
       }
     }
     if (saved.length > 0) addDocuments?.(saved);
-  }, [addDocuments, addToast, setCurrentView, unlocked]);
+  }, [addDocuments, addToast, docs.length, setCurrentView, unlocked]);
 
-  const removeDoc = useCallback((id: string) => {
-    setDocs(prev => prev.filter(d => d.id !== id));
+  const newConversation = useCallback(() => {
+    try { window.speechSynthesis.cancel(); } catch {}
+    setMessages([]); setDocs([]); setInput(''); setBusy(false);
   }, []);
 
-  return (
-    <div className="sw-chat">
-      <div className="sw-chat-head">
-        <div>
-          <span className="sw-label">Quill</span>
-          <h2 className="sw-chat-title">Talk it through</h2>
-          <p className="text-sm text-muted" style={{ margin: '0.25rem 0 0' }}>
-            Ask anything. Say <strong>tutor Quill</strong> to talk instead of typing, or to interrupt an answer.
-          </p>
-        </div>
-        {busy && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => { try { window.speechSynthesis.cancel(); } catch {} setBusy(false); }}
-          >
-            <IconClose size={13} /> Stop
-          </button>
-        )}
-      </div>
+  const usePrompt = useCallback((prompt: string) => {
+    setInput(prompt);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(prompt.length, prompt.length);
+    });
+  }, []);
 
-      <div className="sw-chat-scroll" ref={scrollRef}>
-        {messages.length === 0 && (
-          <div className="sw-chat-empty">
-            <IconBot size={26} />
-            <p>
-              Ask a question, or attach a file and work through it with Quill.
-            </p>
-            <p className="text-xs text-muted">
-              Notes and documents are not shared with anyone else.
-            </p>
-          </div>
-        )}
-
-        {messages.map(m => (
-          <div key={m.id} className={`sw-chat-msg ${m.role}`}>
-            <div className="sw-chat-bubble">{m.text}</div>
-          </div>
-        ))}
-
-        {busy && (
-          <div className="sw-chat-msg quill">
-            <div className="sw-chat-bubble sw-chat-thinking">
-              <IconSpinner size={14} /> Quill is thinking…
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="sw-chat-composer">
-        <TutorDocuments
-          docs={docs}
-          onFiles={onFiles}
-          onRemove={removeDoc}
-          onAnalyze={() => {}}
-          analyzing={false}
-          disabled={!unlocked}
-          disabledReason="Connect your free Quill key in Settings to work with files."
+  const composer = (
+    <div
+      className={`sw-chat-composer${dragging ? ' is-dragging' : ''}`}
+      onDragOver={e => { e.preventDefault(); setDragging(true); }}
+      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }}
+      onDrop={e => {
+        e.preventDefault(); setDragging(false);
+        void onFiles(Array.from(e.dataTransfer.files ?? []));
+      }}
+    >
+      <div className="sw-chat-editor">
+        <textarea
+          ref={inputRef}
+          className="sw-chat-input"
+          rows={1}
+          aria-label="Message Quill"
+          placeholder={docs.length ? 'Ask Quill about your documents…' : 'Ask Quill anything…'}
+          value={input}
+          onChange={e => setInput(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault(); void send(input);
+            }
+          }}
         />
-
-        <div className="sw-chat-input-row">
-          <textarea
-            ref={inputRef}
-            className="textarea sw-chat-input"
-            rows={1}
-            placeholder="Ask Quill anything…"
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send(input);
-              }
-            }}
-          />
+        <div className="sw-chat-toolbar">
           <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => void send(input)}
-            disabled={busy || !input.trim()}
-            aria-label="Send"
-            title="Send"
-          >
-            <IconSend size={15} />
-          </button>
+            type="button" className="sw-chat-attach" onClick={openFilePicker}
+            aria-label="Attach documents" title="Attach documents — PDF, DOCX, PPTX, images or text"
+          ><IconPlus size={18} /></button>
+          <span className="sw-chat-attach-label">
+            {docs.length ? `${docs.filter(d => d.status === 'ready').length} of ${docs.length} files ready` : 'Add documents'}
+          </span>
+          <span className="sw-chat-toolbar-spacer" />
+          <span className="sw-chat-enter">Enter to send</span>
+          <button
+            type="button" className="sw-chat-send" onClick={() => void send(input)}
+            disabled={busy || !input.trim()} aria-label="Send message" title="Send message"
+          ><IconSend size={16} /></button>
         </div>
-        <p className="sw-chat-hint">
-          <IconPaperclip size={12} /> Attach a file to work on it together · say <strong>tutor Quill</strong> to speak
-        </p>
       </div>
+      {docs.length > 0 && (
+        <div className="sw-chat-attachments" aria-label="Attached documents">
+          {docs.map(doc => (
+            <div key={doc.id} className={`sw-chat-attachment ${doc.status}`} title={doc.error || doc.name}>
+              <span className="sw-chat-attachment-icon">
+                {doc.status === 'reading' ? <IconSpinner size={13} /> : <IconFile size={13} />}
+              </span>
+              <span className="sw-chat-attachment-name">{doc.name}</span>
+              <span className="sw-chat-attachment-meta">
+                {doc.status === 'reading' ? 'Reading' : doc.status === 'error' ? (doc.error || 'Unreadable') : formatBytes(doc.size)}
+              </span>
+              <button
+                type="button" className="sw-chat-attachment-remove"
+                onClick={() => setDocs(prev => prev.filter(d => d.id !== doc.id))}
+                aria-label={`Remove ${doc.name}`} title={`Remove ${doc.name}`}
+              ><IconClose size={12} /></button>
+            </div>
+          ))}
+        </div>
+      )}
+      <input
+        ref={fileRef} className="sw-chat-file-input" type="file" multiple
+        accept={TUTOR_DOCUMENT_ACCEPT} aria-label="Choose documents"
+        onChange={e => { void onFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+      />
+      {dragging && <div className="sw-chat-drop-label">Drop files to study them together</div>}
+    </div>
+  );
+
+  return (
+    <div className={`sw-chat${hasConversation ? ' has-messages' : ' is-welcome'}`}>
+      <div className="sw-chat-head">
+        <div className="sw-chat-brand">
+          <span className="sw-chat-mark"><IconSparkles size={16} /></span>
+          <div><h2 className="sw-chat-title">Quill</h2><span className="sw-chat-subtitle">Your study agent</span></div>
+        </div>
+        <div className="sw-chat-head-actions">
+          {busy && (
+            <button type="button" className="sw-chat-stop"
+              onClick={() => { try { window.speechSynthesis.cancel(); } catch {} setBusy(false); }}>
+              <span className="sw-chat-stop-square" /> Stop
+            </button>
+          )}
+          {hasConversation && !busy && (
+            <button type="button" className="sw-chat-new" onClick={newConversation}>
+              <IconPlus size={14} /> New conversation
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="sw-chat-scroll" ref={scrollRef}>
+        {!hasConversation ? (
+          <div className="sw-chat-welcome">
+            <div className="sw-chat-hero">
+              <span className="sw-chat-hero-mark"><IconSparkles size={23} /></span>
+              <h1>What are we learning today?</h1>
+              <p>Ask a question, untangle a difficult idea, or attach a document to work through it together.</p>
+            </div>
+            {composer}
+            <div className="sw-chat-suggestions" aria-label="Ways to begin">
+              <button type="button" onClick={() => usePrompt('Explain this topic to me step by step, with an example: ')}>
+                <IconBook size={14} /> Explain a topic
+              </button>
+              <button type="button" onClick={openFilePicker}><IconFile size={14} /> Study a document</button>
+              <button type="button" onClick={() => usePrompt('Help me prepare for my exam on ')}>
+                <IconNotes size={14} /> Prepare for an exam
+              </button>
+            </div>
+            <p className="sw-chat-privacy">Files are read on your device and shared with Quill only when you ask.</p>
+          </div>
+        ) : (
+          <div className="sw-chat-thread">
+            {messages.map(m => (
+              <div key={m.id} className={`sw-chat-msg ${m.role}`}>
+                {m.role === 'quill' && <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>}
+                <div className="sw-chat-bubble">{m.text}</div>
+              </div>
+            ))}
+            {busy && (
+              <div className="sw-chat-msg quill">
+                <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>
+                <div className="sw-chat-bubble sw-chat-thinking"><IconSpinner size={14} /> Thinking through it…</div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {hasConversation && (
+        <div className="sw-chat-dock">
+          {composer}
+          <p className="sw-chat-hint">Say <strong>tutor Quill</strong> to speak or interrupt · Shift + Enter for a new line</p>
+        </div>
+      )}
     </div>
   );
 }
