@@ -500,7 +500,7 @@ type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
 
 const TutorRequestBody = z.object({
   topic:       z.string().min(1),
-  mode:        z.enum(['lesson', 'simpler', 'deeper', 'quiz', 'socratic']).default('lesson'),
+  mode:        z.enum(['lesson', 'simpler', 'deeper', 'quiz', 'socratic', 'chat']).default('lesson'),
   educationLevel: z.string().optional().nullable(),
   history: z.array(z.object({
     role: z.enum(['system', 'user', 'assistant']),
