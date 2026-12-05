@@ -215,7 +215,15 @@ export default function PricingView({ currentTier, onDowngrade, onCheckoutResult
             {/* Student / Regular toggle */}
             <div style={{ display: 'inline-flex', background: 'var(--surface-2)', borderRadius: 'var(--radius)', padding: '3px', gap: '2px' }}>
               {(['student', 'regular'] as const).map(u => (
-                <button key={u} onClick={() => setUserType(u)} style={{ padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-sm)', border: 'none', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', background: userType === u ? 'var(--accent)' : 'transparent', color: userType === u ? '#fff' : 'var(--text-3)', transition: 'all var(--transition)' }}>
+                <button
+                  key={u}
+                  type="button"
+                  onClick={() => setUserType(u)}
+                  aria-label={u === 'student' ? 'Student pricing' : 'Regular pricing'}
+                  aria-pressed={userType === u}
+                  title={u === 'student' ? 'Student pricing' : 'Regular pricing'}
+                  style={{ padding: '0.2rem 0.6rem', borderRadius: 'var(--radius-sm)', border: 'none', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', background: userType === u ? 'var(--accent)' : 'transparent', color: userType === u ? '#fff' : 'var(--text-3)', transition: 'all var(--transition)' }}
+                >
                   {u === 'student' ? <IconCap size={15} /> : <IconBriefcase size={15} />}
                 </button>
               ))}

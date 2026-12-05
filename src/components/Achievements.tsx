@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAchievements, getRarityStyle } from '../hooks/useAchievements';
 
-import { IconBook, IconBot, IconComponent, IconFlame, IconHandshake, IconTag, IconTrophy } from '../components/icons';
+import { IconBook, IconBot, IconCheck, IconClose, IconComponent, IconFlame, IconHandshake, IconTag, IconTrophy } from '../components/icons';
 const CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'streaks', label: 'Streaks' },
@@ -53,8 +53,10 @@ export default function Achievements() {
         className="icon-btn"
         onClick={() => setOpen(true)}
         title="Achievements"
+        aria-label="Achievements"
         style={{ position: 'relative' }}
       >
+        <IconTrophy size={18} />
         {unlocked.length > 0 && (
           <span
             style={{
@@ -96,7 +98,7 @@ export default function Achievements() {
                   {unlocked.length} / {allAchievements.length} unlocked
                 </p>
               </div>
-              <button className="icon-btn" onClick={() => setOpen(false)}></button>
+              <button className="icon-btn" onClick={() => setOpen(false)} aria-label="Close achievements" title="Close achievements"><IconClose size={17} /></button>
             </div>
 
             <div className="achievements-filters">
@@ -161,7 +163,8 @@ export default function Achievements() {
                     </div>
                     {unlockedStatus && (
                       <div className="achievement-badge" style={{ background: rarity.text }}>
-                        </div>
+                        <IconCheck size={13} />
+                      </div>
                     )}
                   </div>
                 );

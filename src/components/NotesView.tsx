@@ -22,8 +22,9 @@ import NoteSources from './NoteSources';
 import DocumentsPanel from './DocumentsPanel';
 import NoteDocumentCard from './NoteDocumentCard';
 import ConfirmModal from './ConfirmModal';
+import NoteExportMenu from './NoteExportMenu';
 
-import { IconAlert, IconBookmark, IconBot, IconBrain, IconCards, IconChart, IconCheck, IconCheckSquare, IconClipboard, IconClock, IconClose, IconFile, IconFocus, IconFolder, IconGrid, IconImage, IconInbox, IconLink, IconMusic, IconNotes, IconPaperclip, IconPen, IconPencil, IconPlus, IconPrinter, IconQuestion, IconSearch, IconSparkles, IconSpinner, IconTrash, IconUpload } from '../components/icons';
+import { IconAlert, IconBookmark, IconBot, IconBrain, IconCards, IconChart, IconCheck, IconCheckSquare, IconClock, IconClose, IconFile, IconFocus, IconFolder, IconGrid, IconImage, IconInbox, IconLink, IconMusic, IconNotes, IconPaperclip, IconPen, IconPencil, IconPlus, IconPrinter, IconQuestion, IconSearch, IconSparkles, IconSpinner, IconTrash, IconUpload } from '../components/icons';
 type Tier = 'free' | 'pro';
 type SortBy = 'newest' | 'oldest' | 'title';
 type FilterType = 'all' | 'note' | 'article' | 'idea' | 'project';
@@ -746,7 +747,7 @@ export default function NotesView({
             <button className="btn btn-secondary" onClick={() => setShowSavedSearches(o => !o)}><IconBookmark size={15} /> Saved Searches</button>
           )}
           {tier === 'pro' && (
-            <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : 'Ask your AI tutor'}</button>
+            <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : 'Ask Quill'}</button>
           )}
           {tier === 'pro' && filteredNotes.length > 0 && (
             <button className="btn btn-secondary" title="Export visible notes as PDF" onClick={async () => { try { await exportNotesToPDF(filteredNotes); addToast('PDF downloaded.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={15} /> PDF</button>
@@ -760,11 +761,14 @@ export default function NotesView({
               {formOpen ? 'Close' : 'New note'}
             </button>
             <button
+              type="button"
               className="btn btn-primary"
               style={{ paddingInline: '0.5rem', marginLeft: '0.25rem' }}
               title="New from template"
+              aria-label="New from template"
+              aria-expanded={showTemplateMenu}
               onClick={() => setShowTemplateMenu(o => !o)}
-            ></button>
+            ><IconPlus size={14} /></button>
             {showTemplateMenu && (
               <div className="card" style={{ position: 'absolute', right: 0, top: '110%', zIndex: 50, padding: '0.75rem', boxShadow: 'var(--shadow-lg)', minWidth: 'min(520px, calc(100vw - 48px))' }}>
                 <p className="text-xs text-muted" style={{ padding: '0 0.25rem 0.5rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Choose a template</p>
@@ -1229,7 +1233,12 @@ export default function NotesView({
             Clear rank
           </button>
         )}
-        <button className="btn btn-secondary btn-sm" onClick={() => { setBulkMode(m => !m); setBulkSelected(new Set()); }}>
+        <button
+          className="btn btn-secondary btn-sm"
+          onClick={() => { setBulkMode(m => !m); setBulkSelected(new Set()); }}
+          aria-label={bulkMode ? 'Cancel bulk selection' : 'Select multiple notes'}
+          title={bulkMode ? 'Cancel bulk selection' : 'Select multiple notes'}
+        >
           {bulkMode ? <IconClose size={15} /> : <IconCheckSquare size={15} />}
         </button>
         {bulkMode && bulkSelected.size > 0 && (
@@ -1379,15 +1388,12 @@ export default function NotesView({
                       if (opening) updateNote(note.id, { lastRevisited: new Date() });
                     }}>{isExpanded ? '▲ Less' : '▼ More'}</button>
                     <button className="btn btn-ghost btn-xs" title="Version history" onClick={() => openVersions(note.id)}><IconClock size={14} />History</button>
-                    <div style={{ position: 'relative' }}>
-                      <button className="btn btn-ghost btn-xs" title="Export"><IconUpload size={14} /></button>
-                      <div style={{ position: 'absolute', right: 0, top: '110%', zIndex: 40, background: 'var(--surface-1)', border: '1px solid var(--border)', borderRadius: 'var(--radius)', padding: '4px', boxShadow: 'var(--shadow-lg)', minWidth: '150px' }}>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToMarkdown(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.md`, 'text/markdown'); addToast('Exported Markdown', 'success'); }}><IconFile size={14} /> Markdown</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { downloadTextFile(noteToPlainText(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.txt`, 'text/plain'); addToast('Exported Plain Text', 'success'); }}><IconNotes size={14} /> Plain Text</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => { copyToClipboard(noteToPlainText(note)).then(() => addToast('Copied to clipboard!', 'success')).catch(() => addToast('Copy failed', 'error')); }}><IconClipboard size={14} /> Copy</button>
-                        <button className="btn btn-ghost btn-xs" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={async () => { try { await exportNotesToPDF([note]); addToast('PDF exported.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={14} /> PDF</button>
-                      </div>
-                    </div>
+                    <NoteExportMenu
+                      onMarkdown={() => { downloadTextFile(noteToMarkdown(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.md`, 'text/markdown'); addToast('Exported Markdown', 'success'); }}
+                      onPlainText={() => { downloadTextFile(noteToPlainText(note), `${note.title.replace(/[^a-z0-9]/gi, '_')}.txt`, 'text/plain'); addToast('Exported Plain Text', 'success'); }}
+                      onCopy={() => { copyToClipboard(noteToPlainText(note)).then(() => addToast('Copied to clipboard!', 'success')).catch(() => addToast('Copy failed', 'error')); }}
+                      onPdf={async () => { try { await exportNotesToPDF([note]); addToast('PDF exported.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}
+                    />
                     </div>
                     {/* Delete sits outside the strip. The strip scrolls
                         sideways and hides its scrollbar, so a control left

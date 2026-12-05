@@ -11,7 +11,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { NAV_GROUPS, PAGE_TITLES, type View } from '../config/nav';
 import { ACCENT_THEMES } from '../config/accents';
-import { IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconShield } from './icons';
+import { IconBell, IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconShield } from './icons';
 import ProfilePopover from './ProfilePopover';
 import type { AuthUser } from '../api/auth';
 
@@ -30,6 +30,8 @@ interface AppShellProps {
   accentId: string;
   onAccentChange: (id: string) => void;
   onOpenCommandPalette: () => void;
+  /** Open the notification and reminder settings. */
+  onOpenNotifications?: () => void;
   onOpenPricing: () => void;
   onSignOut: () => void;
   isAdmin?: boolean;
@@ -54,7 +56,7 @@ export default function AppShell(props: AppShellProps) {
   const {
     currentView, onNavigate, userName, userEmail, userSub, tier, trialDaysLeft,
     totalItems, notesCount, dueFlashcards, accentId, onAccentChange,
-    onOpenCommandPalette, onOpenPricing, onSignOut, isAdmin,
+    onOpenCommandPalette, onOpenNotifications, onOpenPricing, onSignOut, isAdmin,
     profileUser, tierLabel, onProfileSaved, addToast,
     highlightView, topbarExtra, sidebarExtra, children,
   } = props;
@@ -217,7 +219,14 @@ export default function AppShell(props: AppShellProps) {
               <span className="sw-kbd">⌘K</span>
             </button>
 
-            <button type="button" className="sw-icon-btn" title="Notifications" aria-label="Notifications">
+            <button
+              type="button"
+              className="sw-icon-btn"
+              title="Notifications"
+              aria-label="Notifications"
+              onClick={() => onOpenNotifications?.()}
+            >
+              <IconBell size={17} />
               {dueFlashcards > 0 && <span className="sw-dot" />}
             </button>
 

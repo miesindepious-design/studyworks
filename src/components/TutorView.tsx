@@ -1512,11 +1512,11 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
      old version was trapped inside the page column and covered half the
      screen. */
   const fullscreenOverlay = (
-    <div className="sw-tutor-fs" role="dialog" aria-modal="true" aria-label="Quill full screen">
+    <div className="sw-tutor-fs" role="dialog" aria-modal="true" aria-label="Note maker full screen">
       <div className="sw-tutor-fs-bar">
         <div className="sw-tutor-fs-heading">
           <span className="sw-label">Create</span>
-          <h2>Quill</h2>
+          <h2>Note maker</h2>
         </div>
         <button
           type="button"
@@ -1551,10 +1551,10 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
       <div className="page-header">
         <div>
           <span className="sw-label">Create</span>
-          <h2>Quill</h2>
+          <h2>Note maker</h2>
           <p className="text-sm text-muted">
-            Ask anything about your coursework and get an explanation at your level — or upload your
-            notes and get the important points pulled out for you.
+            Turn a topic or your own documents into clear, exam-ready notes — ready to save as Word,
+            a PDF or a slide deck.
           </p>
         </div>
         <span className="tag">{tier === 'pro' ? 'Pro' : unlocked ? 'Your key' : 'Free'}</span>

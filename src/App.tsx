@@ -930,6 +930,7 @@ export default function App() {
         accentId={accentId}
         onAccentChange={db.setAccent}
         onOpenCommandPalette={() => setCmdkOpen(true)}
+        onOpenNotifications={() => navigateTo('settings')}
         onOpenPricing={() => setCurrentView('pricing')}
         onSignOut={handleSignOut}
         profileUser={session.user}

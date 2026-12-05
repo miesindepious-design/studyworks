@@ -51,7 +51,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
     icon: IconSparkles,
     chips: [
       { icon: IconNotes, label: 'Your notes' },
-      { icon: IconTutor, label: 'AI tutor' },
+      { icon: IconTutor, label: 'Quill' },
       { icon: IconStudyRoom, label: 'Study with others' },
     ],
   },
@@ -86,7 +86,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
     id: 'notes',
     title: 'Notes',
     body:
-      'Your knowledge base. Write notes, file them by subject, and let the AI tutor and the quiz builder read them.',
+      'Your knowledge base. Write notes, file them by subject, and let Quill and the quiz builder read them.',
     icon: IconNotes,
     chips: [
       { icon: IconFolder, label: 'Subjects' },

@@ -212,7 +212,7 @@ export default function AuthPage({ onAuth, desktopAuthError }: AuthPageProps) {
           </h2>
           <p className="auth-brand-sub">
             Flashcards with spaced repetition, study rooms with voice chat,
-            and an AI tutor set to your class level.
+            and Quill set to your class level.
           </p>
 
           <ul className="auth-brand-list">

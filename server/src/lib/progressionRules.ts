@@ -290,8 +290,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 
   // AI
   { id: 'ai_summaries_10', title: 'AI Scholar',      description: 'Generate 10 AI summaries',         category: 'ai', icon: '🤖', rarity: 'rare',     target: 10, statKey: 'aiSummaries' },
-  { id: 'tutor_5',        title: 'Tutor Apprentice', description: 'Complete 5 AI tutor sessions',     category: 'ai', icon: '🎓', rarity: 'uncommon', target: 5,  statKey: 'tutorSessions' },
-  { id: 'tutor_50',       title: "Tutor's Pet",       description: 'Complete 50 AI tutor sessions',    category: 'ai', icon: '🧙', rarity: 'epic',     target: 50, statKey: 'tutorSessions' },
+  { id: 'tutor_5',        title: 'Tutor Apprentice', description: 'Complete 5 Quill sessions',     category: 'ai', icon: '🎓', rarity: 'uncommon', target: 5,  statKey: 'tutorSessions' },
+  { id: 'tutor_50',       title: "Tutor's Pet",       description: 'Complete 50 Quill sessions',    category: 'ai', icon: '🧙', rarity: 'epic',     target: 50, statKey: 'tutorSessions' },
 
   // Mastery
   { id: 'cloze_10',      title: 'Fill the Gaps',      description: 'Create 10 cloze flashcards',      category: 'mastery', icon: '🧩', rarity: 'uncommon', target: 10,  statKey: 'clozeCreated' },
