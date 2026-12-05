@@ -11,7 +11,7 @@ import { serverTutor } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
 
 vi.mock('../api/ai', () => ({
-  serverTutor: vi.fn().mockResolvedValue({ response: 'Osmosis is water moving across a membrane.', sources: [] }),
+  serverTutor: vi.fn().mockResolvedValue({ response: '## Osmosis\n\nOsmosis is **water moving** across a membrane.', sources: [] }),
 }));
 vi.mock('../utils/extractText', () => ({
   extractTextFromFile: vi.fn().mockResolvedValue({
@@ -117,6 +117,9 @@ describe("Quill's agent workspace", () => {
 
     expect(serverTutor).toHaveBeenCalledWith(expect.objectContaining({ topic: 'Explain osmosis', mode: 'chat' }));
     expect(container.textContent).toContain('Osmosis is water moving across a membrane.');
+    expect(container.textContent).not.toContain('## Osmosis');
+    expect(container.querySelector('.sw-chat-rich h3')?.textContent).toBe('Osmosis');
+    expect(container.querySelector('.sw-chat-rich strong')?.textContent).toBe('water moving');
     expect(container.querySelector('.sw-chat.has-messages')).toBeTruthy();
     expect(container.querySelector('.sw-chat-dock .sw-chat-input')).toBeTruthy();
     expect(container.querySelector('.sw-chat-welcome')).toBeNull();

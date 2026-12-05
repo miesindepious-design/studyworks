@@ -5958,6 +5958,14 @@ select.sw-focus-select option {
 }
 .sw-chat-msg.quill { align-items: flex-start; }
 .sw-chat-msg.quill .sw-chat-bubble { max-width: 760px; padding: 2px 0 0; color: var(--sw-text); }
+.sw-chat-rich > p { margin: 0 0 10px; }
+.sw-chat-rich > p:last-child { margin-bottom: 0; }
+.sw-chat-rich h3 { margin: 2px 0 9px; font-family: var(--sw-font-head); font-size: .95rem; font-weight: 750; letter-spacing: -.012em; color: var(--sw-text); }
+.sw-chat-rich strong { font-weight: 700; color: var(--sw-text); }
+.sw-chat-list-line { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 7px; }
+.sw-chat-list-line > span { flex-shrink: 0; min-width: 12px; color: var(--sw-accent); text-align: right; }
+.sw-chat-list-line.numbered > span { color: var(--sw-text-3); font-size: .82rem; }
+.sw-chat-list-line > p { margin: 0; }
 .sw-chat-answer-mark {
   display: grid;
   place-items: center;

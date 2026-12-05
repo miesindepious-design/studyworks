@@ -24,6 +24,46 @@ interface Props {
 }
 interface Message { id: string; role: 'you' | 'quill'; text: string; }
 
+/** Inline emphasis, rendered as React nodes rather than injected HTML. */
+function InlineText({ text }: { text: string }) {
+  return <>{text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') && part.endsWith('**')
+      ? <strong key={i}>{part.slice(2, -2)}</strong>
+      : part
+  )}</>;
+}
+
+/**
+ * Quill answers in short Markdown. Show the formatting, not the punctuation.
+ * This intentionally covers only what the tutor emits: headings, emphasis,
+ * bullets and numbered steps. No HTML is ever injected into the page.
+ */
+function QuillText({ text }: { text: string }) {
+  const lines = text.replace(/\r/g, '').split('\n');
+  return (
+    <div className="sw-chat-rich">
+      {lines.map((line, i) => {
+        if (!line.trim()) return null;
+        const heading = line.match(/^#{1,3}\s+(.+)$/);
+        if (heading) return <h3 key={i}><InlineText text={heading[1]} /></h3>;
+        const bullet = line.match(/^\s*[-*]\s+(.+)$/);
+        if (bullet) return (
+          <div className="sw-chat-list-line" key={i}>
+            <span aria-hidden="true">•</span><p><InlineText text={bullet[1]} /></p>
+          </div>
+        );
+        const numbered = line.match(/^\s*(\d+)[.)]\s+(.+)$/);
+        if (numbered) return (
+          <div className="sw-chat-list-line numbered" key={i}>
+            <span>{numbered[1]}.</span><p><InlineText text={numbered[2]} /></p>
+          </div>
+        );
+        return <p key={i}><InlineText text={line} /></p>;
+      })}
+    </div>
+  );
+}
+
 const MAX_DOC_BYTES = 40 * 1024 * 1024;
 const MAX_DOCS = 10;
 
@@ -285,7 +325,7 @@ export default function TutorChat({
             {messages.map(m => (
               <div key={m.id} className={`sw-chat-msg ${m.role}`}>
                 {m.role === 'quill' && <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>}
-                <div className="sw-chat-bubble">{m.text}</div>
+                <div className="sw-chat-bubble">{m.role === 'quill' ? <QuillText text={m.text} /> : m.text}</div>
               </div>
             ))}
             {busy && (
