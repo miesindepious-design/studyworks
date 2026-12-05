@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.19',
-    notes: 'The voice is always on now. Say hey Quill to open the assistant — it drives the app, opens pages, runs tasks and tells you where things are. Say tutor Quill and the tutor starts listening, and it can cut in mid-answer. The tutor is now a proper conversation with documents you can work through together, and making notes from a document is its own feature: the Note maker.',
-    pub_date: '2026-12-05T00:40:00.000Z',
+    version: '0.2.20',
+    notes: 'The voice now understands a command said in the same breath as the wake word — hey Quill, open my notes now opens the notes instead of waiting for a second phrase.',
+    pub_date: '2026-12-05T01:10:00.000Z',
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLytxRzZTUmx5dk1UT1NsNGs4YVQ4WWtQYU1Ga0YvQTlrakxzRStGTXdoWnc3dmw4bGZPaFlVbnBQbEU3bEJwbjA4QmFaUmlrc3Z2TVlsRS9tYUM5MEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDI2Njc0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMTlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4xOQpDL3lwVHFkYVhSQUJSYXo4ZmxOaDBtRlZxRG1seTFveVF3UFNEckZnVUxSR1hZMllkV2gyaTR2b0tSSGJqaE5ENVBuREdpQVVtd2xaWVRsM09PZ2dDZz09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.19/StudyWorks_0.2.19_x64-setup.exe',
+        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzAyMXEzckwxS1lHZmxSc1Y1dzBvR0EvNWVzZFpMU2tEQW9kQWlTUXlpejRjZW96eFJnVFc5TldZU0o0RHlGUVFFVmpTcGQ1Z2Y0VUhmWWdGY3NnbWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDQyNTM1CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMAowTHZGQkpveUJwc0I0WHRHVmhrc0lEaEU4QnZKcEs4SlJEVUdaUDU1SFRDc2tyT3pxZW1MYURISkNhTExqL0pPYkdxV0RRN0xUeUQ4UForZTZRRzhEUT09Cg==',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.20/StudyWorks_0.2.20_x64-setup.exe',
       },
     },
   });
