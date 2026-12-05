@@ -93,8 +93,27 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
   const stopRecognition = useCallback(() => {
     const r = recognitionRef.current;
     recognitionRef.current = null;
-    if (r) { try { r.stop(); } catch {} }
+    if (r) {
+      // An intentional stop fires onend too. Detach the natural-pause
+      // restart first, or stopping the mic would immediately start it again.
+      r.onend = null;
+      try { r.stop(); } catch {}
+    }
   }, []);
+
+  /** Stop every listening path, including the desktop recorder fallback. */
+  const stopListening = useCallback(() => {
+    stopRecognition();
+    if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+    const recorder = recorderRef.current;
+    recorderRef.current = null;
+    if (recorder) {
+      recorder.onstop = null;
+      try { recorder.stop(); } catch {}
+    }
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+  }, [stopRecognition]);
 
   /**
    * What to do with a phrase the microphone heard.
@@ -142,7 +161,7 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
   const startRecognition = useCallback((onText: (text: string) => void) => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SR) return false;
-    if (recognitionRef.current) { try { recognitionRef.current.stop(); } catch {} }
+    if (recognitionRef.current) stopRecognition();
     const recognition = new SR();
     recognitionRef.current = recognition;
     recognition.lang = 'en-US';
@@ -172,7 +191,7 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
       try { startRecognition(onText); } catch {}
     };
     try { recognition.start(); return true; } catch { return false; }
-  }, []);
+  }, [stopRecognition]);
 
   // ── the server's transcription, for browsers without speech recognition ─
   const transcribeOnServer = useCallback(async (blob: Blob): Promise<string> => {
@@ -205,8 +224,11 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
       } catch { /* a failed chunk is not worth stopping for */ }
     };
     recorder.onstop = () => {
-      // Keep going — the wake word has to be always on.
-      try { recorder.start(); } catch {}
+      // Keep going only while this is still the active recorder. A deliberate
+      // stop clears recorderRef before calling stop(), so it cannot restart.
+      if (recorderRef.current === recorder) {
+        try { recorder.start(); } catch {}
+      }
     };
     recorder.start();
     timerRef.current = window.setInterval(() => {
@@ -240,13 +262,7 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
 
     return () => {
       cancelled = true;
-      stopRecognition();
-      if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
-      const r = recorderRef.current;
-      recorderRef.current = null;
-      if (r) { try { r.stop(); } catch {} }
-      streamRef.current?.getTracks().forEach(t => t.stop());
-      streamRef.current = null;
+      stopListening();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -269,6 +285,6 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
     /** True when the app is listening for the wake word. */
     alwaysOn: true,
     speak,
-    stop: () => { stopRecognition(); setStatus('off'); stopRef.current?.(); },
+    stop: () => { stopListening(); setStatus('off'); stopRef.current?.(); },
   };
 }
