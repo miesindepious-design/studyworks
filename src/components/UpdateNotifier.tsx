@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 
-import { IconCheck, IconDownload, IconRocket } from '../components/icons';
+import { IconCheck, IconClose, IconDownload, IconRocket } from '../components/icons';
 type State =
   | { phase: 'idle' }
   | { phase: 'checking' }
@@ -56,7 +56,7 @@ export default function UpdateNotifier() {
     return (
       <div style={bannerStyle('#22c55e')}>
         <span><IconCheck size={15} />Update installed — restart StudyWorks to use the new version.</span>
-        <button style={closeStyle} onClick={() => setDismissed(true)}></button>
+        <button style={closeStyle} onClick={() => setDismissed(true)} aria-label="Dismiss update notification" title="Dismiss update notification"><IconClose size={16} /></button>
       </div>
     );
   }
@@ -93,7 +93,7 @@ export default function UpdateNotifier() {
         >
           Install now
         </button>
-        <button style={closeStyle} onClick={() => setDismissed(true)}></button>
+        <button style={closeStyle} onClick={() => setDismissed(true)} aria-label="Dismiss update notification" title="Dismiss update notification"><IconClose size={16} /></button>
       </div>
     </div>
   );

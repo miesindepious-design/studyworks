@@ -16,6 +16,20 @@ import { redeemDesktopCode } from '../api/auth';
 import type { AuthUser } from '../api/auth';
 import { setDesktopToken } from './desktopSession';
 
+/** The small part of Tauri's runtime bridge used by the auth handoff. */
+declare global {
+  interface Window {
+    __TAURI__: {
+      core: {
+        invoke: <T = unknown>(command: string, args?: Record<string, unknown>) => Promise<T>;
+      };
+      event: {
+        listen: (name: string, handler: (event: any) => void) => () => void;
+      };
+    };
+  }
+}
+
 /**
  * True when running inside the Tauri desktop shell.
  *

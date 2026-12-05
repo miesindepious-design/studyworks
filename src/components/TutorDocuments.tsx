@@ -9,7 +9,7 @@
 
 import { useRef, useState } from 'react';
 
-import { IconBook, IconComponent, IconFile, IconGlobe, IconGrid, IconImage, IconNotes, IconPaperclip, IconSpinner } from '../components/icons';
+import { IconBook, IconClose, IconComponent, IconFile, IconGlobe, IconGrid, IconImage, IconNotes, IconPaperclip, IconSpinner } from '../components/icons';
 export interface AttachedDoc {
   id: string;
   name: string;
@@ -133,7 +133,8 @@ export default function TutorDocuments({
                 title={`Remove ${doc.name}`}
                 aria-label={`Remove ${doc.name}`}
               >
-                </button>
+                <IconClose size={13} />
+              </button>
             </div>
             );
           })}

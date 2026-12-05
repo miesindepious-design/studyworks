@@ -115,8 +115,9 @@ export default function Copilot({
                 <p className="sw-copilot-title">Copilot</p>
                 <p className="sw-copilot-sub">Find a feature, or get a task done</p>
               </div>
-              <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Copilot">
-                </button>
+              <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Copilot" title="Close Copilot">
+                <IconClose size={16} />
+              </button>
             </header>
 
             <div className="sw-copilot-search">
@@ -138,7 +139,6 @@ export default function Copilot({
                 </button>
               )}
             </div>
-      <IconClose size={15} />
             <div className="sw-copilot-body">
               {!hasQuery && (
                 <>

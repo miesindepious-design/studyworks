@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import {  } from '../components/icons';
+import { IconMenu } from '../components/icons';
 interface HeaderProps {
   currentTab: string;
   searchQuery: string;
@@ -37,7 +37,8 @@ export function Header({ currentTab, searchQuery, onSearchChange, onOpenMenu }: 
               className="lg:hidden p-2 -ml-2 rounded-xl hover:bg-[#16161A] text-zinc-300"
               aria-label="Open menu"
             >
-              </button>
+              <IconMenu size={20} />
+            </button>
           )}
           <h1 className="text-base sm:text-lg font-bold text-white truncate heading-font tracking-wide">
             {title}

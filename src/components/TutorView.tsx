@@ -1189,8 +1189,10 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             className="btn btn-ghost btn-sm"
             onClick={() => { setSocraticActive(false); setSocraticAnswer(''); }}
             title="Leave the Socratic session — the transcript stays"
+            aria-label="Leave the Socratic session"
           >
-            </button>
+            <IconClose size={15} />
+          </button>
         </div>
         <p className="text-xs text-muted" style={{ margin: '0.4rem 0 0.75rem' }}>
           The tutor asks, you answer. It will not hand you the answer — that is the

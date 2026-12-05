@@ -34,7 +34,7 @@ import {
   type GradeAssignment,
 } from '../utils/grades';
 
-import { IconChart, IconPencil, IconTrash } from '../components/icons';
+import { IconChart, IconClose, IconPencil, IconTrash } from '../components/icons';
 const LOCAL_KEY = 'sw-assignments';
 
 const CATEGORIES = ['Homework', 'Quiz', 'Exam', 'Project', 'Lab', 'Presentation'];
@@ -402,7 +402,7 @@ export default function GradesView({ authenticated, addToast }: GradesViewProps)
         <form className="card" style={{ marginBottom: '1rem' }} onSubmit={editingId ? submitEdit : save}>
           <div className="card-header">
             <span className="card-title">{editingId ? 'Edit assignment' : 'New assignment'}</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); setEditingId(null); setForm(EMPTY_FORM); }}></button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); setEditingId(null); setForm(EMPTY_FORM); }} aria-label="Close assignment form" title="Close assignment form"><IconClose size={15} /></button>
           </div>
           <div className="sw-grades-form">
             <label>

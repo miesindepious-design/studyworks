@@ -38,7 +38,7 @@ import {
   type SourceType,
 } from '../utils/citations';
 
-import { IconBook, IconDownload, IconPencil, IconTrash } from '../components/icons';
+import { IconBook, IconClose, IconDownload, IconPencil, IconTrash } from '../components/icons';
 const LOCAL_KEY = 'sw-citations';
 
 const STYLES: CitationStyle[] = ['apa', 'mla', 'harvard', 'chicago', 'ieee'];
@@ -460,7 +460,7 @@ export default function CitationsView({ authenticated, addToast, notes = [] }: C
         <form className="card" style={{ marginBottom: '1rem' }} onSubmit={editingId ? submitEdit : save}>
           <div className="card-header">
             <span className="card-title">{editingId ? 'Edit source' : 'New source'}</span>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); reset(); }}></button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setAdding(false); reset(); }} aria-label="Close source form" title="Close source form"><IconClose size={15} /></button>
           </div>
 
           <div className="sw-cite-form">

@@ -713,7 +713,7 @@ export default function FlashcardsView({
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">
             <span className="card-title"><IconChart size={15} />Statistics</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setShowStats(false)}></button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setShowStats(false)} aria-label="Close statistics" title="Close statistics"><IconClose size={15} /></button>
           </div>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: '0.75rem', marginBottom: '1rem' }}>
             {[
@@ -1306,7 +1306,7 @@ export default function FlashcardsView({
           <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Fix this card with AI" onClick={e => e.stopPropagation()} style={{ maxWidth: '680px', width: '94%' }}>
             <div className="modal-header">
               <span className="modal-title"><IconSparkles size={15} />Fix this card with AI</span>
-              <button className="btn btn-ghost btn-xs" onClick={closeFix} aria-label="Close"></button>
+              <button className="btn btn-ghost btn-xs" onClick={closeFix} aria-label="Close" title="Close"><IconClose size={15} /></button>
             </div>
             <div className="modal-body">
               {fixLoading && (

@@ -156,7 +156,9 @@ export function lobbyShareUrl(code: string, origin?: string) {
   // In the Tauri desktop app window.location.origin is tauri://localhost —
   // not a shareable URL.  Fall back to the production Vercel URL.
   const isTauri = typeof window !== 'undefined' && '__TAURI__' in window;
-  const API_BASE = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+  const env = typeof import.meta !== 'undefined' ? (import.meta as any).env : undefined;
+  const rawApiBase = env?.VITE_API_URL;
+  const API_BASE = typeof rawApiBase === 'string' ? rawApiBase.replace(/\/$/, '') : '';
   const defaultOrigin = isTauri ? API_BASE : (typeof window !== 'undefined' ? window.location.origin : '');
   const base = origin ?? defaultOrigin;
   return `${base}/?lobby=${code}`;

@@ -967,7 +967,13 @@ export default function NotesView({
               {savedSearches.map(ss => (
                 <div key={ss.id} className="tag" style={{ padding: '0.2rem 0.5rem 0.2rem 0.75rem' }}>
                   <button onClick={() => { setSearch(ss.query); setShowSavedSearches(false); }} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600, color: 'var(--accent)', fontSize: '0.8125rem' }}>{ss.name}</button>
-                  <button onClick={() => setSavedSearches(savedSearches.filter(s => s.id !== ss.id))} className="btn btn-ghost btn-xs" style={{ color: 'var(--danger)' }}></button>
+                  <button
+                    onClick={() => setSavedSearches(savedSearches.filter(s => s.id !== ss.id))}
+                    className="btn btn-ghost btn-xs"
+                    style={{ color: 'var(--danger)' }}
+                    aria-label={`Delete saved search ${ss.name}`}
+                    title={`Delete saved search ${ss.name}`}
+                  ><IconClose size={12} /></button>
                 </div>
               ))}
             </div>
@@ -1186,7 +1192,9 @@ export default function NotesView({
                 type="button"
                 onClick={() => { setTagFilter(''); setShowTagDropdown(false); }}
                 style={{ position: 'absolute', right: '6px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)', fontSize: '0.75rem' }}
-              ></button>
+                aria-label="Clear tag filter"
+                title="Clear tag filter"
+              ><IconClose size={12} /></button>
             )}
             {showTagDropdown && allTags.length > 0 && (
               <div style={{
@@ -1556,7 +1564,7 @@ export default function NotesView({
                     <p className="section-title"><IconPaperclip size={15} />Attachments {tier !== 'pro' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(Pro only)</span>}</p>
                     {tier === 'pro' && <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}><label style={{ cursor: 'pointer' }}><span className="btn btn-secondary btn-sm"><IconUpload size={15} />Upload File</span><input type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={e => handleFileUpload(note.id, e)} style={{ display: 'none' }} /></label><span className="text-xs text-muted">PDF, PPTX, images, audio · max 50MB</span></div>}
                     {(note.files || []).length > 0
-                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.files!.map(f => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}><span>{f.type === 'pdf' ? <IconFile size={15} /> : f.type === 'pptx' ? <IconGrid size={15} /> : f.type === 'image' ? <IconImage size={15} /> : <IconMusic size={15} />}</span><div style={{ flex: 1, minWidth: 0 }}><p className="text-sm truncate" style={{ fontWeight: 600 }}>{f.name}</p><p className="text-xs text-muted">{formatBytes(f.size)}</p></div>{f.type === 'image' && <img src={f.url} alt={f.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />}{f.type === 'audio' && <audio controls src={f.url} style={{ height: '32px', maxWidth: '160px' }} />}{f.type === 'pdf' && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-xs">View</a>}<button className="btn btn-danger btn-xs" onClick={() => deleteAttachment(note.id, f.id)}></button></div>)}</div>
+                      ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.files!.map(f => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}><span>{f.type === 'pdf' ? <IconFile size={15} /> : f.type === 'pptx' ? <IconGrid size={15} /> : f.type === 'image' ? <IconImage size={15} /> : <IconMusic size={15} />}</span><div style={{ flex: 1, minWidth: 0 }}><p className="text-sm truncate" style={{ fontWeight: 600 }}>{f.name}</p><p className="text-xs text-muted">{formatBytes(f.size)}</p></div>{f.type === 'image' && <img src={f.url} alt={f.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />}{f.type === 'audio' && <audio controls src={f.url} style={{ height: '32px', maxWidth: '160px' }} />}{f.type === 'pdf' && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-xs">View</a>}<button className="btn btn-danger btn-xs" onClick={() => deleteAttachment(note.id, f.id)} aria-label={`Remove ${f.name}`} title={`Remove ${f.name}`}><IconTrash size={14} /></button></div>)}</div>
                       : <p className="text-sm text-muted">{tier === 'pro' ? 'No attachments yet.' : 'Upgrade to Pro to attach PDFs, images, and audio.'}</p>}
                   </div>
                 </div>
