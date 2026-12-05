@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.21',
-    notes: 'Quill is now a clean full screen study agent. The welcome has one clear question and a central composer, uploads sit behind a plus button as removable file chips, and the composer docks at the bottom once you start talking. Replies now show proper headings, bold text, bullets and numbered steps.',
-    pub_date: '2026-12-05T06:09:55.000Z',
+    version: '0.2.22',
+    notes: "A full app debugging pass. Password recovery works end to end, updates wait for consent, and the microphone stops cleanly. Quill no longer accepts stale answers, pricing shows the real yearly saving, and free accounts see the correct plan. The mobile tour stays on screen, note exports open on demand, and blank controls and type errors are fixed.",
+    pub_date: "2026-12-05T19:41:02Z",
     platforms: {
       'windows-x86_64': {
-        signature: 'dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lvaEt0SnVna2VDYUwxdkJ0SjhFUU5Zb3QxYSt5NGRXdnQ5SHltejFqQW4zZmdQRDJ5VHNHYUFOTml1WlpWZVFRd2dCU3R1dDVobkYwb3Z5S3FjV0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDUwMTA2CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMQowSlhKNStFZWhyVWZyUk5sUHk2djN2b21YV21tSVhXWERlbUJudFdCUVFCLzFYVEJhRVJZVjVnbzRQbnlKMDFRMThUSlpySlpUM09FUWVKamNoVGpCdz09Cg==',
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.21/StudyWorks_0.2.21_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzExckttM3JnOWNOamlhZXZuSVVYNS8rb2Mxd0hhMEZ4Yk1PR2R5d3FIZDFNTmhseWpWenlycHA1aVFKL1FzNXZqZ3dKQkoxbG9hc0syOTRvVVQ4Tmd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk4MjAyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMgoyK2J6SWdYTXpocFl6MCtkUmFoZmNCQTZFck1XT3U4Vk9qNS9XTS9ZWkQrMml5Q2dxY2tmVUU3UDVkeFB1Nzd1V2RSbDU0SDFYcEZGdDZ4WUhFUllCdz09Cg==",
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.22/StudyWorks_0.2.22_x64-setup.exe',
       },
     },
   });
