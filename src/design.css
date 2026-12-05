@@ -5593,6 +5593,12 @@ select.sw-focus-select option {
   color: var(--sw-text-faint);
 }
 
+@media (max-width: 900px) {
+  /* The sidebar is off-canvas on phones. The tour must open it before
+     measuring its entries, or every spotlight lands at a negative X. */
+  .sw-shell.tour-open .sw-sidebar { transform: translateX(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tour-hole { animation: none; }
 }

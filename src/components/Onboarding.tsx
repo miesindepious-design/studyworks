@@ -216,12 +216,14 @@ export default function Onboarding({
   const cardStyle = (() => {
     if (!spot) return undefined;
     const gap = 20;
-    const cardWidth = 380;
+    const cardWidth = Math.min(380, window.innerWidth - 32);
     const cardHeight = 320;
-    // Beside the hole when there is room, otherwise below it.
+    // Beside the hole when there is room, otherwise below it. Always keep the
+    // card itself on screen, including on a narrow phone.
     const right = spot.left + spot.width + gap;
     const fitsRight = right + cardWidth <= window.innerWidth - 16;
-    const left = fitsRight ? right : Math.max(16, spot.left - cardWidth - gap);
+    const rawLeft = fitsRight ? right : Math.max(16, spot.left - cardWidth - gap);
+    const left = Math.max(16, Math.min(rawLeft, window.innerWidth - cardWidth - 16));
     let top = spot.top + spot.height / 2 - cardHeight / 2;
     top = Math.max(16, Math.min(top, window.innerHeight - cardHeight - 16));
     return { left, top, width: cardWidth };
