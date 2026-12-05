@@ -49,4 +49,12 @@ describe('the wake words', () => {
     expect(stripWake('hey Quill open my notes')).toBe('open my notes');
     expect(stripWake('tutor Quill, explain photosynthesis')).toBe('explain photosynthesis');
   });
+
+  it('keeps a command that comes in the same breath as the wake word', () => {
+    // "hey Quill, open my notes" is one utterance. The words after the
+    // wake word are the command and must not be thrown away.
+    expect(detectWake('hey Quill open my notes')).toBe('assistant');
+    expect(stripWake('hey Quill open my notes')).toBe('open my notes');
+    expect(stripWake('tutor Quill explain photosynthesis')).toBe('explain photosynthesis');
+  });
 });

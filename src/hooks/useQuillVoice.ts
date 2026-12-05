@@ -122,6 +122,18 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
       // Saying "tutor Quill" while the tutor is talking interrupts it.
       interruptRef.current?.(wake);
       wakeRef.current?.(wake);
+
+      // The command can come in the same breath as the wake word — "hey
+      // Quill, open my notes" — or in the next one. Both have to work, and
+      // the words that came with the wake word must not be thrown away.
+      const rest = stripWake(clean);
+      if (rest) {
+        armedRef.current = null;
+        setStatus('thinking');
+        commandRef.current(rest, wake);
+        return;
+      }
+
       armedRef.current = wake;
       setStatus('heard');
     }
