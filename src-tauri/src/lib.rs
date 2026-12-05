@@ -84,25 +84,36 @@ fn log_frontend(msg: String) {
     eprintln!("[frontend] {msg}");
 }
 
-/// Check for and install updates.
+/// Check whether an update is available. This never downloads or installs it:
+/// startup calls this before the student has chosen anything.
 #[tauri::command]
 async fn check_for_updates(app: tauri::AppHandle) -> Result<String, String> {
     let updater = app.updater().map_err(|e| e.to_string())?;
     match updater.check().await {
+        Ok(Some(update)) => Ok(serde_json::json!({
+            "status": "available",
+            "version": update.version,
+            "notes": update.body.unwrap_or_default(),
+        }).to_string()),
+        Ok(None) => Ok(serde_json::json!({ "status": "up_to_date" }).to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Download and install the update, but only when the student asks for it.
+#[tauri::command]
+async fn install_update(app: tauri::AppHandle) -> Result<String, String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    match updater.check().await {
         Ok(Some(update)) => {
             let version = update.version.clone();
-            let notes = update.body.clone().unwrap_or_default();
             update
                 .download_and_install(|_chunk, _total| {}, || {})
                 .await
                 .map_err(|e| e.to_string())?;
-            Ok(format!(
-                "{{\"status\":\"updated\",\"version\":\"{}\",\"notes\":\"{}\"}}",
-                version,
-                notes.replace('"', "'")
-            ))
+            Ok(serde_json::json!({ "status": "installed", "version": version }).to_string())
         }
-        Ok(None) => Ok("{\"status\":\"up_to_date\"}".to_string()),
+        Ok(None) => Ok(serde_json::json!({ "status": "up_to_date" }).to_string()),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -177,6 +188,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             check_for_updates,
+            install_update,
             open_in_browser,
             take_desktop_auth_code,
             log_frontend,

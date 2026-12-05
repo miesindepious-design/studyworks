@@ -21,6 +21,7 @@ type State =
 export default function UpdateNotifier() {
   const [state, setState] = useState<State>({ phase: 'idle' });
   const [dismissed, setDismissed] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
 
   useEffect(() => {
     // Only run inside the Tauri desktop shell
@@ -33,7 +34,7 @@ export default function UpdateNotifier() {
         const raw: string = await window.__TAURI__.core.invoke('check_for_updates');
         const result = JSON.parse(raw) as { status: string; version?: string; notes?: string };
 
-        if (result.status === 'updated') {
+        if (result.status === 'available') {
           setState({ phase: 'available', version: result.version ?? '', notes: result.notes ?? '' });
         } else {
           setState({ phase: 'up_to_date' });
@@ -76,18 +77,25 @@ export default function UpdateNotifier() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
         <span style={{ fontWeight: 600 }}><IconRocket size={15} />StudyWorks {version} is available</span>
         {notes && <span style={{ fontSize: '0.78rem', opacity: 0.85 }}>{notes}</span>}
+        {installError && <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>{installError}</span>}
       </div>
       <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
         <button
           style={{ ...closeStyle, background: 'white', color: 'var(--accent)', padding: '0.25rem 0.75rem', borderRadius: 6, fontWeight: 600, border: 'none', cursor: 'pointer' }}
           onClick={async () => {
+            setInstallError(null);
             setState({ phase: 'installing' });
             try {
+              // The startup command only checks. This separate command is the
+              // only path that downloads and installs, and it runs on consent.
               // @ts-ignore
-              await window.__TAURI__.core.invoke('check_for_updates');
-              setState({ phase: 'done' });
-            } catch {
-              setState({ phase: 'error', message: 'Install failed' });
+              const raw: string = await window.__TAURI__.core.invoke('install_update');
+              const result = JSON.parse(raw) as { status: string };
+              if (result.status === 'installed') setState({ phase: 'done' });
+              else setDismissed(true); // another instance already installed it
+            } catch (err: any) {
+              setState({ phase: 'available', version, notes });
+              setInstallError(err?.message || String(err) || 'Install failed');
             }
           }}
         >
