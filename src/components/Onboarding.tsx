@@ -98,8 +98,15 @@ export default function Onboarding({
     if (!view) { setSpot(null); return; }
     const el = document.querySelector<HTMLElement>(`[data-tour-target="${view}"]`);
     if (!el) { setSpot(null); return; }
-    const r = el.getBoundingClientRect();
+    let r = el.getBoundingClientRect();
     if (r.width === 0 && r.height === 0) { setSpot(null); return; }
+    // A nav entry near the bottom of a phone can be outside the viewport.
+    // Bring it into view before measuring the hole, rather than pointing at
+    // empty space below the screen.
+    if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) {
+      el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      r = el.getBoundingClientRect();
+    }
     // A little breathing room around the thing being explained.
     const pad = 6;
     setSpot({
@@ -218,6 +225,17 @@ export default function Onboarding({
     const gap = 20;
     const cardWidth = Math.min(380, window.innerWidth - 32);
     const cardHeight = 320;
+    // On a phone the card docks to the bottom and scrolls internally. Its
+    // actual height varies with wrapped text, so a fixed top cannot be safe.
+    if (window.innerWidth < 700) {
+      return {
+        left: 16,
+        bottom: 16,
+        width: cardWidth,
+        maxHeight: window.innerHeight - 32,
+        overflowY: 'auto' as const,
+      };
+    }
     // Beside the hole when there is room, otherwise below it. Always keep the
     // card itself on screen, including on a narrow phone.
     const right = spot.left + spot.width + gap;
