@@ -103,9 +103,13 @@ describe('AI Tutor — web search integration', () => {
       expect(body.response).toContain('acceleration');
       // sources should be empty — no search happened
       expect(body.sources ?? []).toHaveLength(0);
-      // Only one fetch call (to Gemini) — Tavily was never called
-      expect(fetchMock.mock.calls).toHaveLength(1);
-      expect(fetchMock.mock.calls[0][0]).toMatch(/generativelanguage\.googleapis\.com/);
+      // Every call is to the model. A second call may recover the key-points
+      // block, but a stable concept must never trigger a web search.
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(0);
+      for (const [url] of fetchMock.mock.calls) {
+        expect(String(url)).toMatch(/generativelanguage\.googleapis\.com/);
+        expect(String(url)).not.toMatch(/tavily/i);
+      }
     } finally {
       restoreFetch();
       restoreEnv();

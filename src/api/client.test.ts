@@ -21,7 +21,10 @@ function respond(status: number, payload: unknown, statusText = '') {
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 async function errorFrom(status: number, payload: unknown, statusText = ''): Promise<APIError> {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respond(status, payload, statusText)));
@@ -124,6 +127,9 @@ describe('saveCollabNote — a refused save', () => {
   });
 
   it('sends the version the draft started from', async () => {
+    // The desktop build uses an absolute API URL from the local .env. This
+    // test is about the path and payload, so pin the web-style empty base.
+    vi.stubEnv('VITE_API_URL', '');
     const fetchMock = vi.fn().mockResolvedValue(
       respond(200, { ...base, content: '<p>b</p>', revision: 2 }),
     );

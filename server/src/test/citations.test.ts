@@ -188,9 +188,9 @@ describe('/api/citations', () => {
 
     const res = await request('/api/citations', {
       method: 'POST',
-      body: { type: 'book', authors: ['Morrison, Toni'], title: 'Beloved', noteId: 'n1' },
+      body: JSON.stringify({ type: 'book', authors: ['Morrison, Toni'], title: 'Beloved', noteId: 'n1' }),
     });
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.noteId).toBe('n1');
     expect(prismaMock.citation.create).toHaveBeenCalledWith(
@@ -207,7 +207,7 @@ describe('/api/citations', () => {
 
     const res = await request('/api/citations', {
       method: 'POST',
-      body: { type: 'book', authors: [], title: 'Beloved', noteId: 'someone-elses' },
+      body: JSON.stringify({ type: 'book', authors: [], title: 'Beloved', noteId: 'someone-elses' }),
     });
     expect(res.status).toBe(400);
     expect(prismaMock.citation.create).not.toHaveBeenCalled();

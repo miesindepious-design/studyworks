@@ -26,8 +26,23 @@ declare global {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
+/** Node 26 exposes an unset localStorage global when no storage file is
+ * supplied. Pin a tiny in-memory store so the card is tested, not the host. */
+function memoryStorage(): Storage {
+  const values = new Map<string, string>();
+  return {
+    get length() { return values.size; },
+    clear: () => values.clear(),
+    getItem: key => values.get(key) ?? null,
+    key: index => Array.from(values.keys())[index] ?? null,
+    removeItem: key => { values.delete(key); },
+    setItem: (key, value) => { values.set(key, String(value)); },
+  };
+}
+
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal('localStorage', memoryStorage());
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -38,6 +53,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function assignment(over: Record<string, unknown> = {}) {
