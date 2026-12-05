@@ -11,7 +11,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { NAV_GROUPS, PAGE_TITLES, type View } from '../config/nav';
 import { ACCENT_THEMES } from '../config/accents';
-import { IconBell, IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconShield } from './icons';
+import { IconBell, IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconSearch, IconShield } from './icons';
 import ProfilePopover from './ProfilePopover';
 import type { AuthUser } from '../api/auth';
 
@@ -217,6 +217,7 @@ export default function AppShell(props: AppShellProps) {
               onClick={onOpenCommandPalette}
               aria-label="Search your workspace"
             >
+              <IconSearch size={15} />
               <span className="sw-search-text">Search your workspace</span>
               <span className="sw-kbd">⌘K</span>
             </button>
