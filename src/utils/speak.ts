@@ -15,6 +15,16 @@ export function personalGreeting(userName: string, target: WakeTarget): string {
   return `Hi ${firstName}. ${assistant} here. How can I help you?`;
 }
 
+/** Stop any assistant speech immediately when a new wake word interrupts it. */
+export function stopSpeaking() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.speechSynthesis?.cancel();
+  } catch {
+    // Speech synthesis is unavailable; there is nothing to interrupt.
+  }
+}
+
 /** Remove formatting that sounds wrong when read literally. */
 function cleanForSpeech(text: string): string {
   return stripEmoji(text)

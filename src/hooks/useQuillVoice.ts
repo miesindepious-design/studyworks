@@ -37,8 +37,10 @@ const TUTOR_PHRASE = 'hi tutor';
 
 function wakePhrase(text: string, tutorActive: boolean): string | null {
   const t = normalise(text);
-  if (t.includes(COPILOT_PHRASE)) return COPILOT_PHRASE;
-  if (tutorActive && t.includes(TUTOR_PHRASE)) return TUTOR_PHRASE;
+  // The assistant must be addressed at the start of the utterance. Merely
+  // talking about a wake phrase must not open the microphone to an assistant.
+  if (t === COPILOT_PHRASE || t.startsWith(COPILOT_PHRASE + ' ')) return COPILOT_PHRASE;
+  if (tutorActive && (t === TUTOR_PHRASE || t.startsWith(TUTOR_PHRASE + ' '))) return TUTOR_PHRASE;
   return null;
 }
 
@@ -51,15 +53,17 @@ export function detectWake(text: string, tutorActive = false): WakeTarget | null
 
 /** The words after the wake phrase — what the student actually asked. */
 export function stripWake(text: string, tutorActive = false): string {
-  const t = normalise(text);
-  const phrase = wakePhrase(t, tutorActive);
-  if (!phrase) return t;
-  const i = t.indexOf(phrase);
-  return t.slice(i + phrase.length).trim();
+  const source = text.trim();
+  const phrase = wakePhrase(source, tutorActive);
+  if (!phrase) return source;
+  // Match the wake phrase for extraction only. Return the student's original
+  // wording so digits, punctuation, accents and mathematical notation survive.
+  const matcher = new RegExp(`^\\s*${phrase.split(' ').join('[\\s,;:.!?-]+')}\\b[\\s,;:.!?-]*`, 'i');
+  return source.replace(matcher, '').trim();
 }
 
 function normalise(text: string): string {
-  return text.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
