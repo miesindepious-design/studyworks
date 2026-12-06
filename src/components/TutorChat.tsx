@@ -10,6 +10,7 @@ import {
 import { formatBytes, TUTOR_DOCUMENT_ACCEPT, type AttachedDoc } from './TutorDocuments';
 import { serverTutor } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
+import { speakText } from '../utils/speak';
 
 interface Props {
   tier: string;
@@ -149,6 +150,9 @@ export default function TutorChat({
       });
       if (generation !== generationRef.current || !mountedRef.current) return;
       setMessages(prev => [...prev, { id: `m${Date.now()}q`, role: 'quill', text: res.response }]);
+      // Typed and spoken questions both get an audible reply. The shared
+      // speaker uses the same natural voice as Copilot.
+      speakText(res.response);
     } catch (err: any) {
       if (generation === generationRef.current && mountedRef.current) {
         addToast(err?.message || 'Quill could not answer that.', 'error');
@@ -356,7 +360,7 @@ export default function TutorChat({
       {hasConversation && (
         <div className="sw-chat-dock">
           {composer}
-          <p className="sw-chat-hint">Say <strong>tutor Quill</strong> to speak or interrupt · Shift + Enter for a new line</p>
+          <p className="sw-chat-hint">Say <strong>Quill</strong> or <strong>Hi Tutor</strong> to speak or interrupt · Shift + Enter for a new line</p>
         </div>
       )}
     </div>

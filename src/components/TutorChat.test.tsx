@@ -8,11 +8,13 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import TutorChat from './TutorChat';
 import { serverTutor, type TutorResponse } from '../api/ai';
+import { speakText } from '../utils/speak';
 import { extractTextFromFile } from '../utils/extractText';
 
 vi.mock('../api/ai', () => ({
   serverTutor: vi.fn().mockResolvedValue({ response: '## Osmosis\n\nOsmosis is **water moving** across a membrane.', sources: [] }),
 }));
+vi.mock('../utils/speak', () => ({ speakText: vi.fn() }));
 vi.mock('../utils/extractText', () => ({
   extractTextFromFile: vi.fn().mockResolvedValue({
     text: 'Photosynthesis turns light into chemical energy.',
@@ -155,6 +157,7 @@ describe("Quill's agent workspace", () => {
 
     expect(serverTutor).toHaveBeenCalledWith(expect.objectContaining({ topic: 'Explain osmosis', mode: 'chat' }));
     expect(container.textContent).toContain('Osmosis is water moving across a membrane.');
+    expect(speakText).toHaveBeenCalledWith('## Osmosis\n\nOsmosis is **water moving** across a membrane.');
     expect(container.textContent).not.toContain('## Osmosis');
     expect(container.querySelector('.sw-chat-rich h3')?.textContent).toBe('Osmosis');
     expect(container.querySelector('.sw-chat-rich strong')?.textContent).toBe('water moving');

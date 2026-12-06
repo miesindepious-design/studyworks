@@ -16,7 +16,7 @@ import Onboarding from './components/Onboarding';
 import QuillVoiceButton from './components/QuillVoiceButton';
 import TutorChat from './components/TutorChat';
 import { parseCommand } from './utils/appCommands';
-import { speakText } from './utils/speak';
+import { personalGreeting, speakText } from './utils/speak';
 import type { WakeTarget } from './hooks/useQuillVoice';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
@@ -177,7 +177,7 @@ export default function App() {
   const [accountTourPending, setAccountTourPending] = useState(false);
   // A question the student spoke. It is handed to Quill when the tutor opens.
   const [pendingVoiceQuestion, setPendingVoiceQuestion] = useState<string | null>(null);
-  // Bumped when the student interrupts the tutor with "tutor Quill".
+  // Bumped when the student interrupts the tutor with "Quill" or "Hi Tutor".
   const [tutorInterrupt, setTutorInterrupt] = useState(0);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
@@ -782,6 +782,11 @@ export default function App() {
         break;
       case 'start-timer':
         setCurrentView('timer');
+        setTimeout(() => {
+          const control = document.querySelector<HTMLElement>('[data-copilot="start-timer"]');
+          // Starting an already-running timer must not pause it.
+          if (control?.getAttribute('data-running') !== 'true') control?.click();
+        }, 140);
         break;
       case 'ask-tutor':
         setCurrentView('tutor');
@@ -822,10 +827,10 @@ export default function App() {
     const q = text.trim();
     if (!q) return;
 
-    // "tutor Quill" — the student is talking to the tutor.
+    // The tutor only answers on its own page. Copilot handles the rest.
     if (target === 'tutor') {
+      if (currentView !== 'tutor') return;
       setPendingVoiceQuestion(q);
-      navigateTo('tutor');
       return;
     }
 
@@ -834,24 +839,38 @@ export default function App() {
     switch (command.kind) {
       case 'navigate':
         navigateTo(command.view);
-        addToast(command.say, 'info');
+        addToast(command.say, 'success');
         speakText(command.say);
         break;
       case 'action':
         handleCopilotAction(command.action);
-        addToast(command.say, 'info');
+        addToast(command.say, 'success');
         speakText(command.say);
         break;
+      case 'guide':
       case 'locate':
         addToast(command.say, 'info');
         speakText(command.say);
         break;
       case 'ask':
+        // General study questions still go to Quill, but only after the
+        // Tutor page is open.
         setPendingVoiceQuestion(command.text);
         navigateTo('tutor');
         break;
     }
-  }, [addToast, handleCopilotAction, navigateTo]);
+  }, [addToast, currentView, handleCopilotAction, navigateTo]);
+
+  /** A wake word on its own gets a personal answer; a same-breath command
+   * goes straight to the request so two replies do not overlap. */
+  const handleVoiceWake = useCallback((target: WakeTarget, hasCommand: boolean) => {
+    if (target === 'tutor' && currentView !== 'tutor') return;
+    if (hasCommand) return;
+    if (target === 'assistant') setCopilotOpen(true);
+    const greeting = personalGreeting(userName, target);
+    addToast(greeting, 'info');
+    speakText(greeting);
+  }, [addToast, currentView, userName]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
@@ -1244,18 +1263,13 @@ export default function App() {
         </div>
       </AppShell>
 
-      {/* The microphone. Always listening for "hey Quill" and "tutor Quill". */}
+      {/* Quill is page-scoped: Copilot elsewhere, the tutor on its own page. */}
       <QuillVoiceButton
+        tutorActive={currentView === 'tutor'}
         onCommand={handleVoiceCommand}
-        onWake={(target) => {
-          if (target === 'tutor') {
-            // Saying "tutor Quill" during an answer stops it.
-            setTutorInterrupt(c => c + 1);
-            navigateTo('tutor');
-          }
-        }}
+        onWake={handleVoiceWake}
         onInterrupt={(target) => {
-          if (target === 'tutor') setTutorInterrupt(c => c + 1);
+          if (target === 'tutor' && currentView === 'tutor') setTutorInterrupt(c => c + 1);
         }}
         onOpenPanel={() => setCopilotOpen(true)}
       />

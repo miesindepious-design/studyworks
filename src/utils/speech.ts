@@ -21,12 +21,16 @@ const VOICE_TIERS: { pattern: RegExp; score: number }[] = [
   // Neural / natural synthesis — the best available everywhere.
   { pattern: /(natural|neural|premium|enhanced)/i,        score: 100 },
   // Named voices that are consistently clear and warm.
-  { pattern: /Microsoft (Aria|Jenny|Emma|Libby|Sonia|Ava|Ryan|Guy|Michelle|Andrew)/i, score: 80 },
+  { pattern: /Microsoft (Aria|Jenny|Emma|Libby|Sonia|Ava|Michelle)/i, score: 80 },
   { pattern: /Google (US|UK) English/i,                     score: 80 },
   { pattern: /(Samantha|Serena|Tessa|Fiona|Allison|Karen|Moira|Vicki|Nicky|Rishi)/i, score: 65 },
   // Legacy desktop voices — usable, but only as a last resort.
   { pattern: /Microsoft (Zira|Hazel|Sonia)/i,               score: 45 },
 ];
+
+/** Friendly female voices are the default across every voice feature. */
+const FEMALE_VOICE = /(Aria|Jenny|Emma|Libby|Sonia|Ava|Michelle|Ana|Natasha|Zoe|Samantha|Serena|Tessa|Fiona|Allison|Karen|Moira|Vicki|Zira|Hazel|\bFemale\b)/i;
+const MALE_VOICE = /(Guy|Ryan|Andrew|Christopher|Brian|David|George|Mark|Ricardo|Fred|Ralph|Albert|Lucas)/i;
 
 /** Legacy voices that sound noticeably robotic — penalised, never chosen. */
 const VOICE_AVOID = /(David|George|Mark|Ricardo|Fred|Ralph|Albert|Lucas)/i;
@@ -60,6 +64,8 @@ export function pickBestVoice(
     for (const tier of VOICE_TIERS) {
       if (tier.pattern.test(name)) { score += tier.score; break; }
     }
+    if (FEMALE_VOICE.test(name)) score += 150;
+    if (MALE_VOICE.test(name)) score -= 150;
     if (VOICE_AVOID.test(name)) score -= 60;
     if (/desktop/i.test(name)) score -= 10;
 

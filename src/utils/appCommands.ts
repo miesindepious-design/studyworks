@@ -24,11 +24,12 @@ import { FEATURE_MAP, findFeature } from './featureMap';
 export type VoiceCommand =
   | { kind: 'navigate'; view: View; label: string; say: string }
   | { kind: 'action';   action: CopilotActionId; label: string; say: string }
+  | { kind: 'guide';    view?: View; label: string; say: string }
   | { kind: 'locate';   label: string; group: string; say: string }
   | { kind: 'ask';      text: string; say: string };
 
 /** The words that mean "do it" rather than "tell me about it". */
-const IMPERATIVE = /\b(open|go to|go to the|show me|show the|launch|start|begin|take me to|navigate to|switch to|put up|bring up)\b/;
+const IMPERATIVE = /\b(open|go to|go to the|show me|show the|launch|start|begin|create|write|make|sync|export|take me to|navigate to|switch to|put up|bring up)\b/;
 
 /** The words that mean "where is it". */
 const LOCATION = /\b(where is|where are|where can i|where do i|how do i find|how can i find|find the|locate)\b/;
@@ -133,12 +134,26 @@ export function parseCommand(raw: string): VoiceCommand {
     }
   }
 
-  // 2. A command to do something: "open the notes", "start a study room".
+  // 2. A question about using StudyWorks belongs to Copilot. A confidence
+  // threshold keeps ordinary study questions on the tutor instead.
+  const matches = matchCopilot(text);
+  const top = matches[0];
+  if (
+    top?.score >= 20 &&
+    /^(how|what|why|when|tell me|explain)\b/.test(lower)
+  ) {
+    const firstStep = top.article.steps?.[0];
+    return {
+      kind: 'guide',
+      view: top.article.view,
+      label: top.article.title,
+      say: `${top.article.summary}${firstStep ? ` Start here: ${firstStep}` : ''}`,
+    };
+  }
+
+  // 3. A command to do something: "open the notes", "start a study room".
   if (IMPERATIVE.test(lower)) {
     const named = findViewMatch(text);
-    // The Copilot's articles know which task a phrase belongs to.
-    const matches = matchCopilot(text);
-    const top = matches[0];
     // An explicit page name wins over an article — "open the study room"
     // is the Study Room, not the Study Group. A page named exactly as the
     // sidebar names it is explicit; a loose synonym is not.
@@ -146,28 +161,29 @@ export function parseCommand(raw: string): VoiceCommand {
       named.word.length >= 6 ||
       NAV_GROUPS.some(g => g.items.some(i => i.view === named.view && i.label.toLowerCase() === named.word))
     );
-    if (!explicit && top?.article.action) {
+    const actionVerb = /\b(start|begin|create|write|make|sync|export)\b/.test(lower);
+    if (top?.article.action && (!explicit || actionVerb)) {
       const label = top.article.title;
-      return { kind: 'action', action: top.article.action, label, say: `Done — ${label}.` };
+      return { kind: 'action', action: top.article.action, label, say: `Done — ${top.article.cta ?? label}.` };
     }
     if (!explicit && top?.article.view) {
       const label = viewLabel(top.article.view);
-      return { kind: 'navigate', view: top.article.view, label, say: `Opening ${label}.` };
+      return { kind: 'navigate', view: top.article.view, label, say: `Done — ${label} is open.` };
     }
     if (named) {
       const label = viewLabel(named.view);
-      return { kind: 'navigate', view: named.view, label, say: `Opening ${label}.` };
+      return { kind: 'navigate', view: named.view, label, say: `Done — ${label} is open.` };
     }
   }
 
-  // 3. "Open the notes" without an imperative word, said plainly.
+  // 4. "Open the notes" without an imperative word, said plainly.
   const view = findView(text);
   if (view && lower.split(/\s+/).length <= 4) {
     const label = viewLabel(view);
-    return { kind: 'navigate', view, label, say: `Opening ${label}.` };
+    return { kind: 'navigate', view, label, say: `Done — ${label} is open.` };
   }
 
-  // 4. Anything else is a question for Quill.
+  // 5. Anything else is a question for Quill.
   return { kind: 'ask', text, say: '' };
   // eslint-disable-next-line no-unreachable
 }

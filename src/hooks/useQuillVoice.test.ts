@@ -1,13 +1,9 @@
 /**
  * The wake words.
  *
- * Two phrases, two different things:
- *   - "hey Quill"   → the assistant: navigate the app, run a task, answer.
- *   - "tutor Quill" → the tutor starts listening.
- *
- * The rule that matters: the tutor's phrase must win over the assistant's,
- * because "tutor Quill" contains "quill". And anything that is not a wake
- * word is ignored — the tutor carries on working.
+ * "Quill" routes by page: Copilot around the app, the tutor on its own page.
+ * "Hi Tutor" only works on the tutor page. Anything that is not a wake word
+ * is ignored — the tutor carries on working.
  */
 import { describe, it, expect } from 'vitest';
 
@@ -20,15 +16,17 @@ describe('the wake words', () => {
     expect(detectWake('okay quill')).toBe('assistant');
   });
 
-  it('wakes the tutor', () => {
-    expect(detectWake('tutor Quill')).toBe('tutor');
-    expect(detectWake('Tutor Quill, explain photosynthesis')).toBe('tutor');
+  it('routes a bare Quill to the tutor only on the tutor page', () => {
+    expect(detectWake('quill', true)).toBe('tutor');
+    expect(detectWake('Quill, explain photosynthesis', true)).toBe('tutor');
+    expect(detectWake('Quill, open my notes')).toBe('assistant');
   });
 
-  it('gives the tutor its phrase even though it contains quill', () => {
-    // "tutor Quill" contains "quill" — the tutor must win.
-    expect(detectWake('tutor quill')).toBe('tutor');
-    expect(detectWake('hey tutor quill')).toBe('tutor');
+  it('answers to Hi Tutor only on the tutor page', () => {
+    expect(detectWake('hi tutor', true)).toBe('tutor');
+    expect(detectWake('Hi Tutor, explain photosynthesis', true)).toBe('tutor');
+    expect(detectWake('hi tutor')).toBeNull();
+    expect(detectWake('Hi Tutor, explain photosynthesis')).toBeNull();
   });
 
   it('answers to a bare Quill as well', () => {
@@ -47,7 +45,8 @@ describe('the wake words', () => {
 
   it('takes the words after the wake phrase as the ask', () => {
     expect(stripWake('hey Quill open my notes')).toBe('open my notes');
-    expect(stripWake('tutor Quill, explain photosynthesis')).toBe('explain photosynthesis');
+    expect(stripWake('Quill, explain photosynthesis', true)).toBe('explain photosynthesis');
+    expect(stripWake('Hi Tutor, explain photosynthesis', true)).toBe('explain photosynthesis');
   });
 
   it('keeps a command that comes in the same breath as the wake word', () => {
@@ -55,6 +54,7 @@ describe('the wake words', () => {
     // wake word are the command and must not be thrown away.
     expect(detectWake('hey Quill open my notes')).toBe('assistant');
     expect(stripWake('hey Quill open my notes')).toBe('open my notes');
-    expect(stripWake('tutor Quill explain photosynthesis')).toBe('explain photosynthesis');
+    expect(detectWake('Hi Tutor explain photosynthesis', true)).toBe('tutor');
+    expect(stripWake('Hi Tutor explain photosynthesis', true)).toBe('explain photosynthesis');
   });
 });
