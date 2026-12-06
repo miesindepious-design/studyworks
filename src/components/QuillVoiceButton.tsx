@@ -42,6 +42,16 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
   }, [showOptions]);
 
   const busy = voice.status === 'thinking';
+  const activeClass = voice.activeTarget === 'assistant'
+    ? ' copilot-active'
+    : voice.activeTarget === 'tutor'
+      ? ' tutor-active'
+      : '';
+  const activeLabel = voice.activeTarget === 'assistant'
+    ? 'Copilot is listening'
+    : voice.activeTarget === 'tutor'
+      ? 'AI Tutor is listening'
+      : 'Voice assistant — always listening';
 
   return (
     <div className="quill-voice" ref={wrapRef}>
@@ -51,8 +61,8 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
             <IconSparkles size={13} /> Always listening
           </p>
           <p className="quill-voice-note">
-            Say <strong>Quill</strong> for Copilot anywhere in the app. On the AI Tutor page,
-            say <strong>Quill</strong> or <strong>Hi Tutor</strong> and the tutor will answer instead.
+            Say <strong>Hi Quill</strong> for Copilot anywhere in the app. On the AI Tutor page,
+            say <strong>Hi Tutor</strong> and the tutor will answer instead.
           </p>
           {voice.transcript && (
             <p className="quill-voice-transcript">&ldquo;{voice.transcript}&rdquo;</p>
@@ -75,10 +85,11 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
 
       <button
         type="button"
-        className={`quill-voice-mic${voice.status === 'listening' || voice.status === 'heard' ? ' on' : ''}${busy ? ' busy' : ''}`}
+        className={`quill-voice-mic${voice.status === 'listening' || voice.status === 'heard' ? ' on' : ''}${busy ? ' busy' : ''}${activeClass}`}
         onClick={() => setShowOptions(on => !on)}
-        title="Voice assistant — always listening"
-        aria-label="Voice assistant — always listening"
+        title={activeLabel}
+        aria-label={activeLabel}
+        data-active-assistant={voice.activeTarget || undefined}
       >
         <IconMic size={18} />
       </button>

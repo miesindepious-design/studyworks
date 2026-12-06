@@ -1,59 +1,49 @@
 /**
- * The wake words.
- *
- * "Quill" routes by page: Copilot around the app, the tutor on its own page.
- * "Hi Tutor" only works on the tutor page. Anything that is not a wake word
- * is ignored — the tutor carries on working.
+ * Exact wake words: "Hi Quill" for Copilot and "Hi Tutor" for the tutor.
+ * The tutor remains scoped to its page. Bare names and old wake phrases are
+ * deliberately ignored so ordinary conversation does not trigger the AI.
  */
 import { describe, it, expect } from 'vitest';
 
 import { detectWake, stripWake } from './useQuillVoice';
 
-describe('the wake words', () => {
-  it('wakes the assistant', () => {
-    expect(detectWake('hey Quill')).toBe('assistant');
-    expect(detectWake('Hey Quill, open my notes')).toBe('assistant');
-    expect(detectWake('okay quill')).toBe('assistant');
+describe('the exact wake words', () => {
+  it('wakes Copilot with Hi Quill anywhere, including the tutor page', () => {
+    expect(detectWake('hi quill')).toBe('assistant');
+    expect(detectWake('Hi Quill, open my notes')).toBe('assistant');
+    expect(detectWake('hi quill', true)).toBe('assistant');
   });
 
-  it('routes a bare Quill to the tutor only on the tutor page', () => {
-    expect(detectWake('quill', true)).toBe('tutor');
-    expect(detectWake('Quill, explain photosynthesis', true)).toBe('tutor');
-    expect(detectWake('Quill, open my notes')).toBe('assistant');
-  });
-
-  it('answers to Hi Tutor only on the tutor page', () => {
+  it('wakes the tutor with Hi Tutor only on the tutor page', () => {
     expect(detectWake('hi tutor', true)).toBe('tutor');
     expect(detectWake('Hi Tutor, explain photosynthesis', true)).toBe('tutor');
     expect(detectWake('hi tutor')).toBeNull();
     expect(detectWake('Hi Tutor, explain photosynthesis')).toBeNull();
   });
 
-  it('answers to a bare Quill as well', () => {
-    expect(detectWake('quill')).toBe('assistant');
-    expect(detectWake('Quill, open my notes')).toBe('assistant');
+  it('ignores bare names and the old wake phrases', () => {
+    expect(detectWake('quill')).toBeNull();
+    expect(detectWake('quill', true)).toBeNull();
+    expect(detectWake('hey quill')).toBeNull();
+    expect(detectWake('okay quill')).toBeNull();
+    expect(detectWake('tutor quill', true)).toBeNull();
   });
 
-  it('ignores everything else', () => {
-    // The rule that matters: the tutor carries on working through every
-    // sound that is not its wake word.
+  it('ignores ordinary conversation', () => {
     expect(detectWake('what is photosynthesis')).toBeNull();
     expect(detectWake('turn on the light')).toBeNull();
     expect(detectWake('the teacher is talking')).toBeNull();
     expect(detectWake('')).toBeNull();
   });
 
-  it('takes the words after the wake phrase as the ask', () => {
-    expect(stripWake('hey Quill open my notes')).toBe('open my notes');
-    expect(stripWake('Quill, explain photosynthesis', true)).toBe('explain photosynthesis');
+  it('takes the words after the exact wake phrase as the ask', () => {
+    expect(stripWake('Hi Quill open my notes')).toBe('open my notes');
     expect(stripWake('Hi Tutor, explain photosynthesis', true)).toBe('explain photosynthesis');
   });
 
   it('keeps a command that comes in the same breath as the wake word', () => {
-    // "hey Quill, open my notes" is one utterance. The words after the
-    // wake word are the command and must not be thrown away.
-    expect(detectWake('hey Quill open my notes')).toBe('assistant');
-    expect(stripWake('hey Quill open my notes')).toBe('open my notes');
+    expect(detectWake('Hi Quill open my notes')).toBe('assistant');
+    expect(stripWake('Hi Quill open my notes')).toBe('open my notes');
     expect(detectWake('Hi Tutor explain photosynthesis', true)).toBe('tutor');
     expect(stripWake('Hi Tutor explain photosynthesis', true)).toBe('explain photosynthesis');
   });

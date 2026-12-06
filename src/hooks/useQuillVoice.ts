@@ -31,21 +31,22 @@ export interface QuillVoiceOptions {
   onStop?: () => void;
 }
 
-/** Shared Quill phrases. Their target depends on the page on screen. */
-const QUILL_PHRASES = ['hey quill', 'ok quill', 'okay quill', 'quill'] as const;
-const TUTOR_ONLY_PHRASES = ['hi tutor'] as const;
+/** Exact wake phrases. Copilot works anywhere; the tutor stays on its page. */
+const COPILOT_PHRASE = 'hi quill';
+const TUTOR_PHRASE = 'hi tutor';
 
 function wakePhrase(text: string, tutorActive: boolean): string | null {
   const t = normalise(text);
-  const phrases = tutorActive ? [...TUTOR_ONLY_PHRASES, ...QUILL_PHRASES] : QUILL_PHRASES;
-  return phrases.find(phrase => t.includes(phrase)) ?? null;
+  if (t.includes(COPILOT_PHRASE)) return COPILOT_PHRASE;
+  if (tutorActive && t.includes(TUTOR_PHRASE)) return TUTOR_PHRASE;
+  return null;
 }
 
-/** Which assistant should answer, scoped to the page the student is using. */
+/** Which assistant should answer. */
 export function detectWake(text: string, tutorActive = false): WakeTarget | null {
   const phrase = wakePhrase(text, tutorActive);
   if (!phrase) return null;
-  return tutorActive ? 'tutor' : 'assistant';
+  return phrase === TUTOR_PHRASE ? 'tutor' : 'assistant';
 }
 
 /** The words after the wake phrase — what the student actually asked. */
@@ -64,6 +65,8 @@ function normalise(text: string): string {
 export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
   const [status, setStatus] = useState<QuillVoiceStatus>('off');
   const [transcript, setTranscript] = useState('');
+  /** Which assistant the microphone is currently routed to. */
+  const [activeTarget, setActiveTarget] = useState<WakeTarget | null>(null);
   const [speechAvailable, setSpeechAvailable] = useState(true);
   /** Set while a wake word has been heard and the next words are the ask. */
   const armedRef = useRef<WakeTarget | null>(null);
@@ -124,20 +127,27 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
 
     const armed = armedRef.current;
     if (armed) {
+      // A new wake phrase always switches assistants. Only ordinary speech is
+      // treated as the request for the assistant that was armed.
+      const newWake = detectWake(clean, tutorActiveRef.current);
+      if (!newWake) {
+        armedRef.current = null;
+        // Leaving the tutor page disarms the tutor instead of letting it reply
+        // over Copilot elsewhere in the app.
+        if (armed === 'tutor' && !tutorActiveRef.current) return;
+        const ask = stripWake(clean, tutorActiveRef.current) || clean;
+        setStatus('thinking');
+        commandRef.current(ask, armed);
+        return;
+      }
       armedRef.current = null;
-      // Leaving the tutor page disarms the tutor instead of letting it reply
-      // over Copilot elsewhere in the app.
-      if (armed === 'tutor' && !tutorActiveRef.current) return;
-      const ask = stripWake(clean, tutorActiveRef.current) || clean;
-      setStatus('thinking');
-      commandRef.current(ask, armed);
-      return;
     }
 
     const active = tutorActiveRef.current;
     const wake = detectWake(clean, active);
     if (wake) {
       setTranscript('');
+      setActiveTarget(wake);
       const rest = stripWake(clean, active);
       interruptRef.current?.(wake);
       wakeRef.current?.(wake, Boolean(rest));
@@ -155,6 +165,15 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       setStatus('heard');
     }
   }, []);
+
+  // Leaving the Tutor page clears the tutor route and its colour. Copilot
+  // stays available anywhere in the app.
+  useEffect(() => {
+    if (!tutorActive) {
+      if (armedRef.current === 'tutor') armedRef.current = null;
+      setActiveTarget(target => target === 'tutor' ? null : target);
+    }
+  }, [tutorActive]);
 
   const startRecognition = useCallback((onText: (text: string) => void) => {
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -274,9 +293,11 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     status,
     transcript,
     speechAvailable,
+    /** Which assistant is currently selected by a wake word. */
+    activeTarget,
     /** True when the app is listening for the wake word. */
     alwaysOn: true,
     speak,
-    stop: () => { stopListening(); setStatus('off'); stopRef.current?.(); },
+    stop: () => { stopListening(); setStatus('off'); setActiveTarget(null); stopRef.current?.(); },
   };
 }
