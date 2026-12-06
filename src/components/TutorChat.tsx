@@ -120,9 +120,9 @@ export default function TutorChat({
     fileRef.current?.click();
   }, [addToast, setCurrentView, unlocked]);
 
-  const send = useCallback(async (text: string) => {
+  const send = useCallback(async (text: string, replace = false) => {
     const ask = text.trim();
-    if (!ask || busy) return;
+    if (!ask || (busy && !replace)) return;
     if (!unlocked) {
       addToast('Connect your free Quill key in Settings to use Quill.', 'info');
       setCurrentView('settings');
@@ -162,18 +162,21 @@ export default function TutorChat({
     }
   }, [addToast, busy, docs, level, setCurrentView, unlocked]);
 
-  useEffect(() => {
-    const q = pendingQuestion?.trim();
-    if (!q) return;
-    onPendingQuestionConsumed?.();
-    void send(q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingQuestion]);
-
+  // Cancel the old generation before the pending-question effect starts its
+  // replacement. React runs these effects in declaration order.
   useEffect(() => {
     if (!interruptSignal) return;
     cancelPending();
   }, [interruptSignal, cancelPending]);
+
+  useEffect(() => {
+    const q = pendingQuestion?.trim();
+    if (!q) return;
+    onPendingQuestionConsumed?.();
+    // A wake word replaces an older request; typed sends still guard on busy.
+    void send(q, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingQuestion]);
 
   const onFiles = useCallback(async (incoming: File[]) => {
     if (!unlocked) {

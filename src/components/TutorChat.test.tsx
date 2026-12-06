@@ -144,6 +144,44 @@ describe("Quill's agent workspace", () => {
     await act(async () => root.unmount());
   });
 
+  it('accepts a same-breath voice question while interrupting the previous reply', async () => {
+    let finishOld!: (value: TutorResponse) => void;
+    let finishNew!: (value: TutorResponse) => void;
+    vi.mocked(serverTutor)
+      .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
+      .mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
+    const { container, root, addToast, addDocuments } = await mount();
+    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(textarea, 'Old question');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(container, 'Send message');
+    await act(async () => {
+      root.render(createElement(TutorChat, {
+        tier: 'pro',
+        aiUnlocked: true,
+        addToast,
+        addDocuments,
+        setCurrentView: vi.fn(),
+        pendingQuestion: 'What is 2 plus 2?',
+        onPendingQuestionConsumed: vi.fn(),
+        interruptSignal: 1,
+      }));
+    });
+    await flush();
+    expect(serverTutor).toHaveBeenCalledWith(expect.objectContaining({ topic: 'What is 2 plus 2?' }));
+    finishNew({ response: 'The answer is 4.', sources: [], topic: 'What is 2 plus 2?', mode: 'chat', educationLevel: null });
+    await flush();
+    expect(container.textContent).toContain('The answer is 4.');
+    expect(speakText).toHaveBeenCalledWith('The answer is 4.');
+    finishOld({ response: 'The old answer must not appear.', sources: [], topic: 'Old question', mode: 'chat', educationLevel: null });
+    await flush();
+    expect(container.textContent).not.toContain('The old answer must not appear.');
+    await act(async () => root.unmount());
+  });
+
   it('moves the same composer to the dock when a conversation starts', async () => {
     const { container, root } = await mount();
     const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
