@@ -1,11 +1,11 @@
 {
-  "version": "0.2.23",
-  "notes": "Quill and Copilot are now conversational. Say Quill for Copilot around the app, or Quill and Hi Tutor on the AI Tutor page. Wake words greet you by name, typed and spoken tutor questions receive spoken answers, and a natural female voice is preferred across voice features. Copilot answers app guide questions, performs real actions such as starting the timer, and confirms when done.",
-  "pub_date": "2026-12-06T08:06:01Z",
+  "version": "0.2.24",
+  "notes": "Quill and Copilot now use clear wake words: say Hi Quill for Copilot anywhere, and Hi Tutor for the AI Tutor on its page. The listening button changes colour so you always know which assistant is active. Both assistants greet you by first name and answer out loud with a natural, warm voice.",
+  "pub_date": "2026-12-06T13:56:33Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lkblBSYUkwTTFWdG1mQktuQUlLWDFDNnhGUnNuZ0d5TUlXSVVENUorcXNRbmY4YjVWNndKZndQZmd3T2pidFByV00xS0V3WGdMUUpzakVjenlqRGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQzNzkxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMwprUWNwa28rNUxnZEhYTWxkbTZEYlA4aDBYUVE0bDhQNTFGS1pOTDcwV000MStjcllNQ3BQZlhZTUNYUVNFcDIrTU5XS2pNY05xMWZjdmsxcGVXbG1BZz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.23/StudyWorks_0.2.23_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLytxR2pUemQxUlZ1Wml2L3FPTUZGRFhUWlYzbHQ2N0ZCZVlJb1dlaVFKMno0Tjk1UFZ0a0IvajkzejUwMW93b3QrY1FQT24rY2FRaWdrMEpEbjJxTmdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTYzMzU2CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNApaeThBV1hvdEs5elFQOE1CUXFzL1AyNFIvQXdvZ0xnd3ZIMndTdkt3a2tWWXVPK3FybXkvZnBEbkxmQ3RwbVpnWmo5N090aFFJZ1lpS2xCV3lsY05CQT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.24/StudyWorks_0.2.24_x64-setup.exe"
     }
   }
 }
