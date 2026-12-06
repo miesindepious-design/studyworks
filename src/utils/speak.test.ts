@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personalGreeting, speakText } from './speak';
+import * as speaker from './speak';
+
+const { personalGreeting, speakText } = speaker;
 
 class FakeUtterance {
   text: string;
@@ -44,6 +46,12 @@ describe('shared assistant speech', () => {
     speakText('## Answer\n**Osmosis** moves water.');
     expect(spoken[0].text).toBe('Answer');
     expect(spoken[1].text).toBe('Osmosis moves water.');
+  });
+
+  it('can immediately interrupt the assistant that is currently speaking', () => {
+    expect((speaker as any).stopSpeaking).toBeTypeOf('function');
+    (speaker as any).stopSpeaking();
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
 

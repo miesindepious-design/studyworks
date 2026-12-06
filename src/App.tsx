@@ -16,7 +16,7 @@ import Onboarding from './components/Onboarding';
 import QuillVoiceButton from './components/QuillVoiceButton';
 import TutorChat from './components/TutorChat';
 import { parseCommand } from './utils/appCommands';
-import { personalGreeting, speakText } from './utils/speak';
+import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
 import type { WakeTarget } from './hooks/useQuillVoice';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
@@ -1269,8 +1269,9 @@ export default function App() {
         onCommand={handleVoiceCommand}
         onWake={handleVoiceWake}
         onInterrupt={() => {
-          // Any wake word cuts off a tutor answer, so Copilot and the tutor
-          // never speak over each other.
+          // Any wake word immediately cuts off either assistant's speech, so
+          // Copilot and the tutor never speak over each other.
+          stopSpeaking();
           if (currentView === 'tutor') setTutorInterrupt(c => c + 1);
         }}
         onOpenPanel={() => setCopilotOpen(true)}
