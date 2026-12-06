@@ -1,11 +1,11 @@
 {
-  "version": "0.2.22",
-  "notes": "A full app debugging pass. Password recovery works end to end, updates wait for consent, and the microphone stops cleanly. Quill no longer accepts stale answers, pricing shows the real yearly saving, and free accounts see the correct plan. The mobile tour stays on screen, note exports open on demand, and blank controls and type errors are fixed.",
-  "pub_date": "2026-12-05T19:41:02Z",
+  "version": "0.2.23",
+  "notes": "Quill and Copilot are now conversational. Say Quill for Copilot around the app, or Quill and Hi Tutor on the AI Tutor page. Wake words greet you by name, typed and spoken tutor questions receive spoken answers, and a natural female voice is preferred across voice features. Copilot answers app guide questions, performs real actions such as starting the timer, and confirms when done.",
+  "pub_date": "2026-12-06T08:06:01Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzExckttM3JnOWNOamlhZXZuSVVYNS8rb2Mxd0hhMEZ4Yk1PR2R5d3FIZDFNTmhseWpWenlycHA1aVFKL1FzNXZqZ3dKQkoxbG9hc0syOTRvVVQ4Tmd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk4MjAyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMgoyK2J6SWdYTXpocFl6MCtkUmFoZmNCQTZFck1XT3U4Vk9qNS9XTS9ZWkQrMml5Q2dxY2tmVUU3UDVkeFB1Nzd1V2RSbDU0SDFYcEZGdDZ4WUhFUllCdz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.22/StudyWorks_0.2.22_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lkblBSYUkwTTFWdG1mQktuQUlLWDFDNnhGUnNuZ0d5TUlXSVVENUorcXNRbmY4YjVWNndKZndQZmd3T2pidFByV00xS0V3WGdMUUpzakVjenlqRGdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTQzNzkxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMwprUWNwa28rNUxnZEhYTWxkbTZEYlA4aDBYUVE0bDhQNTFGS1pOTDcwV000MStjcllNQ3BQZlhZTUNYUVNFcDIrTU5XS2pNY05xMWZjdmsxcGVXbG1BZz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.23/StudyWorks_0.2.23_x64-setup.exe"
     }
   }
 }

@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.22',
+    version: '0.2.23',
     notes: "A full app debugging pass. Password recovery works end to end, updates wait for consent, and the microphone stops cleanly. Quill no longer accepts stale answers, pricing shows the real yearly saving, and free accounts see the correct plan. The mobile tour stays on screen, note exports open on demand, and blank controls and type errors are fixed.",
     pub_date: "2026-12-05T19:41:02Z",
     platforms: {
       'windows-x86_64': {
         signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzExckttM3JnOWNOamlhZXZuSVVYNS8rb2Mxd0hhMEZ4Yk1PR2R5d3FIZDFNTmhseWpWenlycHA1aVFKL1FzNXZqZ3dKQkoxbG9hc0syOTRvVVQ4Tmd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NDk4MjAyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yMgoyK2J6SWdYTXpocFl6MCtkUmFoZmNCQTZFck1XT3U4Vk9qNS9XTS9ZWkQrMml5Q2dxY2tmVUU3UDVkeFB1Nzd1V2RSbDU0SDFYcEZGdDZ4WUhFUllCdz09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.22/StudyWorks_0.2.22_x64-setup.exe',
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.23/StudyWorks_0.2.23_x64-setup.exe',
       },
     },
   });
