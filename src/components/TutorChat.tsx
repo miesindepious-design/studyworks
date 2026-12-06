@@ -360,7 +360,7 @@ export default function TutorChat({
       {hasConversation && (
         <div className="sw-chat-dock">
           {composer}
-          <p className="sw-chat-hint">Say <strong>Quill</strong> or <strong>Hi Tutor</strong> to speak or interrupt · Shift + Enter for a new line</p>
+          <p className="sw-chat-hint">Say <strong>Hi Tutor</strong> to speak or interrupt · Shift + Enter for a new line</p>
         </div>
       )}
     </div>

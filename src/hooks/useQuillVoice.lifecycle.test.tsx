@@ -82,18 +82,24 @@ describe('the microphone lifecycle', () => {
     expect(instances[1].starts).toBe(1);
   });
 
-  it('uses the current page to route the same wake word', async () => {
+  it('routes each exact wake word to its own assistant', async () => {
     await act(async () => { root.render(createElement(RoutingHarness, { tutorActive: false })); });
-    await act(async () => { hear('Quill, open my notes'); });
+    await act(async () => { hear('Hi Quill, open my notes'); });
     expect(wakeMock).toHaveBeenCalledWith('assistant', true);
     expect(commandMock).toHaveBeenCalledWith('open my notes', 'assistant');
+    expect(latest?.activeTarget).toBe('assistant');
 
     commandMock.mockClear();
     wakeMock.mockClear();
     await act(async () => { root.render(createElement(RoutingHarness, { tutorActive: true })); });
-    await act(async () => { hear('Quill'); });
+    await act(async () => { hear('Hi Quill'); });
+    expect(wakeMock).toHaveBeenCalledWith('assistant', false);
+    expect(latest?.activeTarget).toBe('assistant');
+
+    wakeMock.mockClear();
+    await act(async () => { hear('Hi Tutor'); });
     expect(wakeMock).toHaveBeenCalledWith('tutor', false);
-    expect(commandMock).not.toHaveBeenCalled();
+    expect(latest?.activeTarget).toBe('tutor');
     await act(async () => { hear('what is osmosis'); });
     expect(commandMock).toHaveBeenCalledWith('what is osmosis', 'tutor');
   });

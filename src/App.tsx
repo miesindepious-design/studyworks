@@ -1268,8 +1268,10 @@ export default function App() {
         tutorActive={currentView === 'tutor'}
         onCommand={handleVoiceCommand}
         onWake={handleVoiceWake}
-        onInterrupt={(target) => {
-          if (target === 'tutor' && currentView === 'tutor') setTutorInterrupt(c => c + 1);
+        onInterrupt={() => {
+          // Any wake word cuts off a tutor answer, so Copilot and the tutor
+          // never speak over each other.
+          if (currentView === 'tutor') setTutorInterrupt(c => c + 1);
         }}
         onOpenPanel={() => setCopilotOpen(true)}
       />

@@ -5641,6 +5641,31 @@ select.sw-focus-select option {
 
 .quill-voice-mic.busy { opacity: .7; animation: none; }
 
+/* The microphone shows which assistant is active. */
+.quill-voice-mic.copilot-active {
+  background: #0f9b8e;
+  border-color: #14b8a6;
+  color: #ffffff;
+  animation: quill-pulse-copilot 1.5s var(--sw-ease-out) infinite;
+}
+
+.quill-voice-mic.tutor-active {
+  background: #7c3aed;
+  border-color: #a855f7;
+  color: #ffffff;
+  animation: quill-pulse-tutor 1.5s var(--sw-ease-out) infinite;
+}
+
+@keyframes quill-pulse-copilot {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, .45); }
+  50%      { box-shadow: 0 0 0 10px rgba(20, 184, 166, 0); }
+}
+
+@keyframes quill-pulse-tutor {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, .45); }
+  50%      { box-shadow: 0 0 0 10px rgba(168, 85, 247, 0); }
+}
+
 @keyframes quill-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-accent) 45%, transparent); }
   50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-accent) 0%, transparent); }
