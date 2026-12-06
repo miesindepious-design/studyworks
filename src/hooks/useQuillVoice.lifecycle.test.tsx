@@ -10,8 +10,8 @@ import { useQuillVoice } from './useQuillVoice';
 const instances: FakeRecognition[] = [];
 class FakeRecognition {
   onend: (() => void) | null = null;
-  onresult = null;
-  onerror = null;
+  onresult: any = null;
+  onerror: any = null;
   lang = '';
   continuous = false;
   interimResults = false;
@@ -29,9 +29,23 @@ function Harness() {
   return null;
 }
 
+const commandMock = vi.fn();
+const wakeMock = vi.fn();
+function RoutingHarness({ tutorActive }: { tutorActive: boolean }) {
+  latest = useQuillVoice({ onCommand: commandMock, onWake: wakeMock, tutorActive });
+  return null;
+}
+
+function hear(text: string) {
+  const result = Object.assign([{ transcript: text }], { isFinal: true });
+  instances[0]?.onresult?.({ resultIndex: 0, results: [result] });
+}
+
 beforeEach(() => {
   instances.length = 0;
   latest = null;
+  commandMock.mockClear();
+  wakeMock.mockClear();
   vi.stubGlobal('SpeechRecognition', FakeRecognition);
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -66,5 +80,28 @@ describe('the microphone lifecycle', () => {
     await act(async () => { instances[0].onend?.(); });
     expect(instances).toHaveLength(2);
     expect(instances[1].starts).toBe(1);
+  });
+
+  it('uses the current page to route the same wake word', async () => {
+    await act(async () => { root.render(createElement(RoutingHarness, { tutorActive: false })); });
+    await act(async () => { hear('Quill, open my notes'); });
+    expect(wakeMock).toHaveBeenCalledWith('assistant', true);
+    expect(commandMock).toHaveBeenCalledWith('open my notes', 'assistant');
+
+    commandMock.mockClear();
+    wakeMock.mockClear();
+    await act(async () => { root.render(createElement(RoutingHarness, { tutorActive: true })); });
+    await act(async () => { hear('Quill'); });
+    expect(wakeMock).toHaveBeenCalledWith('tutor', false);
+    expect(commandMock).not.toHaveBeenCalled();
+    await act(async () => { hear('what is osmosis'); });
+    expect(commandMock).toHaveBeenCalledWith('what is osmosis', 'tutor');
+  });
+
+  it('ignores Hi Tutor outside the tutor page', async () => {
+    await act(async () => { root.render(createElement(RoutingHarness, { tutorActive: false })); });
+    await act(async () => { hear('Hi Tutor, explain osmosis'); });
+    expect(wakeMock).not.toHaveBeenCalled();
+    expect(commandMock).not.toHaveBeenCalled();
   });
 });

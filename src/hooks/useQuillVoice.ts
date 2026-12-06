@@ -1,11 +1,9 @@
 /**
  * useQuillVoice — the hands-free assistant.
  *
- * The wake word is always on while the app is open:
- *   - "hey Quill"   → the assistant (the Copilot's knowledge): navigate the
- *                     app, run a task, or answer a question.
- *   - "tutor Quill" → the tutor starts listening. Any other sound is
- *                     ignored and the tutor carries on working.
+ * "Quill" is scoped to the page: it wakes Copilot around the app and the
+ * tutor on the AI Tutor page. "Hi Tutor" only works on the AI Tutor page.
+ * This keeps the two assistants from answering over each other.
  *
  * Two ways of hearing:
  *   - The browser's own speech recognition, where it exists.
@@ -13,6 +11,7 @@
  *     them. That is the path the desktop app takes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { speakText } from '../utils/speak';
 
 export type QuillVoiceStatus = 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking' | 'unavailable';
 
@@ -22,54 +21,47 @@ export type WakeTarget = 'assistant' | 'tutor';
 export interface QuillVoiceOptions {
   /** Called with what the student said, after a wake word. */
   onCommand: (text: string, target: WakeTarget) => void;
-  /** Called when the wake word is heard, before the words after it. */
-  onWake?: (target: WakeTarget) => void;
+  /** Whether the AI Tutor page is currently on screen. */
+  tutorActive?: boolean;
+  /** Called on a wake word. hasCommand is true for a same-breath request. */
+  onWake?: (target: WakeTarget, hasCommand: boolean) => void;
   /** The tutor is speaking — the wake word should interrupt it. */
   onInterrupt?: (target: WakeTarget) => void;
   /** The microphone is off (the student closed it). */
   onStop?: () => void;
 }
 
-/** The phrases that wake the app up. The tutor has its own. */
-const WAKE_PHRASES: { phrase: string; target: WakeTarget }[] = [
-  { phrase: 'tutor quill', target: 'tutor' },
-  { phrase: 'hey quill', target: 'assistant' },
-  { phrase: 'hey, quill', target: 'assistant' },
-  { phrase: 'ok quill', target: 'assistant' },
-  { phrase: 'okay quill', target: 'assistant' },
-  { phrase: 'quill', target: 'assistant' },
-];
+/** Shared Quill phrases. Their target depends on the page on screen. */
+const QUILL_PHRASES = ['hey quill', 'ok quill', 'okay quill', 'quill'] as const;
+const TUTOR_ONLY_PHRASES = ['hi tutor'] as const;
 
-/**
- * Which wake phrase was said, if any.
- *
- * "tutor quill" is checked first: it contains "quill", and the tutor must
- * win.
- */
-export function detectWake(text: string): WakeTarget | null {
+function wakePhrase(text: string, tutorActive: boolean): string | null {
   const t = normalise(text);
-  if (!t) return null;
-  for (const w of WAKE_PHRASES) {
-    if (t.includes(w.phrase)) return w.target;
-  }
-  return null;
+  const phrases = tutorActive ? [...TUTOR_ONLY_PHRASES, ...QUILL_PHRASES] : QUILL_PHRASES;
+  return phrases.find(phrase => t.includes(phrase)) ?? null;
+}
+
+/** Which assistant should answer, scoped to the page the student is using. */
+export function detectWake(text: string, tutorActive = false): WakeTarget | null {
+  const phrase = wakePhrase(text, tutorActive);
+  if (!phrase) return null;
+  return tutorActive ? 'tutor' : 'assistant';
 }
 
 /** The words after the wake phrase — what the student actually asked. */
-export function stripWake(text: string): string {
+export function stripWake(text: string, tutorActive = false): string {
   const t = normalise(text);
-  for (const w of WAKE_PHRASES) {
-    const i = t.indexOf(w.phrase);
-    if (i >= 0) return t.slice(i + w.phrase.length).trim();
-  }
-  return t;
+  const phrase = wakePhrase(t, tutorActive);
+  if (!phrase) return t;
+  const i = t.indexOf(phrase);
+  return t.slice(i + phrase.length).trim();
 }
 
 function normalise(text: string): string {
   return text.toLowerCase().replace(/[^a-z\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
+export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
   const [status, setStatus] = useState<QuillVoiceStatus>('off');
   const [transcript, setTranscript] = useState('');
   const [speechAvailable, setSpeechAvailable] = useState(true);
@@ -81,11 +73,13 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const commandRef = useRef(onCommand);
+  const tutorActiveRef = useRef(tutorActive);
   const wakeRef = useRef(onWake);
   const interruptRef = useRef(onInterrupt);
   const stopRef = useRef(onStop);
 
   commandRef.current = onCommand;
+  tutorActiveRef.current = tutorActive;
   wakeRef.current = onWake;
   interruptRef.current = onInterrupt;
   stopRef.current = onStop;
@@ -125,27 +119,31 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
   const handleHeard = useCallback((text: string) => {
     const clean = text.trim();
     if (!clean) return;
+    // Do not transcribe our own greeting back in as the student's question.
+    if (normalise(clean).includes('how can i help you')) return;
 
     const armed = armedRef.current;
     if (armed) {
       armedRef.current = null;
-      const ask = stripWake(clean) || clean;
+      // Leaving the tutor page disarms the tutor instead of letting it reply
+      // over Copilot elsewhere in the app.
+      if (armed === 'tutor' && !tutorActiveRef.current) return;
+      const ask = stripWake(clean, tutorActiveRef.current) || clean;
       setStatus('thinking');
       commandRef.current(ask, armed);
       return;
     }
 
-    const wake = detectWake(clean);
+    const active = tutorActiveRef.current;
+    const wake = detectWake(clean, active);
     if (wake) {
       setTranscript('');
-      // Saying "tutor Quill" while the tutor is talking interrupts it.
+      const rest = stripWake(clean, active);
       interruptRef.current?.(wake);
-      wakeRef.current?.(wake);
+      wakeRef.current?.(wake, Boolean(rest));
 
-      // The command can come in the same breath as the wake word — "hey
-      // Quill, open my notes" — or in the next one. Both have to work, and
-      // the words that came with the wake word must not be thrown away.
-      const rest = stripWake(clean);
+      // The command can come in the same breath as the wake word — "Quill,
+      // open my notes" — or in the next one. Both have to work.
       if (rest) {
         armedRef.current = null;
         setStatus('thinking');
@@ -267,15 +265,9 @@ export function useQuillVoice({ onCommand, onWake, onInterrupt, onStop }: QuillV
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Say something out loud. */
+  /** Say something out loud with the shared natural voice. */
   const speak = useCallback((text: string) => {
-    if (!text) return;
-    try {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.03;
-      utterance.lang = 'en-US';
-      window.speechSynthesis.speak(utterance);
-    } catch { /* no speech synthesis here */ }
+    speakText(text);
   }, []);
 
   return {

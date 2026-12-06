@@ -18,6 +18,14 @@ function voice(name: string, lang: string, localService = true): SpeechSynthesis
 }
 
 describe('pickBestVoice', () => {
+  it('prefers a friendly female natural voice over a male natural voice', () => {
+    const picked = pickBestVoice([
+      voice('Microsoft Guy Online (Natural) - English (United States)', 'en-US', false),
+      voice('Microsoft Ava Online (Natural) - English (United States)', 'en-US', false),
+    ]);
+    expect(picked?.name).toContain('Ava');
+  });
+
   it('prefers a neural voice over a legacy desktop one', () => {
     const picked = pickBestVoice([
       voice('Microsoft David Desktop', 'en-US'),

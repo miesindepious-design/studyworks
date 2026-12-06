@@ -277,6 +277,8 @@ export default function StudyTimer() {
             <button
               className="btn btn-primary btn-lg"
               onClick={toggleRunning}
+              data-copilot="start-timer"
+              data-running={String(running)}
               style={{ minWidth: 140, boxShadow: '0 4px 24px var(--accent-glow)' }}
             >
               {running

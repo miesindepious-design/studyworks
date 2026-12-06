@@ -43,9 +43,23 @@ describe('voice commands', () => {
 
   it('runs a task the Copilot can run', () => {
     const c = parseCommand('start a timer');
-    // "start a timer" names a view as well, so either is right — but it
-    // must not be sent to Quill as a question.
-    expect(c.kind).not.toBe('ask');
+    expect(c.kind).toBe('action');
+    if (c.kind === 'action') expect(c.action).toBe('start-timer');
+  });
+
+  it('confirms completed navigation instead of only saying opening', () => {
+    const c = parseCommand('open the notes');
+    expect(c.kind).toBe('navigate');
+    if (c.kind === 'navigate') expect(c.say).toMatch(/^Done —/);
+  });
+
+  it('answers an app-help question with Copilot knowledge', () => {
+    const c = parseCommand('how do I create a note');
+    expect(c.kind).toBe('guide');
+    if (c.kind === 'guide') {
+      expect(c.view).toBe('notes');
+      expect(c.say).toContain('Notes are your main workspace');
+    }
   });
 
   it('says where a feature is without moving the student', () => {

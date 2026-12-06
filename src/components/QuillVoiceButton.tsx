@@ -1,10 +1,8 @@
 /**
  * QuillVoice — the microphone, always listening.
  *
- * The wake word is on for as long as the app is open:
- *   - "hey Quill"   → the assistant: navigate the app, run a task, or ask
- *                     a question.
- *   - "tutor Quill" → the tutor starts listening.
+ * "Quill" wakes Copilot around the app and the tutor on the AI Tutor page.
+ * "Hi Tutor" is tutor-only, so the two never answer over each other.
  *
  * The button in the corner shows what the microphone is doing. Clicking it
  * opens the Copilot panel, which is the same knowledge the voice uses.
@@ -17,19 +15,21 @@ import { useQuillVoice, type WakeTarget } from '../hooks/useQuillVoice';
 interface QuillVoiceButtonProps {
   /** Called with what the student said, after a wake word. */
   onCommand: (text: string, target: WakeTarget) => void;
+  /** True only while the AI Tutor page is on screen. */
+  tutorActive?: boolean;
   /** Called when the wake word is heard. */
-  onWake?: (target: WakeTarget) => void;
+  onWake?: (target: WakeTarget, hasCommand: boolean) => void;
   /** The tutor is speaking — the wake word should interrupt it. */
   onInterrupt?: (target: WakeTarget) => void;
   /** Open the Copilot panel (the voice's knowledge, in writing). */
   onOpenPanel?: () => void;
 }
 
-export default function QuillVoiceButton({ onCommand, onWake, onInterrupt, onOpenPanel }: QuillVoiceButtonProps) {
+export default function QuillVoiceButton({ onCommand, tutorActive = false, onWake, onInterrupt, onOpenPanel }: QuillVoiceButtonProps) {
   const [showOptions, setShowOptions] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const voice = useQuillVoice({ onCommand, onWake, onInterrupt });
+  const voice = useQuillVoice({ onCommand, tutorActive, onWake, onInterrupt });
 
   // Clicking away closes the little options panel.
   useEffect(() => {
@@ -51,8 +51,8 @@ export default function QuillVoiceButton({ onCommand, onWake, onInterrupt, onOpe
             <IconSparkles size={13} /> Always listening
           </p>
           <p className="quill-voice-note">
-            Say <strong>hey Quill</strong> to open the assistant, or <strong>tutor Quill</strong> to make the
-            tutor listen. Anything else is ignored.
+            Say <strong>Quill</strong> for Copilot anywhere in the app. On the AI Tutor page,
+            say <strong>Quill</strong> or <strong>Hi Tutor</strong> and the tutor will answer instead.
           </p>
           {voice.transcript && (
             <p className="quill-voice-transcript">&ldquo;{voice.transcript}&rdquo;</p>
