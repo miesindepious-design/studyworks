@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.24',
-    notes: "Quill and Copilot now use clear wake words: say Hi Quill for Copilot anywhere, and Hi Tutor for the AI Tutor on its page. The listening button changes colour so you always know which assistant is active. Both assistants greet you by first name and answer out loud with a natural, warm voice.",
-    pub_date: "2026-12-06T13:56:33Z",
+    version: '0.2.25',
+    notes: "The microphone works again. Transcriptions never left the desktop app, so 'Hi Quill' and 'Hi Tutor' were heard by nobody — they now reach the server and the wake words work. Wake words only count at the start of a request, so ordinary conversation no longer triggers an assistant, and spoken questions keep their numbers, punctuation and wording. Same-breath tutor questions replace the older reply, the microphone returns to listening after every request, and a new wake word stops the previous assistant at once. If the microphone is blocked or cannot hear, the button shows it and offers a retry.",
+    pub_date: "2026-12-07T13:59:40Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLytxR2pUemQxUlZ1Wml2L3FPTUZGRFhUWlYzbHQ2N0ZCZVlJb1dlaVFKMno0Tjk1UFZ0a0IvajkzejUwMW93b3QrY1FQT24rY2FRaWdrMEpEbjJxTmdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NTYzMzU2CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNApaeThBV1hvdEs5elFQOE1CUXFzL1AyNFIvQXdvZ0xnd3ZIMndTdkt3a2tWWXVPK3FybXkvZnBEbkxmQ3RwbVpnWmo5N090aFFJZ1lpS2xCV3lsY05CQT09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.24/StudyWorks_0.2.24_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzZadGhQNm42c1VEMnlzaFhSZC9QY3NUc1FKYUFsVjVWcStKWkZhVjUxL2dzSUV4RWY1Y1kyOVBSaVlrRnpINFpneGp4bW4vS3JWYnoveUdyemc0dVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjUxOTgwCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNQpmU1dhSjZMS3Q1Q3BtWHBVZ0lsRGZwVW5SWFN1S3VETnVUWTBmajZINHI1SkhNYzhuWVF6eG9kOU1YWkNTOVNOMWRIOEk1SW90TXN4aWZyd2dOK0VDUT09Cg==",
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.25/StudyWorks_0.2.25_x64-setup.exe',
       },
     },
   });
