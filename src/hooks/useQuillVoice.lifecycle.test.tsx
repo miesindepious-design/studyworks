@@ -88,6 +88,7 @@ describe('the microphone lifecycle', () => {
     expect(wakeMock).toHaveBeenCalledWith('assistant', true);
     expect(commandMock).toHaveBeenCalledWith('open my notes', 'assistant');
     expect(latest?.activeTarget).toBe('assistant');
+    expect(latest?.status).toBe('listening');
 
     commandMock.mockClear();
     wakeMock.mockClear();
@@ -102,6 +103,7 @@ describe('the microphone lifecycle', () => {
     expect(latest?.activeTarget).toBe('tutor');
     await act(async () => { hear('what is osmosis'); });
     expect(commandMock).toHaveBeenCalledWith('what is osmosis', 'tutor');
+    expect(latest?.status).toBe('listening');
   });
 
   it('ignores Hi Tutor outside the tutor page', async () => {

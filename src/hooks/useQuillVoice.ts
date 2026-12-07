@@ -140,7 +140,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
         // over Copilot elsewhere in the app.
         if (armed === 'tutor' && !tutorActiveRef.current) return;
         const ask = stripWake(clean, tutorActiveRef.current) || clean;
-        setStatus('thinking');
+        // The answer owns its progress UI; the mic stays ready for another wake word.
+        setStatus('listening');
         commandRef.current(ask, armed);
         return;
       }
@@ -160,7 +161,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       // open my notes" — or in the next one. Both have to work.
       if (rest) {
         armedRef.current = null;
-        setStatus('thinking');
+        // The answer owns its progress UI; the mic stays ready for another wake word.
+        setStatus('listening');
         commandRef.current(rest, wake);
         return;
       }
