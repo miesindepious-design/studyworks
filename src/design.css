@@ -70,6 +70,13 @@
   --sw-gold:        #E9A319;
   --sw-gold-soft:   #FBEFD4;
 
+  /* The two assistants have their own colours, and they are not the brand
+     accent: the point of the colour is to say WHICH assistant is listening,
+     so it must not change when the student changes their accent. */
+  --sw-voice-copilot:     #0D9488;
+  --sw-voice-tutor:       #7C3AED;
+  --sw-voice-ink:         #FFFFFF;
+
   /* Type ────────────────────────────────────────────────────────────────
      Three faces, each with one job:
        display  a serif — headlines, page titles, the numbers that matter.
@@ -173,6 +180,11 @@
   --sw-info-soft:   #161E2E;
   --sw-gold:        #F0B441;
   --sw-gold-soft:   #2A2113;
+
+  /* Lighter fills on a dark surface, with dark ink so the icon stays legible. */
+  --sw-voice-copilot:     #2DD4BF;
+  --sw-voice-tutor:       #C084FC;
+  --sw-voice-ink:         #0B0F14;
 
   --sw-tint-a:      #1E2419;
   --sw-tint-b:      #221F27;
@@ -5616,6 +5628,7 @@ select.sw-focus-select option {
 }
 
 .quill-voice-mic {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -5641,29 +5654,56 @@ select.sw-focus-select option {
 
 .quill-voice-mic.busy { opacity: .7; animation: none; }
 
-/* The microphone shows which assistant is active. */
-.quill-voice-mic.copilot-active {
-  background: #0f9b8e;
-  border-color: #14b8a6;
-  color: #ffffff;
+/* ── Which assistant is listening ───────────────────────────────────────────
+   One tone per state, and only one. The microphone is neutral until an
+   assistant is woken, teal while Copilot holds it, violet while the tutor
+   does, and visibly broken when it cannot hear at all. Declared after `.on`
+   so a tone always wins over the plain listening fill.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.quill-voice-mic.tone-copilot {
+  background: var(--sw-voice-copilot);
+  border-color: var(--sw-voice-copilot);
+  color: var(--sw-voice-ink);
   animation: quill-pulse-copilot 1.5s var(--sw-ease-out) infinite;
 }
 
-.quill-voice-mic.tutor-active {
-  background: #7c3aed;
-  border-color: #a855f7;
-  color: #ffffff;
+.quill-voice-mic.tone-tutor {
+  background: var(--sw-voice-tutor);
+  border-color: var(--sw-voice-tutor);
+  color: var(--sw-voice-ink);
   animation: quill-pulse-tutor 1.5s var(--sw-ease-out) infinite;
 }
 
+/* Not listening. A microphone that has quietly stopped hearing is worse than
+   one that says so, because the student keeps talking to it. */
+.quill-voice-mic.tone-unavailable {
+  background: var(--sw-danger-soft);
+  border-color: color-mix(in srgb, var(--sw-danger) 45%, transparent);
+  color: var(--sw-danger);
+  animation: none;
+}
+
+.quill-voice-mic.tone-unavailable::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+.quill-voice-mic.tone-idle { animation: none; }
+
 @keyframes quill-pulse-copilot {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(20, 184, 166, .45); }
-  50%      { box-shadow: 0 0 0 10px rgba(20, 184, 166, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-voice-copilot) 45%, transparent); }
+  50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-voice-copilot) 0%, transparent); }
 }
 
 @keyframes quill-pulse-tutor {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, .45); }
-  50%      { box-shadow: 0 0 0 10px rgba(168, 85, 247, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-voice-tutor) 45%, transparent); }
+  50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-voice-tutor) 0%, transparent); }
 }
 
 @keyframes quill-pulse {
@@ -6034,4 +6074,17 @@ select.sw-focus-select option {
 
 @media (prefers-reduced-motion: reduce) {
   .sw-chat-editor { transition: none; }
+}
+
+/* The microphone cannot hear. This is shown in the panel rather than left to
+   the student to guess why the wake word stopped working. */
+.quill-voice-problem {
+  margin: 8px 0 0;
+  padding: 7px 9px;
+  border-radius: var(--sw-r-sm);
+  background: var(--sw-danger-soft);
+  border: 1px solid color-mix(in srgb, var(--sw-danger) 32%, transparent);
+  font-size: .72rem;
+  line-height: 1.45;
+  color: var(--sw-danger);
 }

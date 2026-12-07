@@ -184,6 +184,11 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
 //
 // This talks to the provider directly rather than through callProvider(),
 // because callProvider() only carries text.
+//
+// Only Gemini can listen today, so a key that is not Gemini is refused in
+// words the student can act on. The old code built a Google URL out of
+// whatever key it was given, and a non-Google key came back as a bare
+// "Quill 404" — which told nobody anything.
 aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
   audio:    z.string().min(1),
   mimeType: z.string().optional(),
@@ -192,7 +197,19 @@ aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
 
   let cfg;
   try { cfg = await loadAIConfig(user.id); }
-  catch (e) { return c.json({ error: (e as Error).message }, 400); }
+  catch (e) {
+    return c.json({
+      error: 'Voice needs an AI key. Connect your free Google AI Studio key in Settings.',
+      needsApiKey: true,
+    }, 400);
+  }
+
+  if (cfg.provider !== 'gemini') {
+    return c.json({
+      error: 'Voice input needs a Gemini key. Connect one in Settings, or switch your provider back to Gemini.',
+      needsApiKey: true,
+    }, 400);
+  }
 
   const mime = c.req.valid('json').mimeType || 'audio/webm';
   let bytes: Buffer;
@@ -218,14 +235,22 @@ aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(`Quill ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
+      const detail = (err as any)?.error?.message ?? res.statusText;
+      // 429 and 403 are the two the student can do something about; anything
+      // else is ours, and the message says so rather than blaming the mic.
+      const hint = res.status === 429
+        ? 'Google is rate-limiting the key — wait a moment and try again.'
+        : res.status === 400 || res.status === 403
+          ? 'That key cannot listen. Check the key and the model in Settings.'
+          : 'The voice service could not be reached.';
+      return c.json({ error: `${hint} (${detail})` }, 502);
     }
     const data = await res.json();
     const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('');
     return c.json({ text: text.trim() });
   } catch (e) {
-    return c.json({ error: (e as Error).message }, 502);
+    return c.json({ error: `Could not reach the voice service. (${(e as Error).message})` }, 502);
   }
 });
 

@@ -4,13 +4,35 @@
  * "Quill" wakes Copilot around the app and the tutor on the AI Tutor page.
  * "Hi Tutor" is tutor-only, so the two never answer over each other.
  *
- * The button in the corner shows what the microphone is doing. Clicking it
- * opens the Copilot panel, which is the same knowledge the voice uses.
+ * The button in the corner shows what the microphone is doing. The colour
+ * answers one question — which assistant is listening? — so it is derived in
+ * exactly one place (micTone) instead of from a handful of booleans that
+ * could disagree with each other.
  */
 import { useEffect, useRef, useState } from 'react';
 
 import { IconMic, IconSparkles } from './icons';
-import { useQuillVoice, type WakeTarget } from '../hooks/useQuillVoice';
+import { useQuillVoice, type QuillVoiceStatus, type WakeTarget } from '../hooks/useQuillVoice';
+
+/**
+ * What the button should look like.
+ *
+ * - idle         no assistant chosen; the mic is on, in the brand accent
+ * - copilot      Copilot holds the microphone (teal)
+ * - tutor        the AI Tutor holds it (violet)
+ * - unavailable  the mic cannot hear; shown in red with a slash
+ */
+export type MicTone = 'idle' | 'copilot' | 'tutor' | 'unavailable';
+
+export function micTone(status: QuillVoiceStatus, target: WakeTarget | null): MicTone {
+  if (status === 'unavailable') return 'unavailable';
+  // Nothing is listening, so no assistant can be. This is what used to leave
+  // the button teal after the microphone had already stopped working.
+  if (status === 'off' || status === 'starting') return 'idle';
+  if (target === 'assistant') return 'copilot';
+  if (target === 'tutor') return 'tutor';
+  return 'idle';
+}
 
 interface QuillVoiceButtonProps {
   /** Called with what the student said, after a wake word. */
@@ -41,17 +63,20 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
     return () => document.removeEventListener('mousedown', onDown);
   }, [showOptions]);
 
-  const busy = voice.status === 'thinking';
-  const activeClass = voice.activeTarget === 'assistant'
-    ? ' copilot-active'
-    : voice.activeTarget === 'tutor'
-      ? ' tutor-active'
-      : '';
-  const activeLabel = voice.activeTarget === 'assistant'
-    ? 'Copilot is listening'
-    : voice.activeTarget === 'tutor'
-      ? 'AI Tutor is listening'
-      : 'Voice assistant — always listening';
+  const tone = micTone(voice.status, voice.activeTarget);
+  const listening = voice.status === 'listening' || voice.status === 'heard';
+
+  const activeLabel = tone === 'unavailable'
+    ? (voice.error || 'Voice is not listening')
+    : tone === 'copilot'
+      ? 'Copilot is listening'
+      : tone === 'tutor'
+        ? 'AI Tutor is listening'
+        : voice.status === 'starting'
+          ? 'Starting the microphone'
+          : voice.status === 'off'
+            ? 'Voice assistant is off'
+            : 'Voice assistant — always listening';
 
   return (
     <div className="quill-voice" ref={wrapRef}>
@@ -64,14 +89,31 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
             Say <strong>Hi Quill</strong> for Copilot anywhere in the app. On the AI Tutor page,
             say <strong>Hi Tutor</strong> and the tutor will answer instead.
           </p>
+
+          {tone === 'unavailable' && (
+            <>
+              <p className="quill-voice-problem">{activeLabel}</p>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%', marginTop: '0.5rem' }}
+                onClick={() => { void voice.retry?.(); }}
+              >
+                Try the microphone again
+              </button>
+            </>
+          )}
+
           {voice.transcript && (
             <p className="quill-voice-transcript">&ldquo;{voice.transcript}&rdquo;</p>
           )}
-          {!voice.speechAvailable && (
+
+          {tone !== 'unavailable' && !voice.speechAvailable && (
             <p className="quill-voice-note">
               This browser listens through the server, so it takes a moment to catch a word.
             </p>
           )}
+
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -85,10 +127,11 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
 
       <button
         type="button"
-        className={`quill-voice-mic${voice.status === 'listening' || voice.status === 'heard' ? ' on' : ''}${busy ? ' busy' : ''}${activeClass}`}
+        className={`quill-voice-mic tone-${tone}${listening ? ' on' : ''}`}
         onClick={() => setShowOptions(on => !on)}
         title={activeLabel}
         aria-label={activeLabel}
+        data-tone={tone}
         data-active-assistant={voice.activeTarget || undefined}
       >
         <IconMic size={18} />

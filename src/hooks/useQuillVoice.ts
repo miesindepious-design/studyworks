@@ -72,8 +72,20 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   /** Which assistant the microphone is currently routed to. */
   const [activeTarget, setActiveTarget] = useState<WakeTarget | null>(null);
   const [speechAvailable, setSpeechAvailable] = useState(true);
+  /**
+   * Why the microphone is not working, in words the student can act on.
+   *
+   * An always-on microphone that has stopped hearing is worse than one that
+   * is switched off: the student keeps talking to it. Every failure therefore
+   * leaves a reason behind, and the button shows it.
+   */
+  const [error, setError] = useState<string | null>(null);
   /** Set while a wake word has been heard and the next words are the ask. */
   const armedRef = useRef<WakeTarget | null>(null);
+  /** True once the server path owns the microphone, so it is never started twice. */
+  const fallbackRef = useRef(false);
+  /** Consecutive transcription failures — one bad clip is not a broken mic. */
+  const failedRef = useRef(0);
 
   const recognitionRef = useRef<any>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -84,6 +96,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   const wakeRef = useRef(onWake);
   const interruptRef = useRef(onInterrupt);
   const stopRef = useRef(onStop);
+  /** The server fallback, reachable from the recognition error handler. */
+  const startFallbackRef = useRef<(() => Promise<boolean>) | null>(null);
 
   commandRef.current = onCommand;
   tutorActiveRef.current = tutorActive;
@@ -105,6 +119,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   /** Stop every listening path, including the desktop recorder fallback. */
   const stopListening = useCallback(() => {
     stopRecognition();
+    fallbackRef.current = false;
+    failedRef.current = 0;
     if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
     const recorder = recorderRef.current;
     recorderRef.current = null;
@@ -151,6 +167,9 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     const active = tutorActiveRef.current;
     const wake = detectWake(clean, active);
     if (wake) {
+      // Hearing a wake word means the microphone works; any older complaint
+      // about it is no longer true.
+      setError(null);
       setTranscript('');
       setActiveTarget(wake);
       const rest = stripWake(clean, active);
@@ -202,13 +221,35 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       if (finalText.trim()) { setTranscript(finalText.trim()); onText(finalText.trim()); }
     };
     recognition.onerror = (event: any) => {
-      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+      const reason = String(event?.error || '');
+      // A refused microphone cannot be worked around: the server path records
+      // through the same permission. Say so and stop pretending to listen.
+      if (reason === 'not-allowed' || reason === 'service-not-allowed') {
         setSpeechAvailable(false);
         setStatus('unavailable');
+        setError('Microphone access is blocked. Allow the microphone for this app, then reload.');
+        return;
+      }
+      // Chrome's recogniser is a network service. When it cannot reach it —
+      // a blocked or filtered connection, a corporate proxy — it reports
+      // "network" and then ends. The old code ignored that and restarted
+      // forever, so the app stayed deaf while still showing "listening".
+      if (reason === 'network' || reason === 'audio-capture' || reason === 'aborted') {
+        setSpeechAvailable(false);
+        setError(reason === 'audio-capture'
+          ? 'No microphone was found. Plug one in, then reload.'
+          : 'The browser\u2019s speech service is unreachable. Listening through the server instead.');
+        const fallback = startFallbackRef.current;
+        // Stop the recogniser first so its onend cannot start it again.
+        stopRecognition();
+        if (fallback) void fallback();
+        return;
       }
     };
     recognition.onend = () => {
       recognitionRef.current = null;
+      // The server path has taken over; do not fight it for the microphone.
+      if (fallbackRef.current) return;
       // Chrome ends the session after a pause. The wake word has to start
       // it again, or the app would go deaf after one sentence.
       try { startRecognition(onText); } catch {}
@@ -227,12 +268,24 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
    * they said. Only chunks with sound in them are sent, so a quiet room
    * costs nothing.
    */
-  const startChunkedListening = useCallback(async () => {
+  const startChunkedListening = useCallback(async (): Promise<boolean> => {
+    if (fallbackRef.current) return true;
     if (!navigator?.mediaDevices?.getUserMedia) {
       setStatus('unavailable');
-      return;
+      setError('This app cannot reach a microphone. Voice needs a browser or the desktop app with a microphone attached.');
+      return false;
     }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e: any) {
+      setStatus('unavailable');
+      setError(e?.name === 'NotAllowedError'
+        ? 'Microphone access is blocked. Allow the microphone for this app, then reload.'
+        : 'No microphone was found. Plug one in, then reload.');
+      return false;
+    }
+    fallbackRef.current = true;
     streamRef.current = stream;
     const recorder = new MediaRecorder(stream);
     recorderRef.current = recorder;
@@ -243,8 +296,18 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       if (blob.size < 1200) return;
       try {
         const text = await transcribeOnServer(blob);
+        failedRef.current = 0;
         if (text.trim()) handleHeard(text.trim());
-      } catch { /* a failed chunk is not worth stopping for */ }
+      } catch (err: any) {
+        // One lost clip is nothing. A run of them means the path is dead, and
+        // staying quiet about it is what made this look like a broken wake
+        // word rather than a broken connection.
+        failedRef.current += 1;
+        if (failedRef.current < 3) return;
+        setStatus('unavailable');
+        setError(err?.message || 'The microphone cannot reach the voice service.');
+        stopListening();
+      }
     };
     recorder.onstop = () => {
       // Keep going only while this is still the active recorder. A deliberate
@@ -257,38 +320,53 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     timerRef.current = window.setInterval(() => {
       if (recorder.state === 'recording') { try { recorder.stop(); } catch {} }
     }, 3000);
-  }, [handleHeard, transcribeOnServer]);
+    return true;
+  }, [handleHeard, stopListening, transcribeOnServer]);
+
+  // The recognition error handler needs a way into the fallback, but the two
+  // callbacks depend on each other. A ref breaks the cycle.
+  startFallbackRef.current = startChunkedListening;
+
+  /** Open whichever listening path this environment supports. */
+  const startListening = useCallback(async () => {
+    setStatus('starting');
+    setError(null);
+    const ok = startRecognition(handleHeard);
+    if (!ok) {
+      setSpeechAvailable(false);
+      // The browser cannot listen in the background, so the app falls
+      // back to recording chunks and asking the server. The fallback sets
+      // its own "unavailable" state on failure — do not paint over it.
+      const started = await startChunkedListening();
+      if (started) setStatus('listening');
+    } else {
+      setStatus('listening');
+    }
+  }, [handleHeard, startChunkedListening, startRecognition]);
 
   // ── always on, for as long as the app is open ──────────────────────────
   useEffect(() => {
-    let cancelled = false;
+    void startListening();
+    return () => stopListening();
+  }, [startListening, stopListening]);
 
-    const begin = async () => {
-      setStatus('starting');
-      const ok = startRecognition(handleHeard);
-      if (!ok) {
-        setSpeechAvailable(false);
-        // The browser cannot listen in the background, so the app falls
-        // back to recording chunks and asking the server.
-        try {
-          if (!cancelled) await startChunkedListening();
-          if (!cancelled) setStatus('listening');
-        } catch {
-          if (!cancelled) setStatus('unavailable');
-        }
-      } else {
-        setStatus('listening');
-      }
-    };
+  /**
+   * Try again after a failure.
+   *
+   * A key that was reconnected, or a microphone that has just been allowed,
+   * should not need a reload: the whole app would have to start over to get
+   * its ears back.
+   */
+  const retry = useCallback(async () => {
+    stopListening();
+    await startListening();
+  }, [startListening, stopListening]);
 
-    begin();
-
-    return () => {
-      cancelled = true;
-      stopListening();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // A microphone that is not listening cannot have an assistant listening
+  // through it. Clearing the target keeps the button's colour honest.
+  useEffect(() => {
+    if (status === 'unavailable' || status === 'off') setActiveTarget(null);
+  }, [status]);
 
   /** Say something out loud with the shared natural voice. */
   const speak = useCallback((text: string) => {
@@ -299,11 +377,21 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     status,
     transcript,
     speechAvailable,
+    /** Why the microphone is not hearing, when it is not. */
+    error,
     /** Which assistant is currently selected by a wake word. */
     activeTarget,
     /** True when the app is listening for the wake word. */
     alwaysOn: true,
     speak,
-    stop: () => { stopListening(); setStatus('off'); setActiveTarget(null); stopRef.current?.(); },
+    /** Start listening again after a failure, without a reload. */
+    retry,
+    stop: () => {
+      stopListening();
+      setStatus('off');
+      setActiveTarget(null);
+      setError(null);
+      stopRef.current?.();
+    },
   };
 }

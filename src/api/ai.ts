@@ -369,6 +369,13 @@ export async function saveFullStudentProfile(profile: StudentProfile & { educati
  *
  * The audio goes to the server, which sends it to the model and returns the
  * words. Used by the Quill microphone in the desktop app.
+ *
+ * This goes through apiPost like every other AI call. It used to fetch a
+ * relative path directly, which was two bugs in one: the desktop app has no
+ * Vite proxy, so `/api/...` resolved against the app's own origin and never
+ * reached the server at all; and a bare fetch carries no session token, so
+ * even a reachable server would have answered 401. The microphone then
+ * failed in silence — the student said the wake word and nothing happened.
  */
 export async function transcribeAudio(blob: Blob): Promise<string> {
   const buf = await blob.arrayBuffer();
@@ -378,13 +385,9 @@ export async function transcribeAudio(blob: Blob): Promise<string> {
   for (let i = 0; i < bytes.length; i += CHUNK) {
     binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
   }
-  const res = await fetch('/api/ai/transcribe', {
-    method: 'POST',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ audio: btoa(binary), mimeType: blob.type || 'audio/webm' }),
+  const data = await apiPost<{ text?: string }>('/api/ai/transcribe', {
+    audio: btoa(binary),
+    mimeType: blob.type || 'audio/webm',
   });
-  if (!res.ok) throw new Error('Could not transcribe the recording.');
-  const data = await res.json();
   return String(data?.text || '').trim();
 }

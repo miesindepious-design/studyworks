@@ -141,6 +141,16 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_deep_link::init())
+        // The wake word needs the microphone. Tauri only installs a WebView2
+        // permission handler when one is configured, so without this the app
+        // rides on the webview's default — and a single "block" is remembered
+        // for the app's lifetime with no way to undo it from inside. Voice is
+        // the whole point of the assistant, so the microphone is granted
+        // outright; everything else keeps the platform default.
+        .on_permission_request(|_webview, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .manage(PendingDesktopCode::default())
         .setup(|app| {
             eprintln!("[deep-link] setup: argv = {:?}", std::env::args().collect::<Vec<_>>());
