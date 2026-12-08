@@ -108,6 +108,14 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
             <p className="quill-voice-transcript">&ldquo;{voice.transcript}&rdquo;</p>
           )}
 
+          {/* What the transcriber actually wrote. This is the difference
+              between "the wake word does not work" and "it heard High Quill". */}
+          {voice.lastHeard && voice.lastHeard !== voice.transcript && (
+            <p className="quill-voice-note">
+              Last heard: &ldquo;{voice.lastHeard}&rdquo;
+            </p>
+          )}
+
           {tone !== 'unavailable' && !voice.speechAvailable && (
             <p className="quill-voice-note">
               This browser listens through the server, so it takes a moment to catch a word.

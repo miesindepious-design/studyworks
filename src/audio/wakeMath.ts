@@ -113,3 +113,47 @@ export function resampleLinear(input: Float32Array, from: number, to: number): F
   }
   return out;
 }
+
+/**
+ * Cut a clip down to the part somebody spoke.
+ *
+ * The wake detector hands over the last three seconds of microphone, and the
+ * phrase is somewhere in the last one. The rest is room tone — and a
+ * transcriber given three seconds of mostly silence has more room to invent
+ * something than to hear the two words that were said. Trimming to the voiced
+ * span, with a little padding so the first consonant is not clipped, is what
+ * makes the transcript start with the wake word often enough to rely on.
+ *
+ * Returns the input unchanged when nothing in it is above the gate: that is a
+ * clip with no speech in it, and silently shortening it to nothing would hide
+ * the fact from the caller.
+ */
+export function trimToSpeech(
+  samples: Float32Array,
+  sampleRate = 16_000,
+  threshold = SILENCE_DB - 6,
+  padSeconds = 0.15,
+): Float32Array {
+  const frame = Math.max(1, Math.round(sampleRate * 0.01)); // 10 ms
+  const frames = Math.floor(samples.length / frame);
+  if (!frames) return samples;
+
+  const loud = (index: number): number => dbfs(samples.subarray(index * frame, (index + 1) * frame));
+
+  let first = -1;
+  let last = -1;
+  for (let i = 0; i < frames; i++) {
+    if (loud(i) >= threshold) {
+      if (first < 0) first = i;
+      last = i;
+    }
+  }
+  if (first < 0) return samples;
+
+  const pad = Math.round((padSeconds * sampleRate) / frame);
+  const from = Math.max(0, (first - pad) * frame);
+  const to = Math.min(samples.length, (last + 1 + pad) * frame);
+  // A clip this short is not worth sending on its own; keep what was handed in.
+  if (to - from < sampleRate * 0.4) return samples;
+  return samples.subarray(from, to);
+}

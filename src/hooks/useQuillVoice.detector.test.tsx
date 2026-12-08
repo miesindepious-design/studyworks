@@ -166,6 +166,60 @@ describe('when the models cannot load', () => {
   });
 });
 
+/**
+ * The detector fires on a sound; the transcript decides whether anybody was
+ * actually speaking to the assistant. These are the transcripts a transcriber
+ * really returns for "Hi Quill" — and the ones it returns for a false wake.
+ */
+describe('what the transcriber wrote', () => {
+  it('answers a wake word the transcriber spelled differently', async () => {
+    transcribe.mockResolvedValue('High Quill, open my notes');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
+    expect(command).toHaveBeenCalledWith('open my notes', 'assistant');
+  });
+
+  it('accepts a two-letter rendering of the name', async () => {
+    transcribe.mockResolvedValue('Hi Q');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    expect(wake).toHaveBeenCalledWith('assistant', false);
+  });
+
+  it('steps over a false start before the greeting', async () => {
+    transcribe.mockResolvedValue('um, so, hi quill');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    expect(wake).toHaveBeenCalledWith('assistant', false);
+  });
+
+  it('stays silent when the sound was not an address', async () => {
+    // A door, a cough, or somebody talking to someone else. The detector
+    // proposed; the words decline. Nothing is said, nothing is opened.
+    transcribe.mockResolvedValue('can you pass me the salt');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
+    expect(wake).not.toHaveBeenCalled();
+    expect(command).not.toHaveBeenCalled();
+    expect(recorders).toHaveLength(0);
+  });
+
+  it('shows what it heard, so a missed wake word can be diagnosed', async () => {
+    transcribe.mockResolvedValue('Hi Quill');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    // The transcript is cleared by the wake itself; the diagnosis survives.
+    expect(latest?.lastHeard).toBe('Hi Quill');
+  });
+});
+
 describe('the tutor page', () => {
   it('still wakes the tutor by transcribing, because no model knows that phrase', async () => {
     tutorPage = true;

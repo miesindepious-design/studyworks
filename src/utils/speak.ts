@@ -15,8 +15,18 @@ export function personalGreeting(userName: string, target: WakeTarget): string {
   return `Hi ${firstName}. ${assistant} here. How can I help you?`;
 }
 
+/**
+ * Which reply is current.
+ *
+ * Voices load asynchronously, so the first sentence of a session is often
+ * spoken a few hundred milliseconds late. If a second reply arrives in that
+ * window, the first must be dropped rather than read out on top of it.
+ */
+let generation = 0;
+
 /** Stop any assistant speech immediately when a new wake word interrupts it. */
 export function stopSpeaking() {
+  generation += 1;
   if (typeof window === 'undefined') return;
   try {
     window.speechSynthesis?.cancel();
@@ -47,17 +57,43 @@ export function speakText(text: string, rate = 0.98) {
 
     // The latest answer wins; never queue it behind an older monologue.
     synth.cancel();
-    const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-    const preferred = pickBestVoice(voices, 'en-US');
+    const mine = ++generation;
 
-    for (const chunk of chunks) {
-      const utterance = new SpeechSynthesisUtterance(chunk);
-      utterance.rate = rate;
-      utterance.pitch = 1.03;
-      utterance.lang = preferred?.lang || 'en-US';
-      if (preferred) utterance.voice = preferred;
-      synth.speak(utterance);
+    const say = (voices: SpeechSynthesisVoice[]) => {
+      if (mine !== generation) return;
+      const preferred = pickBestVoice(voices, 'en-US');
+      for (const chunk of chunks) {
+        const utterance = new SpeechSynthesisUtterance(chunk);
+        utterance.rate = rate;
+        utterance.pitch = 1.03;
+        utterance.lang = preferred?.lang || 'en-US';
+        if (preferred) utterance.voice = preferred;
+        synth.speak(utterance);
+      }
+    };
+
+    const voices = typeof synth.getVoices === 'function' ? synth.getVoices() : [];
+    if (voices.length) {
+      say(voices);
+      return;
     }
+
+    // Chromium fills the voice list asynchronously: the first getVoices()
+    // after a load is an empty array, and speaking with no voice picked can
+    // come out silent. That is one of the ways a wake word "gets a response"
+    // and the student still hears nothing — the very first greeting of a
+    // session is exactly the call that hits this.
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      try { synth.removeEventListener?.('voiceschanged', settle); } catch {}
+      say(typeof synth.getVoices === 'function' ? synth.getVoices() : []);
+    };
+    try { synth.addEventListener?.('voiceschanged', settle); } catch {}
+    // If the list never arrives, speak anyway: the platform default may work,
+    // and waiting for ever would be a worse silence than a plain voice.
+    window.setTimeout(settle, 400);
   } catch {
     // No speech synthesis here — the answer is still on screen.
   }

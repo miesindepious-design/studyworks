@@ -14,11 +14,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakText } from '../utils/speak';
 import { encodeWav } from '../audio/wav';
 import { createWakeDetector, wakeWordSupported, type WakeWordDetector } from '../audio/wakeWord';
+import { detectWake, stripWake, type WakeTarget } from '../utils/wakePhrases';
+import { trimToSpeech } from '../audio/wakeMath';
+
+// Re-exported so every caller and test keeps one import site for the words.
+export { detectWake, stripWake };
+export type { WakeTarget };
 
 export type QuillVoiceStatus = 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking' | 'unavailable';
-
-/** What a wake phrase asks for. */
-export type WakeTarget = 'assistant' | 'tutor';
 
 export interface QuillVoiceOptions {
   /** Called with what the student said, after a wake word. */
@@ -34,54 +37,10 @@ export interface QuillVoiceOptions {
 }
 
 /**
- * Exact wake phrases.
- *
- * "Hey" is accepted alongside "Hi" because the on-device model was trained on
- * "Hey Quill", and a transcriber hearing "Hi Quill" may well write it back as
- * "Hey Quill". Rejecting the second spelling would drop a command the detector
- * had just accepted: the microphone lights up and nothing happens.
- *
- * Copilot works anywhere; the tutor stays on its page.
+ * Lowercase words only, for comparing what was heard with what we said.
+ * The wake words themselves live in utils/wakePhrases, which tolerates the
+ * spellings a transcriber produces; this is only used for the echo check.
  */
-const COPILOT_PHRASES = ['hi quill', 'hey quill'];
-const TUTOR_PHRASES = ['hi tutor', 'hey tutor'];
-
-/** The wake phrase this utterance starts with, if any. */
-function startsWithPhrase(text: string, phrases: string[]): string | null {
-  const t = normalise(text);
-  for (const phrase of phrases) {
-    if (t === phrase || t.startsWith(phrase + ' ')) return phrase;
-  }
-  return null;
-}
-
-function wakePhrase(text: string, tutorActive: boolean): string | null {
-  // The assistant must be addressed at the start of the utterance. Merely
-  // talking about a wake phrase must not open the microphone to an assistant.
-  const copilot = startsWithPhrase(text, COPILOT_PHRASES);
-  if (copilot) return copilot;
-  if (!tutorActive) return null;
-  return startsWithPhrase(text, TUTOR_PHRASES);
-}
-
-/** Which assistant should answer. */
-export function detectWake(text: string, tutorActive = false): WakeTarget | null {
-  const phrase = wakePhrase(text, tutorActive);
-  if (!phrase) return null;
-  return TUTOR_PHRASES.includes(phrase) ? 'tutor' : 'assistant';
-}
-
-/** The words after the wake phrase — what the student actually asked. */
-export function stripWake(text: string, tutorActive = false): string {
-  const source = text.trim();
-  const phrase = wakePhrase(source, tutorActive);
-  if (!phrase) return source;
-  // Match the wake phrase for extraction only. Return the student's original
-  // wording so digits, punctuation, accents and mathematical notation survive.
-  const matcher = new RegExp(`^\\s*${phrase.split(' ').join('[\\s,;:.!?-]+')}\\b[\\s,;:.!?-]*`, 'i');
-  return source.replace(matcher, '').trim();
-}
-
 function normalise(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
@@ -89,6 +48,16 @@ function normalise(text: string): string {
 export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterrupt, onStop }: QuillVoiceOptions) {
   const [status, setStatus] = useState<QuillVoiceStatus>('off');
   const [transcript, setTranscript] = useState('');
+  /**
+   * The last thing the transcriber wrote, kept even after a wake word clears
+   * the transcript.
+   *
+   * "The microphone lit up and nothing happened" is unfalsifiable without
+   * this: the student cannot see that the transcriber wrote "High Quill", or
+   * "Hi Will", or nothing at all. With it, the panel can say what was heard
+   * and the difference is obvious.
+   */
+  const [lastHeard, setLastHeard] = useState('');
   /** Which assistant the microphone is currently routed to. */
   const [activeTarget, setActiveTarget] = useState<WakeTarget | null>(null);
   const [speechAvailable, setSpeechAvailable] = useState(true);
@@ -380,7 +349,12 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       try {
         const text = await transcribeOnServer(blob);
         failedRef.current = 0;
-        if (text.trim()) handleHeard(text.trim());
+        const heard = text.trim();
+        // What the transcriber heard, on screen, so a missed wake word can be
+        // diagnosed instead of guessed at.
+        if (heard) setTranscript(heard);
+        if (heard) setLastHeard(heard);
+        if (heard) handleHeard(heard);
         // A bare wake word arms the assistant and nothing else. Once the
         // question has been taken, stop paying for clips.
         if (options.untilDisarmed && !armedRef.current) stopChunkLoop();
@@ -450,7 +424,10 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     // The Tutor page is already transcribing; let that path answer.
     if (chunkRef.current) return;
 
-    const wav = encodeWav(detector.tail(3));
+    // The phrase is at the end of the buffer and the rest is room tone.
+    // Trimming to the voiced part is what makes the transcript start with the
+    // wake word rather than with a second of silence.
+    const wav = encodeWav(trimToSpeech(detector.tail(3)));
     // The phrase is in the buffer; clearing it stops the same "Hi Quill"
     // firing again once the refractory window expires.
     detector.reset();
@@ -458,7 +435,13 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     try {
       const text = await transcribeOnServer(wav);
       failedRef.current = 0;
-      if (text.trim()) handleHeard(text.trim());
+      const heard = text.trim();
+      // Show what was heard. Without this, "the microphone lit up and nothing
+      // happened" cannot be checked by anybody: the student cannot see that
+      // the transcriber wrote "High Quill" instead of "Hi Quill".
+      setTranscript(heard);
+      if (heard) setLastHeard(heard);
+      if (heard) handleHeard(heard);
       if (armedRef.current) {
         await startChunkedListening(streamRef.current ?? undefined, { untilDisarmed: true });
       }
@@ -593,6 +576,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   return {
     status,
     transcript,
+    /** The last transcript, kept for diagnosis even after a wake clears it. */
+    lastHeard,
     speechAvailable,
     /** Why the microphone is not hearing, when it is not. */
     error,

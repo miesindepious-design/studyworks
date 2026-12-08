@@ -12,6 +12,7 @@ import {
   flattenHead,
   headScore,
   resampleLinear,
+  trimToSpeech,
   type Head,
   type RawHead,
 } from './wakeMath';
@@ -122,5 +123,42 @@ describe('resampleLinear', () => {
     expect(out[out.length - 1]).toBeCloseTo(299, 3);
     // A ramp must stay a ramp — no wraparound, no reversal.
     for (let i = 1; i < out.length; i++) expect(out[i]).toBeGreaterThanOrEqual(out[i - 1]);
+  });
+});
+
+describe('trimToSpeech', () => {
+  const RATE = 16_000;
+
+  /** Three seconds of room tone with a burst of speech in the middle. */
+  function clip(speechFrom: number, speechTo: number): Float32Array {
+    const out = new Float32Array(RATE * 3);
+    for (let i = Math.round(speechFrom * RATE); i < Math.round(speechTo * RATE); i++) {
+      out[i] = 0.4 * Math.sin((2 * Math.PI * 220 * i) / RATE);
+    }
+    return out;
+  }
+
+  it('cuts the silence off both ends', () => {
+    const out = trimToSpeech(clip(1.0, 1.8));
+    expect(out.length).toBeLessThan(RATE * 1.6);
+    // The speech survives: the trimmed clip is still loud.
+    expect(dbfs(out)).toBeGreaterThan(-20);
+  });
+
+  it('leaves room before the first word so its onset is not clipped', () => {
+    const out = trimToSpeech(clip(1.0, 1.8));
+    // 0.8 s of speech plus up to 0.15 s of padding at each end. Padding is
+    // measured in 10 ms frames, so the total is quantised, not exact.
+    expect(out.length).toBeGreaterThanOrEqual(RATE * 1.08);
+  });
+
+  it('returns the clip unchanged when nothing in it is speech', () => {
+    const quiet = new Float32Array(RATE * 3).fill(0.0005);
+    expect(trimToSpeech(quiet).length).toBe(quiet.length);
+  });
+
+  it('keeps a clip that is all speech', () => {
+    const out = trimToSpeech(clip(0, 3));
+    expect(out.length).toBe(RATE * 3);
   });
 });

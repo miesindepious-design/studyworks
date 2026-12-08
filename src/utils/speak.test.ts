@@ -55,6 +55,71 @@ describe('shared assistant speech', () => {
   });
 });
 
+describe('before the voice list has loaded', () => {
+  /** A synthesiser that reports no voices until the platform says otherwise. */
+  function stubPendingVoices() {
+    let voices: SpeechSynthesisVoice[] = [];
+    const listeners = new Set<() => void>();
+    const speak = vi.fn();
+    vi.stubGlobal('speechSynthesis', {
+      cancel: vi.fn(),
+      getVoices: () => voices,
+      speak,
+      addEventListener: (_: string, fn: () => void) => { listeners.add(fn); },
+      removeEventListener: (_: string, fn: () => void) => { listeners.delete(fn); },
+    });
+    return {
+      speak,
+      load(list: SpeechSynthesisVoice[]) {
+        voices = list;
+        listeners.forEach(fn => fn());
+      },
+    };
+  }
+
+  it('speaks once the voices arrive instead of going silent', () => {
+    const fake = stubPendingVoices();
+    speakText('Hi there. Copilot here.');
+
+    // Nothing spoken yet: there was no voice to speak with.
+    expect(fake.speak).not.toHaveBeenCalled();
+
+    fake.load([
+      { name: 'Microsoft Ava Online (Natural)', lang: 'en-US', localService: false, voiceURI: 'ava', default: false },
+    ] as SpeechSynthesisVoice[]);
+
+    expect(fake.speak).toHaveBeenCalledTimes(2);
+    expect((fake.speak.mock.calls[0][0] as FakeUtterance).voice?.name).toContain('Ava');
+  });
+
+  it('still speaks when the list never arrives', () => {
+    vi.useFakeTimers();
+    try {
+      const fake = stubPendingVoices();
+      speakText('Hi there.');
+      expect(fake.speak).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(500);
+      expect(fake.speak).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a late reply if a newer one has already taken over', () => {
+    const fake = stubPendingVoices();
+    speakText('First answer.');
+    speakText('Second answer.');
+
+    fake.load([
+      { name: 'Microsoft Ava Online (Natural)', lang: 'en-US', localService: false, voiceURI: 'ava', default: false },
+    ] as SpeechSynthesisVoice[]);
+
+    // Only the second one is read: the first was superseded while waiting.
+    const texts = fake.speak.mock.calls.map(call => (call[0] as FakeUtterance).text);
+    expect(texts).toEqual(['Second answer.']);
+  });
+});
+
 describe('personalGreeting', () => {
   it('greets the student by their first name and identifies the tutor', () => {
     expect(personalGreeting('pious favour', 'tutor')).toBe('Hi pious. Quill here. How can I help you?');
