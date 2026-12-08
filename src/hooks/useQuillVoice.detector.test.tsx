@@ -1,0 +1,160 @@
+/**
+ * The point of the on-device detector is that idle listening costs nothing.
+ *
+ * That is a claim about how many times the transcriber is called, so these
+ * tests count calls rather than assert on state: no wake, no transcription.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+
+const { transcribe, state, created } = vi.hoisted(() => ({
+  transcribe: vi.fn(),
+  state: { fail: false },
+  created: [] as any[],
+}));
+
+vi.mock('../api/ai', () => ({ transcribeAudio: (blob: Blob) => transcribe(blob) }));
+
+vi.mock('../audio/wakeWord', () => ({
+  wakeWordSupported: () => true,
+  createWakeDetector: async (options: any) => {
+    if (state.fail) throw new Error('models are missing');
+    const detector = {
+      attached: null as any,
+      resets: 0,
+      closed: false,
+      attach(stream: any) { this.attached = stream; },
+      tail() { return new Float32Array(3 * 16000).fill(0.2); },
+      reset() { this.resets += 1; },
+      close() { this.closed = true; },
+      /** Pretend the phrase was just heard. */
+      fire() { options.onWake?.({ phrase: 0.99, voice: 0.9, db: -12, fired: true }); },
+    };
+    created.push(detector);
+    return detector;
+  },
+}));
+
+import { useQuillVoice } from './useQuillVoice';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+
+const recorders: FakeRecorder[] = [];
+class FakeRecorder {
+  ondataavailable: ((e: any) => Promise<void>) | null = null;
+  onstop: (() => void) | null = null;
+  state = 'inactive';
+  mimeType = 'audio/webm';
+  constructor(_stream: any) { recorders.push(this); }
+  start() { this.state = 'recording'; }
+  stop() { this.state = 'inactive'; this.onstop?.(); }
+}
+
+const command = vi.fn();
+const wake = vi.fn();
+let latest: ReturnType<typeof useQuillVoice> | null = null;
+
+function Harness() {
+  latest = useQuillVoice({ onCommand: command, onWake: wake });
+  return null;
+}
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function mount() {
+  await act(async () => { root.render(createElement(Harness)); });
+  await act(async () => {});
+}
+
+/** The detector that the hook built, if it built one. */
+const detector = () => created[created.length - 1];
+
+beforeEach(() => {
+  recorders.length = 0;
+  created.length = 0;
+  latest = null;
+  state.fail = false;
+  command.mockClear();
+  wake.mockClear();
+  transcribe.mockReset();
+  vi.stubGlobal('SpeechRecognition', undefined);
+  vi.stubGlobal('MediaRecorder', FakeRecorder);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    configurable: true,
+  });
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+describe('listening on the device', () => {
+  it('listens without transcribing anything', async () => {
+    await mount();
+    expect(detector()).toBeTruthy();
+    expect(latest?.status).toBe('listening');
+    // The whole point: a quiet room costs no calls.
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it('sends the audio around the wake word, once, as a WAV', async () => {
+    transcribe.mockResolvedValue('hi quill');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    const blob = transcribe.mock.calls[0][0] as Blob;
+    expect(blob.type).toBe('audio/wav');
+    expect(wake).toHaveBeenCalledWith('assistant', false);
+  });
+
+  it('clears the buffer so the same wake cannot fire twice', async () => {
+    transcribe.mockResolvedValue('hi quill');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    expect(detector().resets).toBe(1);
+  });
+
+  it('records the question when the wake word came alone', async () => {
+    transcribe.mockResolvedValue('hi quill');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    // Armed, so the next thing said has to be picked up.
+    expect(recorders).toHaveLength(1);
+  });
+
+  it('takes a same-breath question without recording anything', async () => {
+    transcribe.mockResolvedValue('Hi Quill, open my notes');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    expect(command).toHaveBeenCalledWith('open my notes', 'assistant');
+    expect(recorders).toHaveLength(0);
+  });
+});
+
+describe('when the models cannot load', () => {
+  it('still hears, by transcribing clips', async () => {
+    state.fail = true;
+    transcribe.mockResolvedValue('hi quill');
+    await mount();
+
+    expect(latest?.status).toBe('listening');
+    expect(recorders).toHaveLength(1);
+    expect(transcribe).not.toHaveBeenCalled();
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(wake).toHaveBeenCalledWith('assistant', false);
+  });
+});

@@ -12,6 +12,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakText } from '../utils/speak';
+import { encodeWav } from '../audio/wav';
+import { createWakeDetector, wakeWordSupported, type WakeWordDetector } from '../audio/wakeWord';
 
 export type QuillVoiceStatus = 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking' | 'unavailable';
 
@@ -31,24 +33,42 @@ export interface QuillVoiceOptions {
   onStop?: () => void;
 }
 
-/** Exact wake phrases. Copilot works anywhere; the tutor stays on its page. */
-const COPILOT_PHRASE = 'hi quill';
-const TUTOR_PHRASE = 'hi tutor';
+/**
+ * Exact wake phrases.
+ *
+ * "Hey" is accepted alongside "Hi" because the on-device model was trained on
+ * "Hey Quill", and a transcriber hearing "Hi Quill" may well write it back as
+ * "Hey Quill". Rejecting the second spelling would drop a command the detector
+ * had just accepted: the microphone lights up and nothing happens.
+ *
+ * Copilot works anywhere; the tutor stays on its page.
+ */
+const COPILOT_PHRASES = ['hi quill', 'hey quill'];
+const TUTOR_PHRASES = ['hi tutor', 'hey tutor'];
+
+/** The wake phrase this utterance starts with, if any. */
+function startsWithPhrase(text: string, phrases: string[]): string | null {
+  const t = normalise(text);
+  for (const phrase of phrases) {
+    if (t === phrase || t.startsWith(phrase + ' ')) return phrase;
+  }
+  return null;
+}
 
 function wakePhrase(text: string, tutorActive: boolean): string | null {
-  const t = normalise(text);
   // The assistant must be addressed at the start of the utterance. Merely
   // talking about a wake phrase must not open the microphone to an assistant.
-  if (t === COPILOT_PHRASE || t.startsWith(COPILOT_PHRASE + ' ')) return COPILOT_PHRASE;
-  if (tutorActive && (t === TUTOR_PHRASE || t.startsWith(TUTOR_PHRASE + ' '))) return TUTOR_PHRASE;
-  return null;
+  const copilot = startsWithPhrase(text, COPILOT_PHRASES);
+  if (copilot) return copilot;
+  if (!tutorActive) return null;
+  return startsWithPhrase(text, TUTOR_PHRASES);
 }
 
 /** Which assistant should answer. */
 export function detectWake(text: string, tutorActive = false): WakeTarget | null {
   const phrase = wakePhrase(text, tutorActive);
   if (!phrase) return null;
-  return phrase === TUTOR_PHRASE ? 'tutor' : 'assistant';
+  return TUTOR_PHRASES.includes(phrase) ? 'tutor' : 'assistant';
 }
 
 /** The words after the wake phrase — what the student actually asked. */
@@ -91,6 +111,12 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
+  /** True while the recorder loop owns the microphone. */
+  const chunkRef = useRef(false);
+  /** The on-device wake word, when the models loaded. */
+  const detectorRef = useRef<WakeWordDetector | null>(null);
+  /** The deadline for hearing the question after a bare wake word. */
+  const askTimerRef = useRef<number | null>(null);
   const commandRef = useRef(onCommand);
   const tutorActiveRef = useRef(tutorActive);
   const wakeRef = useRef(onWake);
@@ -116,21 +142,42 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     }
   }, []);
 
-  /** Stop every listening path, including the desktop recorder fallback. */
-  const stopListening = useCallback(() => {
-    stopRecognition();
-    fallbackRef.current = false;
-    failedRef.current = 0;
+  /**
+   * Stop the recorder loop, leaving the microphone stream and the detector
+   * alone. Used when the question after a wake word has been heard, and when
+   * the student leaves the Tutor page.
+   */
+  const stopChunkLoop = useCallback(() => {
+    chunkRef.current = false;
     if (timerRef.current) { window.clearInterval(timerRef.current); timerRef.current = null; }
+    if (askTimerRef.current) { window.clearTimeout(askTimerRef.current); askTimerRef.current = null; }
     const recorder = recorderRef.current;
     recorderRef.current = null;
     if (recorder) {
       recorder.onstop = null;
       try { recorder.stop(); } catch {}
     }
+  }, []);
+
+  /** Stop the on-device detector and release its audio graph. */
+  const stopDetector = useCallback(() => {
+    const detector = detectorRef.current;
+    detectorRef.current = null;
+    if (detector) {
+      try { detector.close(); } catch {}
+    }
+  }, []);
+
+  /** Stop every listening path, including the desktop recorder fallback. */
+  const stopListening = useCallback(() => {
+    stopRecognition();
+    stopChunkLoop();
+    stopDetector();
+    fallbackRef.current = false;
+    failedRef.current = 0;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
-  }, [stopRecognition]);
+  }, [stopChunkLoop, stopDetector, stopRecognition]);
 
   /**
    * What to do with a phrase the microphone heard.
@@ -263,30 +310,50 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     return transcribeAudio(blob);
   }, []);
 
-  /**
-   * The always-on fallback: record short chunks and ask the server what
-   * they said. Only chunks with sound in them are sent, so a quiet room
-   * costs nothing.
-   */
-  const startChunkedListening = useCallback(async (): Promise<boolean> => {
-    if (fallbackRef.current) return true;
+  /** Open the microphone once; every listening path shares the one stream. */
+  const openStream = useCallback(async (): Promise<MediaStream | null> => {
+    if (streamRef.current) return streamRef.current;
     if (!navigator?.mediaDevices?.getUserMedia) {
       setStatus('unavailable');
       setError('This app cannot reach a microphone. Voice needs a browser or the desktop app with a microphone attached.');
-      return false;
+      return null;
     }
-    let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        // Echo cancellation is what keeps the assistant's own voice out of the
+        // microphone. Without it the detector can hear a reply and wake the
+        // assistant that is reading it.
+        audio: { echoCancellation: true },
+      });
+      streamRef.current = stream;
+      return stream;
     } catch (e: any) {
       setStatus('unavailable');
       setError(e?.name === 'NotAllowedError'
         ? 'Microphone access is blocked. Allow the microphone for this app, then reload.'
         : 'No microphone was found. Plug one in, then reload.');
-      return false;
+      return null;
     }
+  }, []);
+
+  /**
+   * The transcribing fallback: record short chunks and ask the server what
+   * they said.
+   *
+   * This is what the app did all the time before the on-device detector, and
+   * it is still what the Tutor page uses — there is no acoustic model for
+   * "Hi Tutor", so that phrase can only be found in a transcript.
+   */
+  const startChunkedListening = useCallback(async (
+    existing?: MediaStream,
+    options: { untilDisarmed?: boolean } = {},
+  ): Promise<boolean> => {
+    if (chunkRef.current) return true;
+    const stream = existing ?? streamRef.current ?? await openStream();
+    if (!stream) return false;
+
     fallbackRef.current = true;
-    streamRef.current = stream;
+    chunkRef.current = true;
     const recorder = new MediaRecorder(stream);
     recorderRef.current = recorder;
 
@@ -298,6 +365,9 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
         const text = await transcribeOnServer(blob);
         failedRef.current = 0;
         if (text.trim()) handleHeard(text.trim());
+        // A bare wake word arms the assistant and nothing else. Once the
+        // question has been taken, stop paying for clips.
+        if (options.untilDisarmed && !armedRef.current) stopChunkLoop();
       } catch (err: any) {
         // One lost clip is nothing. A run of them means the path is dead, and
         // staying quiet about it is what made this look like a broken wake
@@ -320,35 +390,136 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     timerRef.current = window.setInterval(() => {
       if (recorder.state === 'recording') { try { recorder.stop(); } catch {} }
     }, 3000);
+
+    // Waiting for the question must not last for ever: a bare "Hi Quill" and
+    // then silence should go back to costing nothing.
+    if (options.untilDisarmed) {
+      askTimerRef.current = window.setTimeout(() => stopChunkLoop(), 15_000);
+    }
     return true;
-  }, [handleHeard, stopListening, transcribeOnServer]);
+  }, [handleHeard, openStream, stopChunkLoop, stopListening, transcribeOnServer]);
+
+  /** Where the detector sends a wake, resolved late so it is never stale. */
+  const captureRef = useRef<() => Promise<void>>(async () => {});
+
+  /**
+   * Start listening locally.
+   *
+   * Returns false when the models cannot load, so the caller can fall back to
+   * transcribing — a missing model costs the saving, not the feature.
+   */
+  const startDetector = useCallback(async (stream: MediaStream): Promise<boolean> => {
+    if (detectorRef.current) return true;
+    if (!wakeWordSupported()) return false;
+    try {
+      const detector = await createWakeDetector({
+        onWake: () => { void captureRef.current(); },
+      });
+      detector.attach(stream);
+      detectorRef.current = detector;
+      return true;
+    } catch (err) {
+      console.warn('[voice] on-device wake word unavailable, transcribing instead:', err);
+      return false;
+    }
+  }, []);
+
+  /**
+   * A wake word was heard locally. Send the audio that contains it, then
+   * listen for the question if it did not come in the same breath.
+   */
+  const captureFromWake = useCallback(async () => {
+    const detector = detectorRef.current;
+    if (!detector) return;
+    // The Tutor page is already transcribing; let that path answer.
+    if (chunkRef.current) return;
+
+    const wav = encodeWav(detector.tail(3));
+    // The phrase is in the buffer; clearing it stops the same "Hi Quill"
+    // firing again once the refractory window expires.
+    detector.reset();
+
+    try {
+      const text = await transcribeOnServer(wav);
+      failedRef.current = 0;
+      if (text.trim()) handleHeard(text.trim());
+      if (armedRef.current) {
+        await startChunkedListening(streamRef.current ?? undefined, { untilDisarmed: true });
+      }
+    } catch (err: any) {
+      failedRef.current += 1;
+      if (failedRef.current < 3) return;
+      setStatus('unavailable');
+      setError(err?.message || 'The microphone cannot reach the voice service.');
+      stopListening();
+    }
+  }, [handleHeard, startChunkedListening, stopListening, transcribeOnServer]);
+
+  captureRef.current = captureFromWake;
+
+  /**
+   * The path that listens without speech recognition: the detector where it
+   * can run, transcribing where it cannot.
+   *
+   * Both the "no recogniser here" case and the "recogniser exists but is
+   * broken" case must come through here. Sending the broken case straight to
+   * the recorder is how the desktop app ended up transcribing everything.
+   */
+  const startServerPath = useCallback(async (): Promise<boolean> => {
+    const stream = await openStream();
+    // openStream has already said why it failed, and set the status.
+    if (!stream) return false;
+    fallbackRef.current = true;
+
+    // "Hi Tutor" has no acoustic model, so the Tutor page transcribes. Anywhere
+    // else the detector listens for free and only a real wake costs a call.
+    if (tutorActiveRef.current) return startChunkedListening(stream);
+    if (await startDetector(stream)) return true;
+    // No models, no detector — fall back to the path that always worked.
+    return startChunkedListening(stream);
+  }, [openStream, startChunkedListening, startDetector]);
 
   // The recognition error handler needs a way into the fallback, but the two
   // callbacks depend on each other. A ref breaks the cycle.
-  startFallbackRef.current = startChunkedListening;
+  startFallbackRef.current = startServerPath;
 
   /** Open whichever listening path this environment supports. */
   const startListening = useCallback(async () => {
     setStatus('starting');
     setError(null);
-    const ok = startRecognition(handleHeard);
-    if (!ok) {
-      setSpeechAvailable(false);
-      // The browser cannot listen in the background, so the app falls
-      // back to recording chunks and asking the server. The fallback sets
-      // its own "unavailable" state on failure — do not paint over it.
-      const started = await startChunkedListening();
-      if (started) setStatus('listening');
-    } else {
+
+    if (startRecognition(handleHeard)) {
       setStatus('listening');
+      return;
     }
-  }, [handleHeard, startChunkedListening, startRecognition]);
+
+    // The desktop app has no speech recognition, so it has to listen itself.
+    setSpeechAvailable(false);
+    if (await startServerPath()) setStatus('listening');
+  }, [handleHeard, startRecognition, startServerPath]);
 
   // ── always on, for as long as the app is open ──────────────────────────
   useEffect(() => {
     void startListening();
     return () => stopListening();
   }, [startListening, stopListening]);
+
+  /**
+   * Moving between the Tutor page and the rest of the app changes how the
+   * microphone listens. The tutor phrase only exists as words, so that page
+   * needs transcripts; everywhere else the detector does the work for free.
+   */
+  useEffect(() => {
+    if (!fallbackRef.current || recognitionRef.current) return;
+    const stream = streamRef.current;
+    if (!stream) return;
+    if (tutorActive) {
+      void startChunkedListening(stream);
+    } else {
+      stopChunkLoop();
+      if (!detectorRef.current) void startDetector(stream);
+    }
+  }, [tutorActive, startChunkedListening, startDetector, stopChunkLoop]);
 
   /**
    * Try again after a failure.

@@ -21,12 +21,20 @@ describe('the exact wake words', () => {
     expect(detectWake('Hi Tutor, explain photosynthesis')).toBeNull();
   });
 
-  it('ignores bare names and the old wake phrases', () => {
+  it('ignores bare names and phrases that are not the wake word', () => {
     expect(detectWake('quill')).toBeNull();
     expect(detectWake('quill', true)).toBeNull();
-    expect(detectWake('hey quill')).toBeNull();
     expect(detectWake('okay quill')).toBeNull();
     expect(detectWake('tutor quill', true)).toBeNull();
+  });
+
+  it('accepts Hey as well as Hi, because the detector was trained on Hey Quill', () => {
+    // The on-device model only knows "Hey Quill", and a transcriber may write
+    // "Hi Quill" back as "Hey Quill". Both spellings must reach the assistant.
+    expect(detectWake('hey quill')).toBe('assistant');
+    expect(detectWake('Hey Quill, what is due?')).toBe('assistant');
+    expect(detectWake('hey tutor', true)).toBe('tutor');
+    expect(detectWake('hey tutor')).toBeNull();
   });
 
   it('only treats a wake phrase at the start of the utterance as a wake word', () => {

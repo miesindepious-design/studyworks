@@ -38,6 +38,9 @@ server/dev.db
 coverage/
 *.lnk
 
+# Generated from node_modules by scripts/copy-ort.mjs
+public/ort/
+
 # WorkBuddy workspace + scratch
 .workbuddy-ai/
 _t*.mjs
