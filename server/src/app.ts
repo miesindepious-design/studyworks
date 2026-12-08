@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.26',
-    notes: "The wake word now runs on your device. Two small models recognise 'Hi Quill' and 'Hi Tutor' locally, so the microphone no longer records and sends everything it hears — only the few seconds around a real wake word are transcribed, and a quiet room costs nothing. 'Hey Quill' works as well as 'Hi Quill'. If the models cannot load, the app falls back to transcribing and the microphone keeps working. This build also carries the microphone fix from 0.2.25, which was never published: transcriptions had never left the desktop app, so neither wake word was heard at all. Spoken questions keep their numbers, punctuation and wording, a new wake word stops the previous answer at once, and the button shows when the microphone is blocked and offers a retry.",
-    pub_date: "2026-12-08T07:26:34Z",
+    version: '0.2.27',
+    notes: "The Tutor page no longer pays for silence. 'Hi Tutor' is still recognised from what you say, but the app now only sends a recording once somebody has actually spoken, so a quiet room costs nothing. Everything from 0.2.26 is included: the wake word is heard on your device, 'Hey Quill' works as well as 'Hi Quill', and the microphone fix that 0.2.25 never shipped.",
+    pub_date: "2026-12-08T07:53:07Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLy94U0I1MG9xRlcySm04TldpeU9XTldMaTRhUVpLWFBiZ245SUZpRTdWT2hsWWFDdWxQcHBmb2lqUExIbWEvWDM2eTV5Y2FIWTJzSXdrckRBbWZPU0E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzE0Nzk0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNgpob3lQN083dWJZeXhoVFRMYWpZU3hUbXpoSFNTMmFiVkxuT0V0UTRPdXVodGVGT1o1NVJGODRSS0cwM3hyR2ZPeWx2SWdOTjRMcE5qOHlUemRVaXBCUT09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.26/StudyWorks_0.2.26_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzN3Wm1HWDVacnljbDlOdWhHTGF0ajIwd0lXZXBqd0ZiNjF2SU1ETEFPa0VzSjVrcnAyWUFCRDQyL2xVd2pkTlBlbXhjWGxRR0l1bHdJZVNsVGxmZlEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzE2Mzg3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNwpYSUFXQnBweUFuc1JqV3hzeWtQYjFFVmwzTW9UU2ZCSFI1NGU5YXZZaCtaUys3VjcrZSt6dFZpdlJRVzZQeW5UT3lWNGdOc0ZLWFZIM3VybmMyaXlBQT09Cg==",
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.27/StudyWorks_0.2.27_x64-setup.exe',
       },
     },
   });
