@@ -54,9 +54,11 @@ class FakeRecorder {
 const command = vi.fn();
 const wake = vi.fn();
 let latest: ReturnType<typeof useQuillVoice> | null = null;
+/** Whether the AI Tutor page is on screen for the next render. */
+let tutorPage = false;
 
 function Harness() {
-  latest = useQuillVoice({ onCommand: command, onWake: wake });
+  latest = useQuillVoice({ onCommand: command, onWake: wake, tutorActive: tutorPage });
   return null;
 }
 
@@ -75,6 +77,7 @@ beforeEach(() => {
   recorders.length = 0;
   created.length = 0;
   latest = null;
+  tutorPage = false;
   state.fail = false;
   command.mockClear();
   wake.mockClear();
@@ -156,5 +159,42 @@ describe('when the models cannot load', () => {
 
     await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
     expect(wake).toHaveBeenCalledWith('assistant', false);
+  });
+});
+
+describe('the tutor page', () => {
+  it('still wakes the tutor by transcribing, because no model knows that phrase', async () => {
+    tutorPage = true;
+    transcribe.mockResolvedValue('hi tutor');
+    await mount();
+
+    // The detector is never built here: "Hi Tutor" has no acoustic model.
+    expect(created).toHaveLength(0);
+    expect(recorders).toHaveLength(1);
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(wake).toHaveBeenCalledWith('tutor', false);
+  });
+
+  it('takes a tutor question asked in the same breath', async () => {
+    tutorPage = true;
+    transcribe.mockResolvedValue('Hi Tutor, explain osmosis');
+    await mount();
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(command).toHaveBeenCalledWith('explain osmosis', 'tutor');
+  });
+
+  it('switches to the detector once the student leaves the page', async () => {
+    tutorPage = true;
+    await mount();
+    expect(created).toHaveLength(0);
+
+    tutorPage = false;
+    await act(async () => { root.render(createElement(Harness)); });
+    await act(async () => {});
+
+    expect(detector()).toBeTruthy();
+    expect(latest?.status).toBe('listening');
   });
 });
