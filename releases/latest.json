@@ -1,11 +1,11 @@
 {
-  "version": "0.2.25",
-  "notes": "The microphone works again. Transcriptions never left the desktop app, so 'Hi Quill' and 'Hi Tutor' were heard by nobody — they now reach the server and the wake words work. Wake words only count at the start of a request, so ordinary conversation no longer triggers an assistant, and spoken questions keep their numbers, punctuation and wording. Same-breath tutor questions replace the older reply, the microphone returns to listening after every request, and a new wake word stops the previous assistant at once. If the microphone is blocked or cannot hear, the button shows it and offers a retry.",
-  "pub_date": "2026-12-07T13:59:40Z",
+  "version": "0.2.26",
+  "notes": "The wake word now runs on your device. Two small models recognise 'Hi Quill' and 'Hi Tutor' locally, so the microphone no longer records and sends everything it hears — only the few seconds around a real wake word are transcribed, and a quiet room costs nothing. 'Hey Quill' works as well as 'Hi Quill'. If the models cannot load, the app falls back to transcribing and the microphone keeps working. This build also carries the microphone fix from 0.2.25, which was never published: transcriptions had never left the desktop app, so neither wake word was heard at all. Spoken questions keep their numbers, punctuation and wording, a new wake word stops the previous answer at once, and the button shows when the microphone is blocked and offers a retry.",
+  "pub_date": "2026-12-08T07:26:34Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzZadGhQNm42c1VEMnlzaFhSZC9QY3NUc1FKYUFsVjVWcStKWkZhVjUxL2dzSUV4RWY1Y1kyOVBSaVlrRnpINFpneGp4bW4vS3JWYnoveUdyemc0dVFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NjUxOTgwCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNQpmU1dhSjZMS3Q1Q3BtWHBVZ0lsRGZwVW5SWFN1S3VETnVUWTBmajZINHI1SkhNYzhuWVF6eG9kOU1YWkNTOVNOMWRIOEk1SW90TXN4aWZyd2dOK0VDUT09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.25/StudyWorks_0.2.25_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLy94U0I1MG9xRlcySm04TldpeU9XTldMaTRhUVpLWFBiZ245SUZpRTdWT2hsWWFDdWxQcHBmb2lqUExIbWEvWDM2eTV5Y2FIWTJzSXdrckRBbWZPU0E0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzE0Nzk0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yNgpob3lQN083dWJZeXhoVFRMYWpZU3hUbXpoSFNTMmFiVkxuT0V0UTRPdXVodGVGT1o1NVJGODRSS0cwM3hyR2ZPeWx2SWdOTjRMcE5qOHlUemRVaXBCUT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.26/StudyWorks_0.2.26_x64-setup.exe"
     }
   }
 }
