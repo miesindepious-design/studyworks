@@ -437,20 +437,27 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   }, [handleHeard, openStream, releaseTarget, stopChunkLoop, stopListening, transcribeOnServer]);
 
   /** Where the detector sends a wake, resolved late so it is never stale. */
-  const captureRef = useRef<() => Promise<void>>(async () => {});
+  const captureRef = useRef<(target: WakeTarget) => Promise<void>>(async () => {});
 
   /**
    * Start listening locally.
    *
    * Returns false when the models cannot load, so the caller can fall back to
    * transcribing — a missing model costs the saving, not the feature.
+   *
+   * The target decides *which* model: Copilot's phrase everywhere, the tutor's
+   * phrase on its own page. Both are the same network with a different head.
    */
-  const startDetector = useCallback(async (stream: MediaStream): Promise<boolean> => {
+  const startDetector = useCallback(async (
+    stream: MediaStream,
+    target: WakeTarget = 'assistant',
+  ): Promise<boolean> => {
     if (detectorRef.current) return true;
     if (!wakeWordSupported()) return false;
     try {
       const detector = await createWakeDetector({
-        onWake: () => { void captureRef.current(); },
+        model: target === 'tutor' ? 'tutor' : undefined,
+        onWake: () => { void captureRef.current(target); },
       });
       detector.attach(stream);
       detectorRef.current = detector;
@@ -465,7 +472,7 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
    * A wake word was heard locally. Send the audio that contains it, then
    * listen for the question if it did not come in the same breath.
    */
-  const captureFromWake = useCallback(async () => {
+  const captureFromWake = useCallback(async (target: WakeTarget = 'assistant') => {
     const detector = detectorRef.current;
     if (!detector) return;
     // The Tutor page is already transcribing; let that path answer.
@@ -473,8 +480,9 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
 
     // The model has just matched the phrase, which is the moment the student
     // wants to see. The transcript will take a second or two to agree; the
-    // colour must not wait for it.
-    setCue('assistant');
+    // colour must not wait for it. Which colour is decided by which model
+    // fired, not by what the transcriber later writes.
+    setCue(target);
 
     // The phrase is at the end of the buffer and the rest is room tone.
     // Trimming to the voiced part is what makes the transcript start with the
@@ -512,17 +520,14 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   }, [handleHeard, startChunkedListening, stopListening, transcribeOnServer]);
 
   /**
-   * The Tutor page: transcribe, but only what somebody spoke into.
+   * The Tutor page without its own model: transcribe, but only what somebody
+   * spoke into.
    *
-   * "Hi Tutor" has no acoustic model, so this page has to work from
-   * transcripts. It does not follow that it should transcribe an empty room,
-   * which is what it used to do — a clip every three seconds, all night. The
-   * level meter answers one question, "was there a voice just now?", and the
-   * recorder only pays when the answer is yes.
-   *
-   * If the models will not load there is no meter, and the page falls back to
-   * transcribing everything — slower to the student's wallet, not to their
-   * voice.
+   * This is the fallback for a build whose tutor model is missing. It does not
+   * follow that the page should transcribe an empty room, which is what it
+   * used to do — a clip every three seconds, all night. The level meter
+   * answers one question, "was there a voice just now?", and the recorder only
+   * pays when the answer is yes.
    */
   const startTutorListening = useCallback(async (stream: MediaStream): Promise<boolean> => {
     if (!gateRef.current && wakeWordSupported()) {
@@ -543,6 +548,20 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   captureRef.current = captureFromWake;
 
   /**
+   * The Tutor page: its own wake word, heard on the device.
+   *
+   * The tutor used to exist only as a transcript, so this page paid for a
+   * transcription every time anybody spoke. With a model of its own it behaves
+   * exactly like Copilot does everywhere else — free to listen, one call only
+   * after "Hi Tutor" is actually heard.
+   */
+  const startTutorPath = useCallback(async (stream: MediaStream): Promise<boolean> => {
+    if (await startDetector(stream, 'tutor')) return true;
+    // No tutor model in this build — fall back to reading transcripts.
+    return startTutorListening(stream);
+  }, [startDetector, startTutorListening]);
+
+  /**
    * The path that listens without speech recognition: the detector where it
    * can run, transcribing where it cannot.
    *
@@ -556,13 +575,13 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     if (!stream) return false;
     fallbackRef.current = true;
 
-    // "Hi Tutor" has no acoustic model, so the Tutor page transcribes. Anywhere
-    // else the detector listens for free and only a real wake costs a call.
-    if (tutorActiveRef.current) return startTutorListening(stream);
-    if (await startDetector(stream)) return true;
+    // The page decides which phrase is being listened for, so the two
+    // assistants never answer over each other.
+    if (tutorActiveRef.current) return startTutorPath(stream);
+    if (await startDetector(stream, 'assistant')) return true;
     // No models, no detector — fall back to the path that always worked.
     return startChunkedListening(stream);
-  }, [openStream, startChunkedListening, startDetector, startTutorListening]);
+  }, [openStream, startChunkedListening, startDetector, startTutorPath]);
 
   // The recognition error handler needs a way into the fallback, but the two
   // callbacks depend on each other. A ref breaks the cycle.
@@ -590,22 +609,28 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   }, [startListening, stopListening]);
 
   /**
-   * Moving between the Tutor page and the rest of the app changes how the
-   * microphone listens. The tutor phrase only exists as words, so that page
-   * needs transcripts; everywhere else the detector does the work for free.
+   * Moving between the Tutor page and the rest of the app changes which phrase
+   * the microphone is listening for. One detector runs at a time: two would
+   * score the same audio twice for nothing, and the page already decides which
+   * assistant may answer.
    */
   useEffect(() => {
     if (!fallbackRef.current || recognitionRef.current) return;
     const stream = streamRef.current;
     if (!stream) return;
     if (tutorActive) {
-      void startTutorListening(stream);
+      stopChunkLoop();
+      stopDetector();
+      void startTutorPath(stream);
     } else {
       stopChunkLoop();
       stopGate();
-      if (!detectorRef.current) void startDetector(stream);
+      // The tutor model has to go: it only knows "Hi Tutor", and leaving it
+      // running would keep that phrase answering off its own page.
+      stopDetector();
+      void startDetector(stream, 'assistant');
     }
-  }, [tutorActive, startDetector, startTutorListening, stopChunkLoop, stopGate]);
+  }, [tutorActive, startDetector, startTutorPath, stopChunkLoop, stopDetector, stopGate]);
 
   /**
    * Try again after a failure.

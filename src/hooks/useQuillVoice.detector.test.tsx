@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 const { transcribe, state, created } = vi.hoisted(() => ({
   transcribe: vi.fn(),
-  state: { fail: false, speech: true },
+  state: { fail: false, failTutor: false, speech: true },
   created: [] as any[],
 }));
 
@@ -20,6 +20,9 @@ vi.mock('../audio/wakeWord', () => ({
   wakeWordSupported: () => true,
   createWakeDetector: async (options: any) => {
     if (state.fail) throw new Error('models are missing');
+    // A build that shipped without the tutor model: the page has to keep
+    // working by reading transcripts, exactly as it did before.
+    if (state.failTutor && options.model === 'tutor') throw new Error('no tutor model');
     const detector = {
       options,
       attached: null as any,
@@ -82,6 +85,7 @@ beforeEach(() => {
   latest = null;
   tutorPage = false;
   state.fail = false;
+  state.failTutor = false;
   state.speech = true;
   command.mockClear();
   wake.mockClear();
@@ -221,18 +225,18 @@ describe('what the transcriber wrote', () => {
 });
 
 describe('the tutor page', () => {
-  it('still wakes the tutor by transcribing, because no model knows that phrase', async () => {
+  it('listens for its own phrase on the device', async () => {
     tutorPage = true;
-    transcribe.mockResolvedValue('hi tutor');
+    transcribe.mockResolvedValue('Hi Tutor');
     await mount();
 
-    // Only a level meter is built here: "Hi Tutor" has no acoustic model.
+    // The tutor model, not Copilot's and not a level meter.
     expect(created).toHaveLength(1);
-    expect(created[0].options.gateOnly).toBe(true);
-    expect(recorders).toHaveLength(1);
-
-    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
-    expect(wake).toHaveBeenCalledWith('tutor', false);
+    expect(created[0].options.model).toBe('tutor');
+    expect(created[0].options.gateOnly).toBeUndefined();
+    // Nobody has spoken, so nothing has been transcribed.
+    expect(recorders).toHaveLength(0);
+    expect(transcribe).not.toHaveBeenCalled();
   });
 
   it('takes a tutor question asked in the same breath', async () => {
@@ -240,29 +244,58 @@ describe('the tutor page', () => {
     transcribe.mockResolvedValue('Hi Tutor, explain osmosis');
     await mount();
 
-    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
     expect(command).toHaveBeenCalledWith('explain osmosis', 'tutor');
   });
 
-  it('switches to the detector once the student leaves the page', async () => {
+  it('lights the tutor colour the moment its phrase is caught', async () => {
+    tutorPage = true;
+    let finish!: (text: string) => void;
+    transcribe.mockImplementation(() => new Promise<string>(resolve => { finish = resolve; }));
+    await mount();
+
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+    // Violet before a single word has been transcribed.
+    expect(latest?.cue).toBe('tutor');
+
+    await act(async () => { finish('Hi Tutor'); });
+    await act(async () => {});
+    expect(latest?.cue).toBeNull();
+    expect(latest?.activeTarget).toBe('tutor');
+  });
+
+  it('switches to the Copilot model once the student leaves the page', async () => {
     tutorPage = true;
     await mount();
-    expect(detector().options.gateOnly).toBe(true);
+    expect(detector().options.model).toBe('tutor');
 
     tutorPage = false;
     await act(async () => { root.render(createElement(Harness)); });
     await act(async () => {});
 
-    // The meter is gone and a real detector has taken its place.
-    expect(detector().options.gateOnly).toBeUndefined();
+    // "Hi Tutor" must stop answering off its own page.
+    expect(detector().options.model).toBeUndefined();
     expect(latest?.status).toBe('listening');
   });
+});
 
-  it('measures loudness instead of running the phrase model', async () => {
+describe('the tutor page without its own model', () => {
+  beforeEach(() => { state.failTutor = true; });
+
+  it('falls back to the level meter and transcripts', async () => {
     tutorPage = true;
+    transcribe.mockResolvedValue('hi tutor');
     await mount();
-    // A level meter, not a detector: there is nothing for it to recognise.
+
+    // A meter, not a detector: this build has no tutor phrase model.
     expect(detector().options.gateOnly).toBe(true);
+    expect(recorders).toHaveLength(1);
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(wake).toHaveBeenCalledWith('tutor', false);
   });
 
   it('does not spend a call on a clip nobody spoke into', async () => {
