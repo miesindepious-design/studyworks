@@ -171,3 +171,68 @@ describe('the refractory window', () => {
     expect(later.fired).toBe(true);
   });
 });
+
+describe('which span of the buffer gets scored', () => {
+  /**
+   * The mel stub answers with its own frame index in every bin, so the batch
+   * handed to the embedding model can be read back as "which frame did you
+   * start at". That is the only way to see the choice from outside: the score
+   * itself comes from a fixed embedding and says nothing about the audio.
+   */
+  const FRAMES = 170; // 1.7 s at 10 ms per frame
+
+  function indexMel() {
+    const data = new Float32Array(FRAMES * 32);
+    for (let f = 0; f < FRAMES; f++) {
+      for (let d = 0; d < 32; d++) data[f * 32 + d] = f;
+    }
+    return { mel: { dims: [1, 1, FRAMES, 32], data } };
+  }
+
+  async function startFrame(speechFrom: number, speechTo: number): Promise<number> {
+    const melRun = vi.fn(async () => indexMel());
+    const embRun = vi.fn(async () => ({
+      emb: { dims: [2, 1, 1, 96], data: new Float32Array(DIM).fill(1) },
+    }));
+    const clf: WakeClassifier = {
+      win: 1, stride: 1, k: 2, // need = 1 + 1*(2-1) = 2 frames
+      mu: new Array(DIM).fill(0), sd: new Array(DIM).fill(1),
+      stage1: head(0.5), stage2: head(0), phrase: 'Hey Quill', starter: true,
+    };
+    const detector = new WakeWordDetector(
+      clf,
+      { inputNames: ['input'], outputNames: ['mel'], run: melRun } as any,
+      { inputNames: ['input_1'], outputNames: ['emb'], run: embRun } as any,
+      {},
+    );
+
+    const audio = new Float32Array(Math.round(1.7 * WAKE_SAMPLE_RATE)).fill(0.0002);
+    for (let i = Math.round(speechFrom * WAKE_SAMPLE_RATE); i < Math.round(speechTo * WAKE_SAMPLE_RATE); i++) {
+      audio[i] = 0.5 * Math.sin((2 * Math.PI * 220 * i) / WAKE_SAMPLE_RATE);
+    }
+    detector.push(audio);
+    await detector.analyse();
+
+    // batch[0] is the first bin of the first frame, which is frameIndex/10 + 2.
+    const tensor = (embRun.mock.calls[0] as any)[0].input_1;
+    return Math.round((tensor.data[0] - 2) * 10);
+  }
+
+  it('starts where the speech is, not at the end of the buffer', async () => {
+    // Speech at 0.3-0.6 s then silence. The newest span would start at
+    // FRAMES - need = 168, which is the bug this replaced.
+    const first = await startFrame(0.3, 0.6);
+    expect(first).toBeGreaterThanOrEqual(28);
+    expect(first).toBeLessThanOrEqual(60);
+    expect(first).not.toBe(FRAMES - 2);
+  });
+
+  it('finds speech that runs to the newest sample', async () => {
+    // 1.2-1.7 s of tone. Which 20 ms of a steady tone is loudest depends on
+    // phase, so the span lands somewhere inside the burst rather than exactly
+    // at its end — what matters is that it is inside the speech at all.
+    const first = await startFrame(1.2, 1.7);
+    expect(first).toBeGreaterThanOrEqual(120);
+    expect(first).toBeLessThanOrEqual(FRAMES - 2);
+  });
+});

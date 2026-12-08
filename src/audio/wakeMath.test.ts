@@ -11,6 +11,7 @@ import {
   dbfs,
   flattenHead,
   headScore,
+  loudestSpanStart,
   resampleLinear,
   trimToSpeech,
   type Head,
@@ -160,5 +161,71 @@ describe('trimToSpeech', () => {
   it('keeps a clip that is all speech', () => {
     const out = trimToSpeech(clip(0, 3));
     expect(out.length).toBe(RATE * 3);
+  });
+});
+
+describe('loudestSpanStart', () => {
+  const RATE = 16_000;
+  const FRAME = 160; // 10 ms, what the mel spectrogram produces
+  const NEED = 148; // win 76 + stride 8 * (k 10 - 1) — the classifier's span
+  const BUFFER = Math.round(1.7 * RATE);
+  const FRAMES = Math.floor(BUFFER / FRAME);
+
+  /** 1.7 s of near-silence with a burst of speech between two times. */
+  function buffer(from: number, to: number, level = 0.4): Float32Array {
+    const out = new Float32Array(BUFFER).fill(0.0002);
+    for (let i = Math.round(from * RATE); i < Math.round(to * RATE); i++) {
+      out[i] = level * Math.sin((2 * Math.PI * 220 * i) / RATE);
+    }
+    return out;
+  }
+
+  it('picks the span that contains a burst at the very end', () => {
+    // The phrase just finished: the newest span is the obvious choice and also
+    // the right one here, so this is the case the old code got right.
+    const start = loudestSpanStart(buffer(1.2, 1.7), FRAMES, NEED);
+    const spanEnd = (start + NEED) / 100;
+    expect(spanEnd).toBeGreaterThanOrEqual(1.7 - 1e-9);
+  });
+
+  it('picks the span that contains a burst in the middle', () => {
+    // The case that motivated this: speech, then a pause. The newest span is
+    // mostly room tone; the loudest one is the speech.
+    const start = loudestSpanStart(buffer(0.3, 0.9), FRAMES, NEED);
+    expect(start / 100).toBeLessThanOrEqual(0.3);
+    expect((start + NEED) / 100).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('starts at zero when the only speech is at the beginning', () => {
+    expect(loudestSpanStart(buffer(0, 0.4), FRAMES, NEED)).toBe(0);
+  });
+
+  it('prefers the louder of two bursts', () => {
+    const out = new Float32Array(BUFFER).fill(0.0002);
+    const tone = (from: number, to: number, level: number) => {
+      for (let i = Math.round(from * RATE); i < Math.round(to * RATE); i++) {
+        out[i] = level * Math.sin((2 * Math.PI * 220 * i) / RATE);
+      }
+    };
+    tone(0.0, 0.5, 0.05);
+    tone(1.0, 1.6, 0.5);
+    const start = loudestSpanStart(out, FRAMES, NEED);
+    expect((start + NEED) / 100).toBeGreaterThanOrEqual(1.0);
+  });
+
+  it('never returns a span that runs past the buffer', () => {
+    const start = loudestSpanStart(buffer(1.5, 1.7), FRAMES, NEED);
+    expect(start).toBeLessThanOrEqual(FRAMES - NEED);
+    expect((start + NEED) * FRAME).toBeLessThanOrEqual(BUFFER);
+  });
+
+  it('returns zero when the buffer is exactly one span', () => {
+    const exact = new Float32Array(NEED * FRAME).fill(0.1);
+    expect(loudestSpanStart(exact, NEED, NEED)).toBe(0);
+  });
+
+  it('is deterministic when the whole buffer is equally loud', () => {
+    const flat = new Float32Array(BUFFER).fill(0.1);
+    expect(loudestSpanStart(flat, FRAMES, NEED)).toBe(0);
   });
 });

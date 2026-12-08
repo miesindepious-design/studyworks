@@ -27,6 +27,7 @@ import {
   dbfs,
   flattenHead,
   headScore,
+  loudestSpanStart,
   resampleLinear,
   type Head,
   type WakeClassifier,
@@ -34,7 +35,7 @@ import {
 } from './wakeMath';
 
 // Re-exported so callers (and tests) keep one import site for the detector.
-export { WAKE_SAMPLE_RATE, SILENCE_DB, dbfs, flattenHead, headScore, resampleLinear };
+export { WAKE_SAMPLE_RATE, SILENCE_DB, dbfs, flattenHead, headScore, loudestSpanStart, resampleLinear };
 export type { Head, WakeClassifier, WakeScore };
 
 /** After a wake, nothing can fire again for this long. */
@@ -211,9 +212,11 @@ export class WakeWordDetector {
 
     const { win, stride, k } = this.classifier;
     const mel = melTensor.data as Float32Array;
-    const first = frames - this.need;
+    // Not the newest span: see loudestSpanStart for why that choice is what
+    // makes the detector deaf to a phrase and sensitive to a quiet room.
+    const first = loudestSpanStart(audio, frames, this.need);
 
-    // 10 overlapping 76-frame windows, taken from the END of the mel spectrogram.
+    // 10 overlapping 76-frame windows covering that 1.48 s.
     const batch = new Float32Array(k * win * bins);
     let at = 0;
     for (let w = 0; w < k; w++) {
