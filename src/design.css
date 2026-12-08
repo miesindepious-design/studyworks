@@ -5659,9 +5659,13 @@ select.sw-focus-select option {
    assistant is woken, teal while Copilot holds it, violet while the tutor
    does, and visibly broken when it cannot hear at all. Declared after `.on`
    so a tone always wins over the plain listening fill.
+
+   Each tone also publishes itself as --mic-tone, so the "caught" state can
+   ring in the same colour without repeating the value four times.
    ────────────────────────────────────────────────────────────────────────── */
 
 .quill-voice-mic.tone-copilot {
+  --mic-tone: var(--sw-voice-copilot);
   background: var(--sw-voice-copilot);
   border-color: var(--sw-voice-copilot);
   color: var(--sw-voice-ink);
@@ -5669,10 +5673,21 @@ select.sw-focus-select option {
 }
 
 .quill-voice-mic.tone-tutor {
+  --mic-tone: var(--sw-voice-tutor);
   background: var(--sw-voice-tutor);
   border-color: var(--sw-voice-tutor);
   color: var(--sw-voice-ink);
   animation: quill-pulse-tutor 1.5s var(--sw-ease-out) infinite;
+}
+
+/* The detector has matched the phrase and the transcript is being checked.
+   Faster ring plus a standing outline, so it is visibly *doing something*
+   rather than the same steady pulse the student sees once it is confirmed.
+   Declared after the tones so it wins over their animation. */
+.quill-voice-mic.catching {
+  animation: quill-catch .7s var(--sw-ease-out) infinite;
+  outline: 2px solid color-mix(in srgb, var(--mic-tone, var(--sw-accent)) 60%, transparent);
+  outline-offset: 2px;
 }
 
 /* Not listening. A microphone that has quietly stopped hearing is worse than
@@ -5709,6 +5724,20 @@ select.sw-focus-select option {
 @keyframes quill-pulse {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-accent) 45%, transparent); }
   50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-accent) 0%, transparent); }
+}
+
+/* The caught state: a tighter, quicker ring than the listening pulse, and a
+   small pop so the change is noticed out of the corner of an eye. The colour
+   alone is easy to miss on a screen the student is not staring at. */
+@keyframes quill-catch {
+  0%   { transform: scale(1);    box-shadow: 0 0 0 0 color-mix(in srgb, var(--mic-tone, var(--sw-accent)) 55%, transparent); }
+  45%  { transform: scale(1.07); box-shadow: 0 0 0 11px color-mix(in srgb, var(--mic-tone, var(--sw-accent)) 0%, transparent); }
+  100% { transform: scale(1);    box-shadow: 0 0 0 14px color-mix(in srgb, var(--mic-tone, var(--sw-accent)) 0%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The standing ring still marks the catch; the motion is decoration. */
+  .quill-voice-mic.catching { animation: none; }
 }
 
 /* The little square that means "stop". */

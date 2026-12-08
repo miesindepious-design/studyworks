@@ -63,20 +63,28 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
     return () => document.removeEventListener('mousedown', onDown);
   }, [showOptions]);
 
-  const tone = micTone(voice.status, voice.activeTarget);
+  const tone = micTone(voice.status, voice.activeTarget ?? voice.cue ?? null);
+  /**
+   * The detector has matched the phrase but the transcript has not agreed yet.
+   * Shown as the assistant's colour, pulsing faster, so the student sees the
+   * catch immediately instead of a second later.
+   */
+  const catching = Boolean(voice.cue) && !voice.activeTarget;
   const listening = voice.status === 'listening' || voice.status === 'heard';
 
   const activeLabel = tone === 'unavailable'
     ? (voice.error || 'Voice is not listening')
-    : tone === 'copilot'
-      ? 'Copilot is listening'
-      : tone === 'tutor'
-        ? 'AI Tutor is listening'
-        : voice.status === 'starting'
-          ? 'Starting the microphone'
-          : voice.status === 'off'
-            ? 'Voice assistant is off'
-            : 'Voice assistant — always listening';
+    : catching
+      ? 'Heard the wake word — checking'
+      : tone === 'copilot'
+        ? 'Copilot is listening'
+        : tone === 'tutor'
+          ? 'AI Tutor is listening'
+          : voice.status === 'starting'
+            ? 'Starting the microphone'
+            : voice.status === 'off'
+              ? 'Voice assistant is off'
+              : 'Voice assistant — always listening';
 
   return (
     <div className="quill-voice" ref={wrapRef}>
@@ -135,11 +143,12 @@ export default function QuillVoiceButton({ onCommand, tutorActive = false, onWak
 
       <button
         type="button"
-        className={`quill-voice-mic tone-${tone}${listening ? ' on' : ''}`}
+        className={`quill-voice-mic tone-${tone}${listening ? ' on' : ''}${catching ? ' catching' : ''}`}
         onClick={() => setShowOptions(on => !on)}
         title={activeLabel}
         aria-label={activeLabel}
         data-tone={tone}
+        data-catching={catching ? 'true' : undefined}
         data-active-assistant={voice.activeTarget || undefined}
       >
         <IconMic size={18} />

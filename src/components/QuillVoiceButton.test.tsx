@@ -6,9 +6,11 @@ import QuillVoiceButton, { micTone } from './QuillVoiceButton';
 const voice = {
   status: 'listening' as string,
   transcript: '',
+  lastHeard: '',
   speechAvailable: true,
   error: null as string | null,
   activeTarget: null as null | 'assistant' | 'tutor',
+  cue: null as null | 'assistant' | 'tutor',
   retry: vi.fn(),
 };
 
@@ -24,6 +26,7 @@ beforeEach(() => {
   root = createRoot(container);
   voice.status = 'listening';
   voice.activeTarget = null;
+  voice.cue = null;
   voice.error = null;
   voice.retry = vi.fn();
 });
@@ -113,5 +116,44 @@ describe('assistant listening feedback', () => {
     expect(retry).toBeTruthy();
     await act(async () => { retry!.click(); });
     expect(voice.retry).toHaveBeenCalled();
+  });
+});
+
+describe('the moment the wake word is caught', () => {
+  it('takes the assistant colour before the transcript has confirmed it', async () => {
+    // The detector has matched; nothing has been transcribed yet.
+    voice.cue = 'assistant';
+    await render();
+
+    expect(mic().className).toContain('tone-copilot');
+    expect(mic().className).toContain('catching');
+    expect(mic().getAttribute('data-catching')).toBe('true');
+    // Saying "Copilot is listening" here would be a lie — it is still checking.
+    expect(mic().getAttribute('aria-label')).toBe('Heard the wake word — checking');
+  });
+
+  it('settles into the steady colour once the words agree', async () => {
+    voice.cue = 'assistant';
+    voice.activeTarget = 'assistant';
+    await render();
+
+    expect(mic().className).toContain('tone-copilot');
+    expect(mic().className).not.toContain('catching');
+    expect(mic().getAttribute('aria-label')).toBe('Copilot is listening');
+  });
+
+  it('is not "catching" when there is nothing being checked', async () => {
+    await render();
+    expect(mic().className).not.toContain('catching');
+    expect(mic().getAttribute('data-catching')).toBeNull();
+  });
+
+  it('still says the microphone is broken rather than lighting up', async () => {
+    voice.cue = 'assistant';
+    voice.status = 'unavailable';
+    voice.error = 'Microphone access is blocked.';
+    await render();
+    expect(mic().className).toContain('tone-unavailable');
+    expect(mic().getAttribute('aria-label')).toBe('Microphone access is blocked.');
   });
 });

@@ -293,3 +293,56 @@ describe('the tutor page', () => {
     expect(wake).toHaveBeenCalledWith('tutor', false);
   });
 });
+
+/**
+ * The colour is the only feedback an always-on microphone gives. It has to
+ * appear when the model matches, not when the transcription comes back, and it
+ * has to return to neutral or the next catch is invisible.
+ */
+describe('the colour answers the moment the phrase is caught', () => {
+  it('lights up before the transcript has arrived', async () => {
+    let finish!: (text: string) => void;
+    transcribe.mockImplementation(() => new Promise<string>(resolve => { finish = resolve; }));
+    await mount();
+
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
+    // The model has matched and nothing has been transcribed yet.
+    expect(latest?.cue).toBe('assistant');
+    expect(latest?.activeTarget).toBeNull();
+
+    await act(async () => { finish('hi quill'); });
+    await act(async () => {});
+
+    // Confirmed: the catch hands over to the steady listening colour.
+    expect(latest?.cue).toBeNull();
+    expect(latest?.activeTarget).toBe('assistant');
+  });
+
+  it('goes back to neutral when the sound was not an address', async () => {
+    transcribe.mockResolvedValue('can you pass me the salt');
+    await mount();
+    await act(async () => { detector().fire(); });
+    await act(async () => {});
+
+    expect(latest?.cue).toBeNull();
+    expect(latest?.activeTarget).toBeNull();
+  });
+
+  it('returns to neutral after the command has been taken', async () => {
+    vi.useFakeTimers();
+    try {
+      transcribe.mockResolvedValue('Hi Quill, open my notes');
+      await mount();
+      await act(async () => { detector().fire(); });
+      await act(async () => {});
+
+      expect(latest?.activeTarget).toBe('assistant');
+      await act(async () => { vi.advanceTimersByTime(2_000); });
+      expect(latest?.activeTarget).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

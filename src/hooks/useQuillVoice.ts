@@ -60,6 +60,18 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   const [lastHeard, setLastHeard] = useState('');
   /** Which assistant the microphone is currently routed to. */
   const [activeTarget, setActiveTarget] = useState<WakeTarget | null>(null);
+  /**
+   * The wake word the detector has just matched, before the transcript has
+   * agreed.
+   *
+   * The model fires in milliseconds; the transcription takes a second or two.
+   * Deriving the colour only from the transcript meant the button lit up long
+   * after the student had stopped looking at it, so a caught wake word and a
+   * missed one looked identical for as long as that took. This is the
+   * "I think I heard it" state, and it is what makes the colour feedback
+   * immediate.
+   */
+  const [cue, setCue] = useState<WakeTarget | null>(null);
   const [speechAvailable, setSpeechAvailable] = useState(true);
   /**
    * Why the microphone is not working, in words the student can act on.
@@ -88,6 +100,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   const gateRef = useRef<WakeWordDetector | null>(null);
   /** The deadline for hearing the question after a bare wake word. */
   const askTimerRef = useRef<number | null>(null);
+  /** How long the assistant's colour stays on after its command is taken. */
+  const releaseTimerRef = useRef<number | null>(null);
   const commandRef = useRef(onCommand);
   const tutorActiveRef = useRef(tutorActive);
   const wakeRef = useRef(onWake);
@@ -154,11 +168,36 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     stopChunkLoop();
     stopDetector();
     stopGate();
+    if (releaseTimerRef.current) { window.clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
     fallbackRef.current = false;
     failedRef.current = 0;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
+    setCue(null);
   }, [stopChunkLoop, stopDetector, stopGate, stopRecognition]);
+
+  /**
+   * Show which assistant holds the microphone.
+   *
+   * The colour has to be a *change* every time or it stops carrying
+   * information: once a wake word had been caught the button used to stay teal
+   * for the rest of the session, so the next wake word produced no visible
+   * reaction at all. The target is therefore released after the command has
+   * been taken, and the microphone returns to neutral until the next catch.
+   */
+  const holdTarget = useCallback((target: WakeTarget) => {
+    if (releaseTimerRef.current) { window.clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
+    setActiveTarget(target);
+  }, []);
+
+  /** Let the colour land, then go back to neutral. */
+  const releaseTarget = useCallback((holdMs = 1_400) => {
+    if (releaseTimerRef.current) window.clearTimeout(releaseTimerRef.current);
+    releaseTimerRef.current = window.setTimeout(() => {
+      releaseTimerRef.current = null;
+      setActiveTarget(null);
+    }, holdMs);
+  }, []);
 
   /**
    * What to do with a phrase the microphone heard.
@@ -187,6 +226,7 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
         // The answer owns its progress UI; the mic stays ready for another wake word.
         setStatus('listening');
         commandRef.current(ask, armed);
+        releaseTarget();
         return;
       }
       armedRef.current = null;
@@ -199,7 +239,7 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       // about it is no longer true.
       setError(null);
       setTranscript('');
-      setActiveTarget(wake);
+      holdTarget(wake);
       const rest = stripWake(clean, active);
       interruptRef.current?.(wake);
       wakeRef.current?.(wake, Boolean(rest));
@@ -211,13 +251,14 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
         // The answer owns its progress UI; the mic stays ready for another wake word.
         setStatus('listening');
         commandRef.current(rest, wake);
+        releaseTarget();
         return;
       }
 
       armedRef.current = wake;
       setStatus('heard');
     }
-  }, []);
+  }, [holdTarget, releaseTarget]);
 
   // Leaving the Tutor page clears the tutor route and its colour. Copilot
   // stays available anywhere in the app.
@@ -382,12 +423,18 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     }, 3000);
 
     // Waiting for the question must not last for ever: a bare "Hi Quill" and
-    // then silence should go back to costing nothing.
+    // then silence should go back to costing nothing — and the button should
+    // stop claiming an assistant is listening when nobody said anything.
     if (options.untilDisarmed) {
-      askTimerRef.current = window.setTimeout(() => stopChunkLoop(), 15_000);
+      askTimerRef.current = window.setTimeout(() => {
+        armedRef.current = null;
+        stopChunkLoop();
+        setStatus(current => (current === 'heard' ? 'listening' : current));
+        releaseTarget(0);
+      }, 15_000);
     }
     return true;
-  }, [handleHeard, openStream, stopChunkLoop, stopListening, transcribeOnServer]);
+  }, [handleHeard, openStream, releaseTarget, stopChunkLoop, stopListening, transcribeOnServer]);
 
   /** Where the detector sends a wake, resolved late so it is never stale. */
   const captureRef = useRef<() => Promise<void>>(async () => {});
@@ -424,6 +471,11 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     // The Tutor page is already transcribing; let that path answer.
     if (chunkRef.current) return;
 
+    // The model has just matched the phrase, which is the moment the student
+    // wants to see. The transcript will take a second or two to agree; the
+    // colour must not wait for it.
+    setCue('assistant');
+
     // The phrase is at the end of the buffer and the rest is room tone.
     // Trimming to the voiced part is what makes the transcript start with the
     // wake word rather than with a second of silence.
@@ -451,6 +503,11 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       setStatus('unavailable');
       setError(err?.message || 'The microphone cannot reach the voice service.');
       stopListening();
+    } finally {
+      // Confirmed or declined, the "catching" state is over. If the words did
+      // not address an assistant the button falls back to neutral, which is
+      // itself the answer: that sound was not the wake word.
+      setCue(null);
     }
   }, [handleHeard, startChunkedListening, stopListening, transcribeOnServer]);
 
@@ -565,7 +622,7 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   // A microphone that is not listening cannot have an assistant listening
   // through it. Clearing the target keeps the button's colour honest.
   useEffect(() => {
-    if (status === 'unavailable' || status === 'off') setActiveTarget(null);
+    if (status === 'unavailable' || status === 'off') { setActiveTarget(null); setCue(null); }
   }, [status]);
 
   /** Say something out loud with the shared natural voice. */
@@ -583,6 +640,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     error,
     /** Which assistant is currently selected by a wake word. */
     activeTarget,
+    /** The wake word just caught, before the transcript has confirmed it. */
+    cue,
     /** True when the app is listening for the wake word. */
     alwaysOn: true,
     speak,
