@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 
 const { transcribe, state, created } = vi.hoisted(() => ({
   transcribe: vi.fn(),
-  state: { fail: false },
+  state: { fail: false, speech: true },
   created: [] as any[],
 }));
 
@@ -21,6 +21,7 @@ vi.mock('../audio/wakeWord', () => ({
   createWakeDetector: async (options: any) => {
     if (state.fail) throw new Error('models are missing');
     const detector = {
+      options,
       attached: null as any,
       resets: 0,
       closed: false,
@@ -28,6 +29,8 @@ vi.mock('../audio/wakeWord', () => ({
       tail() { return new Float32Array(3 * 16000).fill(0.2); },
       reset() { this.resets += 1; },
       close() { this.closed = true; },
+      /** Whether the level meter thinks somebody spoke just now. */
+      heardSpeechWithin() { return state.speech; },
       /** Pretend the phrase was just heard. */
       fire() { options.onWake?.({ phrase: 0.99, voice: 0.9, db: -12, fired: true }); },
     };
@@ -79,6 +82,7 @@ beforeEach(() => {
   latest = null;
   tutorPage = false;
   state.fail = false;
+  state.speech = true;
   command.mockClear();
   wake.mockClear();
   transcribe.mockReset();
@@ -168,8 +172,9 @@ describe('the tutor page', () => {
     transcribe.mockResolvedValue('hi tutor');
     await mount();
 
-    // The detector is never built here: "Hi Tutor" has no acoustic model.
-    expect(created).toHaveLength(0);
+    // Only a level meter is built here: "Hi Tutor" has no acoustic model.
+    expect(created).toHaveLength(1);
+    expect(created[0].options.gateOnly).toBe(true);
     expect(recorders).toHaveLength(1);
 
     await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
@@ -188,13 +193,49 @@ describe('the tutor page', () => {
   it('switches to the detector once the student leaves the page', async () => {
     tutorPage = true;
     await mount();
-    expect(created).toHaveLength(0);
+    expect(detector().options.gateOnly).toBe(true);
 
     tutorPage = false;
     await act(async () => { root.render(createElement(Harness)); });
     await act(async () => {});
 
-    expect(detector()).toBeTruthy();
+    // The meter is gone and a real detector has taken its place.
+    expect(detector().options.gateOnly).toBeUndefined();
     expect(latest?.status).toBe('listening');
+  });
+
+  it('measures loudness instead of running the phrase model', async () => {
+    tutorPage = true;
+    await mount();
+    // A level meter, not a detector: there is nothing for it to recognise.
+    expect(detector().options.gateOnly).toBe(true);
+  });
+
+  it('does not spend a call on a clip nobody spoke into', async () => {
+    tutorPage = true;
+    state.speech = false;
+    await mount();
+    expect(recorders).toHaveLength(1);
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(transcribe).not.toHaveBeenCalled();
+
+    // And it keeps listening — silence is not a failure.
+    expect(latest?.status).toBe('listening');
+  });
+
+  it('transcribes the clip as soon as somebody speaks', async () => {
+    tutorPage = true;
+    state.speech = false;
+    transcribe.mockResolvedValue('hi tutor');
+    await mount();
+
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(transcribe).not.toHaveBeenCalled();
+
+    state.speech = true;
+    await act(async () => { await recorders[0].ondataavailable!({ data: new Blob([new Uint8Array(2000)]) }); });
+    expect(transcribe).toHaveBeenCalledTimes(1);
+    expect(wake).toHaveBeenCalledWith('tutor', false);
   });
 });

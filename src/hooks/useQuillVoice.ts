@@ -115,6 +115,8 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
   const chunkRef = useRef(false);
   /** The on-device wake word, when the models loaded. */
   const detectorRef = useRef<WakeWordDetector | null>(null);
+  /** The Tutor page's level meter — measures loudness, never runs the model. */
+  const gateRef = useRef<WakeWordDetector | null>(null);
   /** The deadline for hearing the question after a bare wake word. */
   const askTimerRef = useRef<number | null>(null);
   const commandRef = useRef(onCommand);
@@ -168,16 +170,26 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     }
   }, []);
 
+  /** Stop the Tutor page's level meter. */
+  const stopGate = useCallback(() => {
+    const gate = gateRef.current;
+    gateRef.current = null;
+    if (gate) {
+      try { gate.close(); } catch {}
+    }
+  }, []);
+
   /** Stop every listening path, including the desktop recorder fallback. */
   const stopListening = useCallback(() => {
     stopRecognition();
     stopChunkLoop();
     stopDetector();
+    stopGate();
     fallbackRef.current = false;
     failedRef.current = 0;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
-  }, [stopChunkLoop, stopDetector, stopRecognition]);
+  }, [stopChunkLoop, stopDetector, stopGate, stopRecognition]);
 
   /**
    * What to do with a phrase the microphone heard.
@@ -346,7 +358,7 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
    */
   const startChunkedListening = useCallback(async (
     existing?: MediaStream,
-    options: { untilDisarmed?: boolean } = {},
+    options: { untilDisarmed?: boolean; gate?: () => boolean } = {},
   ): Promise<boolean> => {
     if (chunkRef.current) return true;
     const stream = existing ?? streamRef.current ?? await openStream();
@@ -361,6 +373,10 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
       if (!e.data?.size) return;
       const blob = new Blob([e.data], { type: recorder.mimeType || 'audio/webm' });
       if (blob.size < 1200) return;
+      // A room nobody spoke in produces a clip too. Sending it buys a
+      // transcript that says nothing, which is the cost this whole change
+      // exists to remove — so ask the level meter first.
+      if (options.gate && !options.gate()) return;
       try {
         const text = await transcribeOnServer(blob);
         failedRef.current = 0;
@@ -455,6 +471,35 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     }
   }, [handleHeard, startChunkedListening, stopListening, transcribeOnServer]);
 
+  /**
+   * The Tutor page: transcribe, but only what somebody spoke into.
+   *
+   * "Hi Tutor" has no acoustic model, so this page has to work from
+   * transcripts. It does not follow that it should transcribe an empty room,
+   * which is what it used to do — a clip every three seconds, all night. The
+   * level meter answers one question, "was there a voice just now?", and the
+   * recorder only pays when the answer is yes.
+   *
+   * If the models will not load there is no meter, and the page falls back to
+   * transcribing everything — slower to the student's wallet, not to their
+   * voice.
+   */
+  const startTutorListening = useCallback(async (stream: MediaStream): Promise<boolean> => {
+    if (!gateRef.current && wakeWordSupported()) {
+      try {
+        const gate = await createWakeDetector({ gateOnly: true });
+        gate.attach(stream);
+        gateRef.current = gate;
+      } catch (err) {
+        console.warn('[voice] no level meter, the tutor page will transcribe everything:', err);
+      }
+    }
+    const gate = gateRef.current;
+    return startChunkedListening(stream, gate
+      ? { gate: () => gate.heardSpeechWithin(3_500) }
+      : {});
+  }, [startChunkedListening]);
+
   captureRef.current = captureFromWake;
 
   /**
@@ -473,11 +518,11 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
 
     // "Hi Tutor" has no acoustic model, so the Tutor page transcribes. Anywhere
     // else the detector listens for free and only a real wake costs a call.
-    if (tutorActiveRef.current) return startChunkedListening(stream);
+    if (tutorActiveRef.current) return startTutorListening(stream);
     if (await startDetector(stream)) return true;
     // No models, no detector — fall back to the path that always worked.
     return startChunkedListening(stream);
-  }, [openStream, startChunkedListening, startDetector]);
+  }, [openStream, startChunkedListening, startDetector, startTutorListening]);
 
   // The recognition error handler needs a way into the fallback, but the two
   // callbacks depend on each other. A ref breaks the cycle.
@@ -514,12 +559,13 @@ export function useQuillVoice({ onCommand, tutorActive = false, onWake, onInterr
     const stream = streamRef.current;
     if (!stream) return;
     if (tutorActive) {
-      void startChunkedListening(stream);
+      void startTutorListening(stream);
     } else {
       stopChunkLoop();
+      stopGate();
       if (!detectorRef.current) void startDetector(stream);
     }
-  }, [tutorActive, startChunkedListening, startDetector, stopChunkLoop]);
+  }, [tutorActive, startDetector, startTutorListening, stopChunkLoop, stopGate]);
 
   /**
    * Try again after a failure.

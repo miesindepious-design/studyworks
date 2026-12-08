@@ -60,6 +60,14 @@ export interface WakeDetectorOptions {
   th2?: number;
   /** Called on the frame that fires, after the refractory check. */
   onWake?: (score: WakeScore) => void;
+  /**
+   * Measure loudness only, and never run the phrase model.
+   *
+   * The Tutor page has no acoustic model to run — "Hi Tutor" only exists as
+   * words — but it still needs to know whether the room is quiet, so that it
+   * can stop paying for silent recordings.
+   */
+  gateOnly?: boolean;
 }
 
 /** True when this environment can even reach the microphone as raw samples. */
@@ -85,6 +93,8 @@ export class WakeWordDetector {
   private lastFire = 0;
   private inFlight = false;
   private paused = false;
+  /** When speech was last above the silence gate — the Tutor page's VAD. */
+  private lastSpeechAt = 0;
 
   private context: AudioContext | null = null;
   private processor: ScriptProcessorNode | null = null;
@@ -151,6 +161,7 @@ export class WakeWordDetector {
     this.ring.fill(0);
     this.written = 0;
     this.lastFire = 0;
+    this.lastSpeechAt = 0;
     this.last = { ...SILENT };
   }
 
@@ -235,6 +246,27 @@ export class WakeWordDetector {
   // ── microphone ──────────────────────────────────────────────────────────
 
   /**
+   * Loudness of the newest slice, in dBFS.
+   *
+   * Unlike analyse(), this needs no warm-up: it measures whatever has arrived,
+   * so a recorder can be gated within a few hundred milliseconds of opening
+   * the microphone rather than waiting for a full 1.7 s window.
+   */
+  level(seconds = 0.3): number {
+    if (!this.written) return -120;
+    const wanted = Math.min(seconds, this.written / WAKE_SAMPLE_RATE);
+    const db = dbfs(this.tail(wanted));
+    // Measuring loudness is itself evidence that somebody spoke.
+    if (db >= SILENCE_DB) this.lastSpeechAt = Date.now();
+    return db;
+  }
+
+  /** True if anything above the silence gate arrived within `ms`. */
+  heardSpeechWithin(ms: number, now = Date.now()): boolean {
+    return this.lastSpeechAt > 0 && now - this.lastSpeechAt <= ms;
+  }
+
+  /**
    * Start pulling samples from an open microphone stream.
    *
    * ScriptProcessorNode is deprecated, and deliberately so here: an
@@ -283,6 +315,13 @@ export class WakeWordDetector {
   /** One scoring pass, unless one is already running or we are paused. */
   private async tick(): Promise<void> {
     if (this.inFlight || this.paused) return;
+
+    // The level is wanted even when the phrase model is not running: it is
+    // what tells the Tutor page whether anyone has spoken, so that a quiet
+    // room costs no transcription at all.
+    this.level();
+    if (this.options.gateOnly) return;
+
     this.inFlight = true;
     try {
       await this.analyse();
