@@ -1,11 +1,11 @@
 {
-  "version": "0.2.29",
-  "notes": "The microphone button now shows the wake word the moment it is caught. Before, it changed colour only after the transcription came back — a second or two later, when you had already stopped looking — and once it had changed it stayed that way, so the next wake word produced no visible reaction at all. Now the button pulses as soon as the sound matches, settles into the steady colour when the words agree, and returns to neutral when they do not, so a missed wake word is as obvious as a caught one. Everything from 0.2.28 is included.",
-  "pub_date": "2026-12-08T16:51:47Z",
+  "version": "0.2.30",
+  "notes": "The tutor has its own wake word. \"Hi Tutor\" is now heard on the device, so the Tutor page no longer pays for a transcription every time anybody speaks — one call, and only after the phrase is actually heard, exactly like \"Hey Quill\". The model is a starter: anyone saying the phrase wakes it, and ordinary speech can still trip it; the transcript is what decides whether to answer. Everything from 0.2.29 is included.",
+  "pub_date": "2026-12-08T20:25:51Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzMrdXRXOWo1NHMzeGt5Z1pVcVF6Qm8yQVlWaGgxY1p0Q3VwUkt2YlJLV2tFSzJtcmZtbTRwVDRud3ZCMktCNE10NHFJNUVFRlhucDIxTGRxb2NvaXdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzQ4NzA3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMjlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4yOQpQNVJObWRBSmdUQ01WN0dmbmk1OWg4Tmg4UEF4b25TV0FtZVZxS0dVYkFsYlgyWFl0N2tMVlRycjE2a2RPZm1sNFlLNXZzYWNzbENTTjRrS08vaWZCQT09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.29/StudyWorks_0.2.29_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzA4U2dMQks5OXU2eDFKdDhqQTkrOG9Hb3ZRTE84VEJrTWdWZTdGVmF0QXRZWmdlTFFDUHFWdEl5eUNIM2tySUYrZDJtMGdrNkhMZkQ5ei9wa1VSZUF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzYxNTE1CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMApNSXZmZU1hTldXVmtXeXpxNEZPVy95S1VXdTlGeWhtSXlCamRJSDBZQ3hXcjFMajYxZXVwRXhaOWtqeVBaTVlScUpNM1FlVis3eTF6VzJEZUNqb29Edz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.30/StudyWorks_0.2.30_x64-setup.exe"
     }
   }
 }
