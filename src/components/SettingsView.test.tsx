@@ -166,3 +166,26 @@ describe('Settings page — scroll cascade', () => {
     expect(html).toContain('settings-hero');
   });
 });
+
+describe('Settings page — voice disclosure', () => {
+  const html = renderSettings();
+
+  it('says where recorded audio goes, once', () => {
+    expect(count(html, 'Voice and audio')).toBe(1);
+    // The local half and the networked half are both stated.
+    expect(html).toContain('wake word runs on this device');
+    expect(html).toContain('never stored');
+  });
+
+  it('sits in the Data & Storage card, with the export and delete actions', () => {
+    // Rendering is the only check available here (no query is simulated), so
+    // assert placement instead: the disclosure is inside the card that owns
+    // the data controls, not stranded in a section of its own.
+    const heading = html.indexOf('Data &amp; Storage');
+    const disclosure = html.indexOf('Voice and audio');
+    const clear = html.indexOf('Clear all local data');
+    expect(heading).toBeGreaterThan(-1);
+    expect(disclosure).toBeGreaterThan(heading);
+    expect(disclosure).toBeLessThan(clear);
+  });
+});

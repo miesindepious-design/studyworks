@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-import { IconMic, IconSparkles } from './icons';
+import { IconLock, IconMic, IconSparkles } from './icons';
 import { useMiaVoice, type MiaVoiceStatus } from '../hooks/useMiaVoice';
 
 /**
@@ -129,6 +129,16 @@ export default function MiaVoiceButton({
             {tutorMode
               ? 'Tutor mode is on. She hears each sentence, decides whether it is about your work, and answers out loud only when it is. Say her name to get her attention directly.'
               : 'Say “Mia” anywhere in the app to ask something or give a command.'}
+          </p>
+
+          {/* Said where the microphone is turned on, not buried in a policy.
+              Both halves matter: the wake word really is local, and the rest
+              really does leave the device. */}
+          <p className="mia-voice-note mia-voice-disclosure">
+            <IconLock size={12} /> Hearing her name runs on this device. Once she
+            is listening, the recording is sent away to be turned into text — to
+            your browser&rsquo;s speech service where it has one, otherwise to
+            Gemini with your own key. Audio is not stored.
           </p>
 
           {tone === 'unavailable' && (

@@ -5804,6 +5804,23 @@ select.sw-focus-select option {
   color: var(--sw-text-faint);
 }
 
+/* The audio disclosure. Quieter than the option labels but set apart by a
+   rule, so it reads as a statement about what the app does rather than as
+   another thing to configure. */
+.mia-voice-disclosure {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sw-line);
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.mia-voice-disclosure svg {
+  flex: none;
+  margin-top: 2px;
+}
+
 .mia-voice-transcript {
   margin: 8px 0 0;
   font-size: .78rem;

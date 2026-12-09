@@ -394,7 +394,7 @@ export default function SettingsView({
       matches('install', 'pwa', 'desktop', 'ios', 'android'),
       matches('ai', 'gemini', 'openai', 'api key', 'model', 'provider', 'prompt'),
       matches('keyboard', 'shortcut', 'rebind', 'command palette'),
-      matches('data', 'storage', 'export', 'pdf', 'json', 'clear', 'privacy', 'quota'),
+      matches('data', 'storage', 'export', 'pdf', 'json', 'clear', 'privacy', 'quota', 'voice', 'audio', 'microphone', 'recording', 'listen'),
       matches('share', 'sharing', 'email', 'support', 'ticket', 'folder'),
     ];
     return cards.filter(Boolean).length;
@@ -1530,7 +1530,7 @@ export default function SettingsView({
               and delete action, so the destructive ones sit together. */}
           <div className="sw-settings-grid" id="settings-data-row" style={{ marginTop: 18 }}>
             <div
-              className={`sw-settings-cell sw-span-6${matches('data', 'storage', 'export', 'pdf', 'json', 'clear', 'privacy', 'quota') ? '' : ' is-filtered'}`}
+              className={`sw-settings-cell sw-span-6${matches('data', 'storage', 'export', 'pdf', 'json', 'clear', 'privacy', 'quota', 'voice', 'audio', 'microphone', 'recording', 'listen') ? '' : ' is-filtered'}`}
               id="settings-data"
             >
               <div className="card sw-settings-data-card">
@@ -1590,6 +1590,21 @@ export default function SettingsView({
                     </div>
                   </div>
                 )}
+
+                {/* ── Voice and audio ────────────────────────────────
+                    A product that listens has to say where the sound goes.
+                    The distinction that matters is that the wake word is
+                    local and everything after it is not. */}
+                <p className="text-xs text-muted" style={{ margin: '1rem 0 0' }}>
+                  <IconLock size={15} /> <strong>Voice and audio.</strong> The wake
+                  word runs on this device — a small model listens for the name
+                  &ldquo;Mia&rdquo; and no audio leaves the machine for that. Everything
+                  after it does: once she is listening, the recording is sent to a
+                  speech service to be turned into text, either your browser&rsquo;s own
+                  or Gemini using your API key, and the text is then sent to the
+                  assistant. Recordings are forwarded and discarded, never stored.
+                  What was heard is shown in the microphone panel so you can check it.
+                </p>
 
                 <div className="sw-settings-data-foot">
                   <p className="text-xs text-muted">
