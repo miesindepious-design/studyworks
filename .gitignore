@@ -45,6 +45,13 @@ public/ort/
 # (7 MB of WAVs, and `public/` would copy them straight into dist/)
 public/wake-samples/
 
+# Wake-model training: the tooling is committed, the artefacts are not.
+# data/ is ~87 MB of synthesised clips, models/ is a copy of public/wake/.
+wake-train/data/
+wake-train/models/
+wake-train/model/
+wake-train/bench/
+
 # WorkBuddy workspace + scratch
 .workbuddy-ai/
 _t*.mjs

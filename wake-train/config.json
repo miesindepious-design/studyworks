@@ -1,0 +1,71 @@
+{
+  "name": "mia",
+  "phrase": "Mia",
+  "shortPhrase": "Mia",
+  "sampleRate": 16000,
+  "win": 76,
+  "stride": 8,
+  "k": 10,
+  "positives": [
+    "pos",
+    "pos_short"
+  ],
+  "synth": [
+    "synth",
+    "synth_ctx"
+  ],
+  "prefixFolders": [
+    "synth_ctx"
+  ],
+  "negatives": [
+    "neg_own",
+    "neg_other"
+  ],
+  "otherVoicePrefixes": [
+    "tv_",
+    "nm_"
+  ],
+  "folds": 5,
+  "targetFalseWake": 0.02,
+  "maxWindowsPerClip": 10,
+  "steps": 1400,
+  "nearMisses": [
+    "Maria called earlier",
+    "Maya is coming over later",
+    "Miriam said she would help",
+    "Amelia is in the other room",
+    "I told Mia that already",
+    "Ask Mia about the meeting",
+    "Mia said she would call",
+    "That is Mia's coat",
+    "Give me a minute",
+    "We should meet a bit later",
+    "Mia's sister is a teacher",
+    "Did you email Mia"
+  ],
+  "syntheticVoices": [
+    "en-US-AvaNeural",
+    "en-US-AndrewNeural",
+    "en-US-EmmaNeural",
+    "en-US-BrianNeural",
+    "en-US-AriaNeural",
+    "en-US-GuyNeural",
+    "en-US-JennyNeural",
+    "en-US-DavisNeural",
+    "en-GB-SoniaNeural",
+    "en-GB-RyanNeural",
+    "en-GB-LibbyNeural",
+    "en-GB-ThomasNeural",
+    "en-AU-NatashaNeural",
+    "en-AU-WilliamNeural",
+    "en-CA-ClaraNeural",
+    "en-CA-LiamNeural",
+    "en-IN-NeerjaNeural",
+    "en-IN-PrabhatNeural",
+    "en-IE-EmilyNeural",
+    "en-NZ-MitchellNeural"
+  ],
+  "padRoomTone": 0.0,
+  "windowGateDb": -45.0,
+  "padFloorDb": -52.0
+}
