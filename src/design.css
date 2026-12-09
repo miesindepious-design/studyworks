@@ -126,6 +126,15 @@
   --sw-sidebar-w: 244px;
   --sw-topbar-h:  68px;
   --sw-gap:       16px;
+  /* The two controls that float over the bottom-right corner. The
+     microphone owns the corner; the Ask launcher sits beside it, so the
+     launcher's offset is computed from these rather than guessed. */
+  --sw-mic-size:  46px;
+  --sw-fab-gap:   8px;
+  /* The launcher is a pill around a fixed label, so its width is a fact
+     rather than a measurement: the composer uses it to know how much of the
+     corner to leave free. */
+  --sw-fab-w:     53px;
 
   /* Subject card tints — soft, warm, and readable in both themes. */
   --sw-tint-a:      #E9EFE0;
@@ -1609,13 +1618,21 @@
 
 .sw-copilot-fab {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  /* The microphone owns this corner (`.mia-voice`, 20px in). The launcher
+     used to be pinned to the same corner at `right: 22px`, so the 46px
+     microphone sat on top of it and the "Ask" label was invisible. It is
+     placed beside the microphone now — computed from the microphone's own
+     width, so the two cannot drift apart again. */
+  right: calc(var(--sw-mic-size) + 20px + var(--sw-fab-gap));
+  /* The microphone's own inset, so the two share a baseline. */
+  bottom: 20px;
   z-index: 60;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
   height: 42px;
+  min-width: var(--sw-fab-w);
   padding: 0 16px 0 13px;
   border: none;
   border-radius: var(--sw-r-full, 999px);
@@ -1912,7 +1929,7 @@
 }
 
 @media (max-width: 620px) {
-  .sw-copilot-fab { right: 14px; bottom: 14px; height: 40px; }
+  .sw-copilot-fab { height: 40px; }
   .sw-copilot-panel {
     right: 8px;
     left: 8px;
@@ -3769,10 +3786,10 @@ select.sw-focus-select option {
   .sw-deck-btn { height: 34px; }
   .sw-icon-btn { min-width: 34px; min-height: 34px; }
 
-  /* ── Floating button clears the home indicator ──────────────────────── */
+  /* ── Floating buttons clear the home indicator ──────────────────────── */
   .sw-copilot-fab {
     bottom: calc(16px + env(safe-area-inset-bottom));
-    right: 14px;
+    right: calc(var(--sw-mic-size) + 14px + var(--sw-fab-gap));
   }
 
   /* ── The settings board header stacks ───────────────────────────────── */
@@ -5654,6 +5671,17 @@ select.sw-focus-select option {
   gap: 8px;
 }
 
+/* On a phone the pair sits closer to the edge and clears the home indicator.
+   This has to live here rather than in the mobile section further up the
+   file: a media query adds no specificity, so a later plain rule would win
+   and the microphone would keep its desktop inset while the launcher moved. */
+@media (max-width: 900px) {
+  .mia-voice {
+    right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+}
+
 .mia-voice-mic {
   position: relative;
   display: inline-flex;
@@ -5877,9 +5905,8 @@ select.sw-focus-select option {
   color: var(--sw-text-2, var(--sw-text));
 }
 
-@media (max-width: 640px) {
-  .mia-voice { right: 14px; bottom: 14px; }
-}
+/* The microphone's mobile inset is set with the launcher's, in the ≤900px
+   block, so the two controls keep one baseline. */
 
 /* ══ 11  QUILL'S FULL-SCREEN AGENT WORKSPACE ═══════════════════════════════ */
 
@@ -6179,6 +6206,15 @@ select.sw-focus-select option {
 }
 .sw-chat-thinking { display: inline-flex; align-items: center; gap: 7px; color: var(--sw-text-3); }
 .sw-chat-dock { padding: 12px 24px 14px; border-top: 1px solid var(--sw-line-soft); background: var(--sw-page); }
+/* The microphone and the Ask launcher float over this corner. On a wide
+   screen they sit beside the composer, so the composer stops short of them —
+   without this the launcher's left edge lands on the send button. On a phone
+   they sit below it instead, which the bottom padding further down handles. */
+@media (min-width: 901px) {
+  .sw-chat-dock {
+    padding-right: calc(24px + var(--sw-mic-size) + var(--sw-fab-gap) + var(--sw-fab-w));
+  }
+}
 .sw-chat-dock .sw-chat-composer { max-width: 820px; margin: 0 auto; }
 .sw-chat-dock .sw-chat-editor { box-shadow: var(--sw-shadow-sm); }
 .sw-chat-hint { margin: 8px 0 0; text-align: center; font-size: .6875rem; color: var(--sw-text-faint); }
@@ -6197,7 +6233,7 @@ select.sw-focus-select option {
   .sw-chat-attachment-name { max-width: 140px; }
   .sw-chat.has-messages .sw-chat-scroll { padding: 22px 14px; }
   .sw-chat-msg.you .sw-chat-bubble { max-width: 88%; }
-  .sw-chat-dock { padding: 10px 14px calc(58px + env(safe-area-inset-bottom)); }
+  .sw-chat-dock { padding: 10px 14px calc(66px + env(safe-area-inset-bottom)); }
   .sw-chat-hint { padding-right: 40px; text-align: left; }
 }
 

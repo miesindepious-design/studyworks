@@ -23,6 +23,47 @@ function rule(selector: string): string {
 }
 
 /**
+ * Every declaration block for a selector, wherever it lives — including the
+ * ones nested inside media queries, which `rule` cannot reach because they
+ * are indented. A selector that is overridden at several breakpoints needs
+ * all of its blocks inspected, or a stale override passes unnoticed.
+ */
+function blocks(selector: string): string[] {
+  const needle = `${selector} {`;
+  const found: string[] = [];
+  let from = 0;
+  for (;;) {
+    const at = css.indexOf(needle, from);
+    if (at < 0) return found;
+    const lineStart = css.lastIndexOf('\n', at) + 1;
+    // A real selector starts its line; anything else is a longer selector
+    // that happens to end the same way.
+    if (!/^\s*$/.test(css.slice(lineStart, at))) {
+      from = at + needle.length;
+      continue;
+    }
+    const open = css.indexOf('{', at);
+    const close = css.indexOf('}', open);
+    found.push(css.slice(open + 1, close));
+    from = close;
+  }
+}
+
+/** Every value a property takes for a selector, across all its blocks. */
+function values(selector: string, property: string): string[] {
+  return blocks(selector).flatMap((body) =>
+    // Comments are stripped first: these rules are heavily commented, and a
+    // declaration that follows one is preceded by `*/` rather than by `;`.
+    body
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(';')
+      .map((declaration) => declaration.split(':'))
+      .filter(([name]) => name?.trim() === property)
+      .map((rest) => rest.slice(1).join(':').trim()),
+  );
+}
+
+/**
  * The agent page has to be exactly one screen tall.
  *
  * The rule that was missing: `.sw-content` sets `flex: 1`, and a flex-basis
@@ -76,5 +117,61 @@ describe('the topbar gives way instead of overflowing', () => {
 
   it('lets the actions row shrink', () => {
     expect(rule('.sw-topbar-actions')).toMatch(/min-width:\s*0/);
+  });
+});
+
+/**
+ * The microphone and the Ask launcher must not want the same corner.
+ *
+ * Both are `position: fixed` in the bottom-right, and the microphone has the
+ * higher z-index (900 against 60), so when the launcher was pinned at
+ * `right: 22px` the 46px microphone sat on top of it and the "Ask" label was
+ * simply not there. The launcher now sits beside the microphone, and its
+ * offset is written in terms of the microphone's own width and inset rather
+ * than as a second guess at the same number.
+ *
+ * These assertions are on the numbers because the two blocks that must agree
+ * are far apart in the file, in different media queries, and jsdom has no
+ * layout to catch the disagreement.
+ */
+describe('the floating controls share the corner instead of stacking', () => {
+  /** The `Npx` inset out of `calc(var(--sw-mic-size) + Npx + var(--sw-fab-gap))`. */
+  const insetOf = (value: string): string => {
+    const match = value.match(/var\(--sw-mic-size\)\s*\+\s*([^+\s]+)\s*\+\s*var\(--sw-fab-gap\)/);
+    if (!match) throw new Error(`the launcher's offset is not derived from the microphone: ${value}`);
+    return match[1];
+  };
+
+  it('offsets the launcher by the microphone, never by a bare value', () => {
+    const rights = values('.sw-copilot-fab', 'right');
+    expect(rights.length).toBeGreaterThan(0);
+    // A plain `22px` here is the bug: it is a second opinion about where the
+    // microphone is, and the two opinions drift.
+    for (const right of rights) insetOf(right);
+  });
+
+  it('uses the microphone’s own inset at each breakpoint', () => {
+    const fabInsets = values('.sw-copilot-fab', 'right').map(insetOf).sort();
+    const micInsets = values('.mia-voice', 'right').sort();
+    expect(fabInsets).toEqual(micInsets);
+  });
+
+  it('puts the launcher on the microphone’s baseline', () => {
+    expect(values('.sw-copilot-fab', 'bottom')).toEqual(values('.mia-voice', 'bottom'));
+  });
+
+  it('leaves the microphone the higher layer, so neither hides the other', () => {
+    expect(rule('.mia-voice')).toMatch(/z-index:\s*\d+/);
+    expect(rule('.sw-copilot-fab')).toMatch(/z-index:\s*\d+/);
+  });
+
+  it('stops the composer short of the pair on a wide screen', () => {
+    // On a phone the two controls sit below the composer instead, which the
+    // bottom padding on `.sw-chat-dock` handles; on a desktop they sit beside
+    // it, and without this the launcher's left edge lands on the send button.
+    const reserved = values('.sw-chat-dock', 'padding-right');
+    expect(reserved.some((value) => /var\(--sw-mic-size\)/.test(value) && /var\(--sw-fab-w\)/.test(value))).toBe(
+      true,
+    );
   });
 });
