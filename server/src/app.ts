@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.34',
-    notes: "Five things that were broken are fixed. The tutor page scrolls: a long answer used to freeze it on the first prompt and reply, with the message box below the bottom of the window. Saying \"Mia\" no longer slides the assistant panel over what you were reading. \"Open tutor\" now opens her instead of being typed into the chat as a question, and \"open the tutor and explain fractions\" opens the page with the question already waiting. The achievements window fits the screen: its first row of cards was cut off above the top of the window, the rest was squeezed into five narrow columns, and the filter buttons had collapsed into underlines. The top bar no longer runs off the right edge in a narrow window, which was hiding the level badge and the trophy.",
-    pub_date: "2026-12-09T20:00:14.366Z",
+    version: '0.2.35',
+    notes: "The Ask button and the microphone no longer sit on top of each other. Both float in the bottom-right corner, and the microphone was drawn over the Ask pill, so its label was invisible at every window size. The Ask button now sits beside the microphone instead of under it, and on a wide window the message box stops short of the pair so neither covers the send button.",
+    pub_date: "2026-12-09T20:29:22.000Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLy9NWWY2aHhZOHhZdUZHT0prWnBDd0xONkR5Sm1VSnlMNHp5U2cyaGRkLzNCUmtCdXAyRUhFWFQ5SG5MNlZOSXVzRm1DcU0zSE5USmNSdDQ5MkpiMHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQ2MzcxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNAp5TURDV3ZTaXBpdEp0Q0FFSFFGWGRKWHJIMmdPQ2FSemtyUk51SnIyWmlHd0ZyVVArblJLTmU4bzFyR3VXR3FjTWFvS1Voc1ZDYXZYNFk1Um81SU1DUT09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.34/StudyWorks_0.2.34_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pmbkF4MEFiTU11Y2k1TksxOENRTXQxbSt3U2IwdzRCRFpUbkhwWE03TmRtTDNOS2pvVjFhVnhwWWVMcTZaazYzR1ZEM0xPU1VrcUc3U1NvMTNmVmdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQ4MTMxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNQpCQWZsRVhRS3F5N3h5R2tWSVBjWHFMMnRkSE0wZzdLWWl0K3Z3RUI2b29IRXIwbERSNGNIU3g4NGplQTJuSUdOeGtsWG9xV1VjdkRlakFEVTVXMnhBdz09Cg==",
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.35/StudyWorks_0.2.35_x64-setup.exe',
       },
     },
   });
