@@ -1,7 +1,7 @@
 {
   "name": "studyworks",
   "private": true,
-  "version": "0.2.33",
+  "version": "0.2.34",
   "type": "module",
   "scripts": {
     "predev": "node scripts/copy-ort.mjs",

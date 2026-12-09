@@ -1,11 +1,11 @@
 {
-  "version": "0.2.33",
-  "notes": "Mia now hears you when the room is quiet. The wake model was trained on trimmed speech and had never seen silence, so it answered almost anything that was half quiet as if it were her name. Training with room tone mixed in took false wakes on held-out voices from 11 in 20 ordinary sentences to 1 in 20, for three clips of recall out of fifty. Voice also no longer opens by itself: the microphone is off until you turn it on, nothing is recorded before that, and the app now says where recorded audio goes. Everything from 0.2.32 is included.",
-  "pub_date": "2026-12-09T18:25:21.340Z",
+  "version": "0.2.34",
+  "notes": "Five things that were broken are fixed. The tutor page scrolls: a long answer used to freeze it on the first prompt and reply, with the message box below the bottom of the window. Saying \"Mia\" no longer slides the assistant panel over what you were reading. \"Open tutor\" now opens her instead of being typed into the chat as a question, and \"open the tutor and explain fractions\" opens the page with the question already waiting. The achievements window fits the screen: its first row of cards was cut off above the top of the window, the rest was squeezed into five narrow columns, and the filter buttons had collapsed into underlines. The top bar no longer runs off the right edge in a narrow window, which was hiding the level badge and the trophy.",
+  "pub_date": "2026-12-09T20:00:14.366Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzdzMEpKTDlBVnVQeEV1YkxMVXl3c1RUNFl4SmR1MzRHTXhuNi9oeWN3QXFrblB1THBNMVNVM2lLK1ErTEU1NGlUc1FLNGF6M1hLQ0ZROXkvc3k1V1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQwNzA5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMwpSd0t6Z3h5MkZZejlVOCtYUG91czBkZWtZcTg2MDVrcC9acEYveTFIclNwRS9qSUpkWGlrUjJnbU9TSnBhU2dLbCtjd3V4R21yUjFhcHNmVCtad01Edz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.33/StudyWorks_0.2.33_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLy9NWWY2aHhZOHhZdUZHT0prWnBDd0xONkR5Sm1VSnlMNHp5U2cyaGRkLzNCUmtCdXAyRUhFWFQ5SG5MNlZOSXVzRm1DcU0zSE5USmNSdDQ5MkpiMHdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQ2MzcxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNAp5TURDV3ZTaXBpdEp0Q0FFSFFGWGRKWHJIMmdPQ2FSemtyUk51SnIyWmlHd0ZyVVArblJLTmU4bzFyR3VXR3FjTWFvS1Voc1ZDYXZYNFk1Um81SU1DUT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.34/StudyWorks_0.2.34_x64-setup.exe"
     }
   }
 }
