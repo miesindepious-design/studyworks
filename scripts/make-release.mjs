@@ -2,14 +2,16 @@
  * scripts/make-release.mjs
  *
  * Run after `npm run tauri:build` to:
- *   1. Sign the NSIS installer with your private key
+ *   1. Collect the signature tauri wrote for the NSIS installer
  *   2. Update releases/latest.json with the new version + signature
  *   3. Print what to upload to GitHub Releases
  *
  * Usage:
  *   node scripts/make-release.mjs
  *
- * Requires TAURI_SIGNING_PRIVATE_KEY in .env (already set up).
+ * The build must have had TAURI_SIGNING_PRIVATE_KEY exported, or there is no
+ * .sig to collect. Remember to update the matching endpoint in
+ * server/src/app.ts — that is the one the updater actually reads.
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'fs';
@@ -19,14 +21,9 @@ import { fileURLToPath } from 'url';
 const __dir = dirname(fileURLToPath(import.meta.url));
 const root  = resolve(__dir, '..');
 
-// ── Read .env for the private key ────────────────────────────────────────────
-const envPath = resolve(root, '.env');
-const envText = existsSync(envPath) ? readFileSync(envPath, 'utf8') : '';
-const privKeyB64 = envText.match(/^TAURI_SIGNING_PRIVATE_KEY=(.+)$/m)?.[1]?.trim() ?? '';
-if (!privKeyB64) {
-  console.error('❌  TAURI_SIGNING_PRIVATE_KEY not found in .env');
-  process.exit(1);
-}
+// No key is read here. Signing happens in `tauri build`, which needs
+// TAURI_SIGNING_PRIVATE_KEY exported in its own environment; this script only
+// collects what that build left behind.
 
 // ── Read the current version from tauri.conf.json ────────────────────────────
 const tauriConf  = JSON.parse(readFileSync(resolve(root, 'src-tauri/tauri.conf.json'), 'utf8'));
@@ -39,15 +36,32 @@ if (!existsSync(exePath)) {
   process.exit(1);
 }
 
-// ── Sign the installer ───────────────────────────────────────────────────────
-const privKeyDer = Buffer.from(privKeyB64, 'base64');
-const exeBytes   = readFileSync(exePath);
+// ── Take the signature tauri already produced ────────────────────────────────
+// `tauri build` writes `<installer>.sig` next to the installer, and that file is
+// the minisign text encoded as base64 — which is exactly what the updater's
+// `verify_signature()` expects in the manifest: it base64-decodes the field,
+// then decodes the four lines as minisign.
+//
+// Do NOT sign the bytes here. Signing raw bytes produces a plain Ed25519
+// signature with no comment lines, no trusted comment and no algorithm marker,
+// and the updater rejects it — while looking perfectly valid in a diff. The
+// real signature is ED (prehashed): it covers blake2b-512 of the file, which is
+// why verifying it against the raw bytes reports false for a good build.
+const sigPath = `${exePath}.sig`;
 
-// Ed25519 signing — use `createPrivateKey` then sign with algorithm explicitly
-const { createPrivateKey, sign: cryptoSign } = await import('crypto');
-const privateKeyObj = createPrivateKey({ key: privKeyDer, format: 'der', type: 'pkcs8' });
-const signatureBytes = cryptoSign(null, exeBytes, privateKeyObj);
-const signature = signatureBytes.toString('base64');
+if (!existsSync(sigPath)) {
+  console.error(`❌  Signature not found: ${sigPath}`);
+  console.error('    `tauri build` writes it when TAURI_SIGNING_PRIVATE_KEY is exported.');
+  console.error('    Export the key (strip the CR — .env is CRLF) and rebuild.');
+  process.exit(1);
+}
+
+const signature = readFileSync(sigPath, 'utf8').trim();
+
+if (!Buffer.from(signature, 'base64').toString('utf8').startsWith('untrusted comment: ')) {
+  console.error('❌  The .sig file does not decode to a minisign signature.');
+  process.exit(1);
+}
 
 // ── Update releases/latest.json ──────────────────────────────────────────────
 const releaseFile = resolve(root, 'releases/latest.json');
