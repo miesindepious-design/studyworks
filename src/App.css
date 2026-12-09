@@ -914,6 +914,12 @@ select:focus-visible {
 }
 
 /* ── Achievements component styles ────────────────────────────────────────── */
+/* The overlay is portalled to <body> by the component, and it has to stay
+   that way: the trophy button lives in the topbar, and `.sw-topbar` carries a
+   `backdrop-filter`, which makes it the containing block for every
+   `position: fixed` descendant. Rendered in place, `inset: 0` meant the
+   topbar's 68px box — so the panel was centred in that strip, 200px above the
+   top of the window, with its first row of cards cut off. */
 .achievements-overlay {
   position: fixed;
   inset: 0;
@@ -1324,46 +1330,13 @@ select:focus-visible {
   color: var(--text);
 }
 
-/* ── Achievements ─────────────────────────────────────────────────────────── */
-.achievements-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 0.75rem;
-}
-.achievement-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.875rem;
-  border-radius: var(--r);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
-}
-.achievement-item.unlocked {
-  border-color: rgba(255, 81, 54, .3);
-  background: var(--accent-soft);
-}
-.achievement-item.locked {
-  opacity: 0.7;
-}
-.achievement-item:hover {
-  transform: translateY(-2px);
-}
-.achievement-icon {
-  font-size: 1.5rem;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--surface-3);
-}
-.achievement-item.unlocked .achievement-icon {
-  background: var(--accent-soft);
-}
+/* The old achievements grid (120px tiles, `.achievement-item`) lived here and
+   nothing renders it any more — but the class name is the same one the modal
+   uses, and being later in the file it quietly won: the dialog's grid lost its
+   260px minimum, its padding and its `overflow-y: auto`, so the cards squeezed
+   into five narrow columns and the second row was sliced off by the panel's
+   `overflow: hidden`. The modal's own rule, up by `.achievements-modal`, is the
+   only definition now. */
 
 /* ── Study Timer ──────────────────────────────────────────────────────────── */
 .study-timer-card {

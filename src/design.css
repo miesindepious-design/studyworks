@@ -643,13 +643,25 @@
   letter-spacing: -0.01em;
   color: var(--sw-text-2);
   white-space: nowrap;
+  /* The page name is the point of the topbar, so it keeps its width and
+     ellipsises rather than collapsing to nothing — it used to shrink to 0px
+     at 920px while the search field held on to its 260px. The cap stops a
+     long name from crowding the controls out. */
+  flex: 0 0 auto;
+  max-width: 40%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.sw-topbar-spacer { flex: 1; }
+.sw-topbar-spacer { flex: 1; min-width: 0; }
 .sw-topbar-actions {
   display: flex;
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
+  /* Without this the row cannot shrink at all, so it overflowed the header
+     and the last controls were cut off by the window edge. */
+  min-width: 0;
 }
 
 /* Search field */
@@ -659,7 +671,10 @@
   gap: 9px;
   height: 38px;
   padding: 0 12px;
-  min-width: 260px;
+  /* 260px is the width it wants, not a floor. A floor is what pushed the
+     row past the right edge of a 960px window; the text ellipsises instead. */
+  flex: 0 1 260px;
+  min-width: 0;
   border-radius: var(--sw-r-full);
   border: 1px solid transparent;
   background: var(--sw-sunken);
@@ -673,13 +688,18 @@
   background: var(--sw-panel);
   box-shadow: var(--sw-shadow-xs);
 }
+.sw-search > svg { flex: none; }
 .sw-search-text {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.8125rem;
   color: var(--sw-text-3);
   white-space: nowrap;
 }
 .sw-kbd {
+  flex: none;
   font-family: var(--sw-font-mono);
   font-size: 0.625rem;
   font-weight: 500;
@@ -1548,6 +1568,14 @@
   .sw-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* Below a ~1000px window the topbar cannot hold the accent dots *and* the
+   search field without one of them being cut off. The dots are a shortcut to
+   a setting, not a feature — Settings has the full picker — so they go first
+   and the search keeps its label. */
+@media (max-width: 1000px) {
+  .sw-swatches { display: none; }
+}
+
 @media (max-width: 900px) {
   .sw-sidebar {
     position: fixed;
@@ -1574,7 +1602,6 @@
 
 @media (max-width: 620px) {
   .sw-grid-2, .sw-grid-4 { grid-template-columns: minmax(0, 1fr); }
-  .sw-swatches { display: none; }
   .sw-page-head-title { font-size: 1.25rem; }
 }
 

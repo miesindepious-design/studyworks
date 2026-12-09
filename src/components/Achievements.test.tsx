@@ -26,8 +26,16 @@ describe('the achievements dialog controls', () => {
     expect(trigger.getAttribute('aria-label')).toBe('Achievements');
 
     await act(async () => { trigger.click(); });
-    expect(container.querySelector('.achievements-modal')).not.toBeNull();
-    const close = container.querySelector('button[aria-label="Close achievements"]');
+    // The dialog is portalled out of the component on purpose: the trigger
+    // lives in the topbar, and `.sw-topbar` has a `backdrop-filter`, which
+    // makes it the containing block for `position: fixed`. Rendered in place,
+    // the overlay's `inset: 0` meant the 68px topbar, so the panel was centred
+    // in that strip and its first row of cards was cut off above the window.
+    expect(container.querySelector('.achievements-modal')).toBeNull();
+    const modal = document.body.querySelector('.achievements-modal');
+    expect(modal).not.toBeNull();
+    expect(document.body.querySelector('.achievements-overlay')).not.toBeNull();
+    const close = modal!.querySelector('button[aria-label="Close achievements"]');
     expect(close).not.toBeNull();
     expect(close?.querySelector('svg')).not.toBeNull();
     await act(async () => root.unmount());

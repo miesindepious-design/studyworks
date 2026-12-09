@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useAchievements, getRarityStyle } from '../hooks/useAchievements';
 
 import { IconBook, IconBot, IconCheck, IconClose, IconComponent, IconFlame, IconHandshake, IconTag, IconTrophy } from '../components/icons';
@@ -81,8 +82,8 @@ export default function Achievements() {
         )}
       </button>
 
-      {/* Modal */}
-      {open && (
+      {/* Modal — portalled to the body, see the comment on the overlay. */}
+      {open && createPortal(
         <div
           className="achievements-overlay"
           onClick={() => setOpen(false)}
@@ -202,7 +203,8 @@ export default function Achievements() {
               </div>
             </div>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
