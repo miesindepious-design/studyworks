@@ -294,3 +294,89 @@ describe('tutor mode', () => {
     expect(first.closed).toBe(true);
   });
 });
+
+/**
+ * A busy provider is not a broken microphone.
+ *
+ * Tutor mode transcribes every sentence, so on a free-tier key it meets the
+ * per-minute limit long before anything else in the app. The old code
+ * counted that as a failure, and the third one switched the microphone off
+ * — so a crowded minute ended the study session. These hold the two
+ * outcomes apart: a throttle pauses, a refused key stops.
+ */
+describe('when the provider is busy', () => {
+  /** What the server now sends for a throttle: a 429 with the wait. */
+  const throttled = () =>
+    Object.assign(new Error('Google is rate-limiting the key — wait a moment and try again.'), {
+      status: 429,
+      body: { kind: 'rate-limited', retryAfterMs: 5_000 },
+    });
+
+  /** A key that cannot listen at all — the student has to change it. */
+  const refused = () =>
+    Object.assign(new Error('That key cannot listen. Check the key and the model in Settings.'), {
+      status: 400,
+      body: { kind: 'auth', needsApiKey: true },
+    });
+
+  it('keeps the microphone on instead of switching it off', async () => {
+    tutorMode = true;
+    transcribe.mockRejectedValue(throttled());
+    await mount();
+    const mic = segmenter();
+
+    await act(async () => { mic.say(); await Promise.resolve(); await Promise.resolve(); });
+
+    expect(latest?.status).toBe('waiting');
+    expect(mic.closed).toBe(false);
+  });
+
+  it('does not ask again while it is waiting', async () => {
+    tutorMode = true;
+    transcribe.mockRejectedValue(throttled());
+    await mount();
+
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+    expect(transcribe).toHaveBeenCalledTimes(1);
+
+    // A second sentence arrives during the wait. Retrying into the same
+    // window is what kept the limit tripped, so it is dropped, not queued.
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+    expect(transcribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it is waiting rather than going deaf when her name is throttled', async () => {
+    transcribe.mockRejectedValue(throttled());
+    await mount();
+
+    await act(async () => { detector().fire(); await Promise.resolve(); await Promise.resolve(); });
+
+    expect(latest?.status).toBe('waiting');
+    expect(detector()?.closed).toBe(false);
+  });
+
+  it('still stops when the key itself is refused', async () => {
+    // Nothing the microphone can do about this one, so it must not sit in a
+    // retry loop pretending to listen.
+    tutorMode = true;
+    transcribe.mockRejectedValue(refused());
+    await mount();
+
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+
+    expect(latest?.status).toBe('unavailable');
+    expect(latest?.error).toMatch(/cannot listen/i);
+  });
+
+  it('only gives up on a real fault after three tries', async () => {
+    tutorMode = true;
+    transcribe.mockRejectedValue(Object.assign(new Error('The voice service could not be reached.'), {
+      status: 502,
+      body: { kind: 'transient' },
+    }));
+    await mount();
+
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+    expect(latest?.status).not.toBe('unavailable');
+  });
+});

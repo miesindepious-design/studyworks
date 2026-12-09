@@ -30,7 +30,7 @@ vi.mock('../hooks/useMiaVoice', () => ({
   stripWake: (t: string) => t,
 }));
 
-import MiaVoiceButton from './MiaVoiceButton';
+import MiaVoiceButton, { micLabel } from './MiaVoiceButton';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -120,5 +120,38 @@ describe('the microphone panel', () => {
     const button = container.querySelector('.mia-voice-mic') as HTMLButtonElement;
     await act(async () => { button.click(); });
     expect(panelText()).toMatch(/sent away to be turned into text/i);
+  });
+});
+
+/**
+ * The label, in the same priority order as the colour.
+ *
+ * The chain used to be one nested ternary, and adding the "waiting" case
+ * left the branches below it lined up under the wrong `?`. These pin the
+ * order down so the next case cannot silently reorder the rest.
+ */
+describe('what the button says', () => {
+  const base = { catching: false, addressed: false, tutorMode: false, enabled: true };
+
+  it('says it is waiting out a throttle', () => {
+    expect(micLabel('waiting', base)).toBe('Rate limited — waiting a moment');
+  });
+
+  it('does not call a throttle a fault', () => {
+    // The old failure path stopped listening and went red. Waiting is not
+    // broken, so it must not borrow that wording.
+    expect(micLabel('waiting', base)).not.toMatch(/not listening|unavailable/i);
+  });
+
+  it('keeps the fault wording for a fault', () => {
+    expect(micLabel('unavailable', { ...base, error: 'Check the key in Settings.' }))
+      .toBe('Check the key in Settings.');
+  });
+
+  it('still reports the microphone as off when it is off', () => {
+    // Checked before everything else: an unavailable mic nobody turned on is
+    // not a problem to report.
+    expect(micLabel('unavailable', { ...base, enabled: false }))
+      .toBe('Voice is off — turn it on');
   });
 });

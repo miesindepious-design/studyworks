@@ -39,9 +39,41 @@ export function micTone(
   // Nothing is listening, so she cannot be. This is what used to leave the
   // button teal after the microphone had already stopped working.
   if (status === 'off' || status === 'starting') return 'idle';
+  // Waiting out a throttle is not a fault and not tutor mode: the microphone
+  // is on, but nothing is being heard on purpose, so it must not pulse.
+  if (status === 'waiting') return 'idle';
   if (state.catching || state.addressed || status === 'speaking') return 'caught';
   if (state.tutorMode) return 'tutor';
   return 'idle';
+}
+
+/**
+ * What the button says, in the same priority order as its colour.
+ *
+ * Written as a function rather than a nested ternary because the chain is
+ * long enough that the indentation was becoming the bug: adding one case
+ * left the remaining branches lined up under the wrong `?`.
+ */
+export function micLabel(
+  status: MiaVoiceStatus,
+  state: {
+    catching: boolean;
+    addressed: boolean;
+    tutorMode: boolean;
+    enabled: boolean;
+    error?: string | null;
+  },
+): string {
+  if (!state.enabled) return 'Voice is off — turn it on';
+  if (status === 'unavailable') return state.error || 'Voice is not listening';
+  if (state.catching) return 'Heard her name — checking';
+  if (status === 'waiting') return 'Rate limited — waiting a moment';
+  if (status === 'speaking') return 'Mia is answering';
+  if (state.addressed) return 'Mia is listening';
+  if (state.tutorMode) return 'Tutor mode — listening to the room';
+  if (status === 'starting') return 'Starting the microphone';
+  if (status === 'off') return 'Voice is off';
+  return 'Mia — say her name';
 }
 
 interface MiaVoiceButtonProps {
@@ -98,23 +130,13 @@ export default function MiaVoiceButton({
   const catching = Boolean(voice.catching) && !voice.addressed;
   const listening = voice.status === 'listening' || voice.status === 'heard';
 
-  const activeLabel = !enabled
-    ? 'Voice is off — turn it on'
-    : tone === 'unavailable'
-      ? (voice.error || 'Voice is not listening')
-      : catching
-        ? 'Heard her name — checking'
-        : voice.status === 'speaking'
-          ? 'Mia is answering'
-          : voice.addressed
-            ? 'Mia is listening'
-            : tutorMode
-              ? 'Tutor mode — listening to the room'
-              : voice.status === 'starting'
-                ? 'Starting the microphone'
-                : voice.status === 'off'
-                  ? 'Voice is off'
-                  : 'Mia — say her name';
+  const activeLabel = micLabel(voice.status, {
+    catching,
+    addressed: voice.addressed,
+    tutorMode,
+    enabled,
+    error: voice.error,
+  });
 
   return (
     <div className="mia-voice" ref={wrapRef}>

@@ -217,7 +217,13 @@ function fallbackModels(provider: string): string[] {
 }
 
 /**
- * Call the provider, stepping over keys that are busy.
+ * Walk the key chain for one model, then the fallback models.
+ *
+ * `attempt` performs one request against one key and throws ProviderError on
+ * failure. Everything about *which key to try next* lives here, so a caller
+ * whose request is not text — the transcriber sends audio, which
+ * callProvider cannot carry — still gets the rotation, the fallback models
+ * and the provider's own retry advice without reimplementing any of it.
  *
  * A server-managed key belongs to a pool, so a crowded model or an
  * exhausted quota on one key is retried on the next one instead of failing
@@ -228,20 +234,10 @@ function fallbackModels(provider: string): string[] {
  *
  * When every key has failed for a model, the fallback models get a turn.
  */
-export async function callProvider(opts: {
-  provider:    string;
-  model:       string;
-  apiKey:      string;
-  messages:    { role: string; content: string }[];
-  temperature?: number;
-  maxTokens?:  number;
-  jsonMode?:   boolean;
-  thinking?:   ThinkingLevel;
-}): Promise<string> {
-  // There is one provider now. A stored row from an older build may still
-  // carry another name, so the value is ignored rather than trusted.
-  opts = { ...opts, provider: 'gemini' };
-
+async function withKeyRotation(
+  opts: { provider: string; model: string; apiKey: string },
+  attempt: (model: string, apiKey: string) => Promise<string>,
+): Promise<string> {
   const pool    = getServerKeyPool();
   const pooled  = pool.has(opts.apiKey);
   const fallBackAllowed = (process.env.AI_POOL_FALLBACK ?? '1') !== '0';
@@ -266,7 +262,7 @@ export async function callProvider(opts: {
     for (let i = 0; i < chain.length; i++) {
       const key = chain[i];
       try {
-        const text = await callProviderOnce({ ...opts, model, apiKey: key });
+        const text = await attempt(model, key);
         pool.reportSuccess(key);
         return text;
       } catch (err) {
@@ -301,4 +297,95 @@ export async function callProvider(opts: {
   }
 
   throw lastError;
+}
+
+/** Call the provider for text, stepping over keys that are busy. */
+export async function callProvider(opts: {
+  provider:    string;
+  model:       string;
+  apiKey:      string;
+  messages:    { role: string; content: string }[];
+  temperature?: number;
+  maxTokens?:  number;
+  jsonMode?:   boolean;
+  thinking?:   ThinkingLevel;
+}): Promise<string> {
+  // There is one provider now. A stored row from an older build may still
+  // carry another name, so the value is ignored rather than trusted.
+  opts = { ...opts, provider: 'gemini' };
+
+  return withKeyRotation(opts, (model, apiKey) => callProviderOnce({ ...opts, model, apiKey }));
+}
+
+/** The prompt the transcriber sends with every recording. */
+const TRANSCRIBE_PROMPT =
+  'Write down exactly what this recording says. Reply with the words only — ' +
+  'no quotes, no notes, no extra punctuation.';
+
+/**
+ * One transcription attempt against one key.
+ *
+ * This is a generateContent call like any other, but with the audio inline
+ * rather than as text, which is why it cannot go through callProviderOnce.
+ */
+async function transcribeOnce(opts: {
+  model:    string;
+  apiKey:   string;
+  audio:    Buffer;
+  mimeType: string;
+}): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${opts.model}:generateContent?key=${opts.apiKey}`;
+  const res = await fetch(url, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{
+        role: 'user',
+        parts: [
+          { inline_data: { mime_type: opts.mimeType, data: opts.audio.toString('base64') } },
+          { text: TRANSCRIBE_PROMPT },
+        ],
+      }],
+      generationConfig: { temperature: 0, maxOutputTokens: 256 },
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const message = (err as any)?.error?.message ?? res.statusText;
+    const retryDelay = (err as any)?.error?.details?.find?.((d: any) => d?.retryDelay)?.retryDelay;
+    const { kind, retryDelayMs } = classify(res.status, message, retryDelay);
+    throw new ProviderError(res.status, `Mia ${res.status}: ${message}`, kind, retryDelayMs);
+  }
+
+  const data = await res.json();
+  const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter(p => !p?.thought && typeof p?.text === 'string')
+    .map(p => p.text)
+    .join('')
+    .trim();
+}
+
+/**
+ * Transcribe a recording, stepping over keys that are busy.
+ *
+ * This used to be a bare fetch in the route with the user's single key: one
+ * attempt, no rotation, no fallback model, no retry advice. Tutor mode
+ * transcribes every sentence, so on a free-tier key it was the first thing
+ * to hit a 429 — and because the route reported a 502, the app could not
+ * even tell a throttle from a broken key. It now shares the same machinery
+ * as every other AI call, and throws ProviderError so the caller can say
+ * which of the two happened.
+ */
+export async function transcribeRecording(opts: {
+  model:    string;
+  apiKey:   string;
+  audio:    Buffer;
+  mimeType: string;
+}): Promise<string> {
+  return withKeyRotation(
+    { provider: 'gemini', model: opts.model, apiKey: opts.apiKey },
+    (model, apiKey) => transcribeOnce({ ...opts, model, apiKey }),
+  );
 }

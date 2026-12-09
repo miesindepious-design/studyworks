@@ -8,6 +8,7 @@
  * Also tracks monthly usage counters in the User model.
  */
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
@@ -15,7 +16,10 @@ import { requireAI } from '../lib/tier.js';
 import { rateLimitMiddleware } from '../lib/rateLimit.js';
 import { prisma } from '../lib/prisma.js';
 import { encryptApiKey, decryptApiKey } from '../lib/encryption.js';
-import { SYSTEM_BASE, loadAIConfig, callProvider, getServerAIFallback } from '../lib/aiProvider.js';
+import {
+  SYSTEM_BASE, loadAIConfig, callProvider, getServerAIFallback,
+  transcribeRecording, ProviderError,
+} from '../lib/aiProvider.js';
 import { DEFAULT_GEMINI_MODEL, buildGenerationConfig } from '../lib/gemini.js';
 import {
   KEY_POINTS_INSTRUCTION, extractKeyPointsBlock, parseKeyPoints,
@@ -34,6 +38,41 @@ aiRouter.use('/*', requireAuth);
 // "unlimited AI" but no provider is truly unlimited, and a misbehaving
 // client (or a leaked token) can burn real money.
 aiRouter.use('/*', rateLimitMiddleware(60, 60_000));
+
+/**
+ * Turn a provider failure into a response the app can act on.
+ *
+ * The distinction the client needs is throttle versus everything else: a
+ * throttle is worth waiting out, a refused key is not. Reporting both as a
+ * bare 502 is what made the microphone count a busy minute as three
+ * dead-microphone failures and switch itself off mid-sentence.
+ */
+function providerFailure(
+  c: Context,
+  e: unknown,
+  authMessage = 'That key cannot answer. Check the key and the model in Settings.',
+) {
+  const pe = e instanceof ProviderError ? e : null;
+
+  if (pe?.kind === 'rate-limited') {
+    return c.json({
+      error: 'Google is rate-limiting the key — wait a moment and try again.',
+      kind: 'rate-limited',
+      // The provider's own advice when it gives any, so the app waits
+      // exactly as long as it was told to.
+      retryAfterMs: pe.retryDelayMs ?? 20_000,
+    }, 429);
+  }
+
+  if (pe?.kind === 'auth') {
+    return c.json({ error: authMessage, kind: 'auth', needsApiKey: true }, 400);
+  }
+
+  return c.json({
+    error: pe ? pe.message : ((e as Error)?.message ?? 'The AI service could not be reached.'),
+    kind: 'transient',
+  }, 502);
+}
 
 // ── AI Settings CRUD ──────────────────────────────────────────────────────────
 
@@ -182,8 +221,17 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
 // own — the desktop app, for one. The audio is sent to the model as inline
 // data and it writes down what it heard.
 //
-// This talks to the provider directly rather than through callProvider(),
-// because callProvider() only carries text.
+// The request itself lives in aiProvider.transcribeRecording, because it is
+// a generateContent call like any other and deserves the same key rotation,
+// fallback models and retry advice. It used to be a bare fetch here with the
+// user's single key: one attempt, and every failure reported as a 502.
+//
+// That 502 was the real bug. Tutor mode transcribes every sentence, so it is
+// the first thing to meet a free-tier 429 — and because a throttle and a
+// broken key looked identical from the client, the microphone counted both
+// toward the same three-strike limit and switched itself off mid-sentence.
+// A throttle is now a 429 with the provider's own retry delay attached, so
+// the app can wait it out instead of dying.
 //
 // Only Gemini can listen today, so a key that is not Gemini is refused in
 // words the student can act on. The old code built a Google URL out of
@@ -217,40 +265,17 @@ aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
   catch { return c.json({ error: 'Could not read the recording.' }, 400); }
   if (!bytes.length) return c.json({ error: 'The recording was empty.' }, 400);
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`;
   try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          role: 'user',
-          parts: [
-            { inline_data: { mime_type: mime, data: bytes.toString('base64') } },
-            { text: 'Write down exactly what this recording says. Reply with the words only — no quotes, no notes, no extra punctuation.' },
-          ],
-        }],
-        generationConfig: { temperature: 0, maxOutputTokens: 256 },
-      }),
+    const text = await transcribeRecording({
+      model: cfg.model, apiKey: cfg.apiKey, audio: bytes, mimeType: mime,
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      const detail = (err as any)?.error?.message ?? res.statusText;
-      // 429 and 403 are the two the student can do something about; anything
-      // else is ours, and the message says so rather than blaming the mic.
-      const hint = res.status === 429
-        ? 'Google is rate-limiting the key — wait a moment and try again.'
-        : res.status === 400 || res.status === 403
-          ? 'That key cannot listen. Check the key and the model in Settings.'
-          : 'The voice service could not be reached.';
-      return c.json({ error: `${hint} (${detail})` }, 502);
-    }
-    const data = await res.json();
-    const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('');
-    return c.json({ text: text.trim() });
+    return c.json({ text });
   } catch (e) {
-    return c.json({ error: `Could not reach the voice service. (${(e as Error).message})` }, 502);
+    return providerFailure(
+      c,
+      e,
+      'That key cannot listen. Check the key and the model in Settings.',
+    );
   }
 });
 
@@ -988,7 +1013,7 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
       sources,
     });
   } catch (e) {
-    return c.json({ error: (e as Error).message }, 502);
+    return providerFailure(c, e);
   }
 });
 
@@ -1102,7 +1127,10 @@ or
     const parsed = parseAmbient(raw);
     return c.json(parsed);
   } catch (e) {
-    return c.json({ error: (e as Error).message }, 502);
+    // Tutor mode's other half. The transcription is not the only call a
+    // sentence costs, so a throttle here has to look like one too — the app
+    // would otherwise count it against the microphone.
+    return providerFailure(c, e);
   }
 });
 

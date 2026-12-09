@@ -30,11 +30,16 @@ import { createWakeDetector, wakeWordSupported, type WakeWordDetector } from '..
 import { detectWake, matchWake, stripWake } from '../utils/wakePhrases';
 import { trimToSpeech } from '../audio/wakeMath';
 import { UtteranceSegmenter } from '../audio/segmenter';
+import { readVoiceFailure } from '../utils/voiceErrors';
 
 // Re-exported so every caller and test keeps one import site for the words.
 export { detectWake, stripWake };
 
-export type MiaVoiceStatus = 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking' | 'unavailable';
+export type MiaVoiceStatus =
+  | 'off' | 'starting' | 'listening' | 'heard' | 'thinking' | 'speaking'
+  /** The provider asked to be left alone; the microphone is on but silent. */
+  | 'waiting'
+  | 'unavailable';
 
 export interface MiaVoiceOptions {
   /** Called with what the student said, after addressing Mia. */
@@ -121,6 +126,15 @@ export function useMiaVoice({
   const fallbackRef = useRef(false);
   /** Consecutive transcription failures — one bad clip is not a broken mic. */
   const failedRef = useRef(0);
+  /**
+   * Silence this long before transcribing again, in epoch milliseconds.
+   *
+   * Set when the provider asks to be left alone. Tutor mode transcribes
+   * every sentence, so without a floor here a throttled key is asked again
+   * a second later, refused again, and the third refusal switches the
+   * microphone off — which is how a busy minute ended the study session.
+   */
+  const cooldownUntilRef = useRef(0);
 
   const recognitionRef = useRef<any>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -208,6 +222,10 @@ export function useMiaVoice({
     if (releaseTimerRef.current) { window.clearTimeout(releaseTimerRef.current); releaseTimerRef.current = null; }
     fallbackRef.current = false;
     failedRef.current = 0;
+    // A cooldown belongs to a listening session. Switching the microphone off
+    // and on again is the student asking for a fresh start, so the next
+    // sentence is attempted rather than dropped.
+    cooldownUntilRef.current = 0;
     busyRef.current = false;
     streamRef.current?.getTracks().forEach(track => track.stop());
     streamRef.current = null;
@@ -351,6 +369,56 @@ export function useMiaVoice({
     return transcribeAudio(blob);
   }, []);
 
+  /** True while the provider has asked to be left alone. */
+  const coolingDown = useCallback(() => Date.now() < cooldownUntilRef.current, []);
+
+  /**
+   * Decide what a failed transcription means, and do the least damaging
+   * thing about it.
+   *
+   * A throttle is not a fault: the key is fine and the only mistake would be
+   * to ask again immediately. So it costs nothing but a pause — the strike
+   * counter is cleared, the status says so, and listening resumes by itself
+   * when the provider's own delay has passed.
+   *
+   * A refused key is the opposite: no amount of waiting will help, so the
+   * microphone stops and leaves a reason behind. Anything else gets three
+   * tries before it is treated as the second case.
+   */
+  const noteVoiceFailure = useCallback((err: unknown, where: 'wake' | 'tutor') => {
+    const failure = readVoiceFailure(err);
+
+    if (failure.kind === 'auth') {
+      setStatus('unavailable');
+      setError(failure.message);
+      stopListening();
+      return;
+    }
+
+    cooldownUntilRef.current = Date.now() + failure.retryAfterMs;
+
+    if (failure.kind === 'rate-limit') {
+      failedRef.current = 0;
+      setError(null);
+      setStatus('waiting');
+      window.setTimeout(() => {
+        setStatus(current => (current === 'waiting' ? 'listening' : current));
+      }, failure.retryAfterMs);
+      return;
+    }
+
+    failedRef.current += 1;
+    if (failedRef.current < 3) return;
+    setStatus('unavailable');
+    setError(
+      failure.message ||
+        (where === 'tutor'
+          ? 'Tutor mode cannot reach the voice service.'
+          : 'The microphone cannot reach the voice service.'),
+    );
+    stopListening();
+  }, [stopListening]);
+
   /** Open the microphone once; every listening path shares the one stream. */
   const openStream = useCallback(async (): Promise<MediaStream | null> => {
     if (streamRef.current) return streamRef.current;
@@ -483,6 +551,10 @@ export function useMiaVoice({
     if (!detector) return;
     // Tutor mode is already transcribing; let that path answer.
     if (chunkRef.current || segmenterRef.current) return;
+    // Her name was heard, but the provider is still asking for quiet. Asking
+    // it to transcribe now would be refused and counted against the
+    // microphone, so the button says what it is waiting for instead.
+    if (coolingDown()) { setStatus('waiting'); return; }
 
     // The model has just matched the name, which is the moment the student
     // wants to see. The transcript will take a second or two to agree; the
@@ -507,19 +579,15 @@ export function useMiaVoice({
       if (armedRef.current) {
         await startChunkedListening(streamRef.current ?? undefined, { untilDisarmed: true });
       }
-    } catch (err: any) {
-      failedRef.current += 1;
-      if (failedRef.current < 3) return;
-      setStatus('unavailable');
-      setError(err?.message || 'The microphone cannot reach the voice service.');
-      stopListening();
+    } catch (err) {
+      noteVoiceFailure(err, 'wake');
     } finally {
       // Confirmed or declined, the "catching" state is over. If the words did
       // not address her the button falls back to neutral, which is itself the
       // answer: that sound was not her name.
       setCatching(false);
     }
-  }, [handleHeard, startChunkedListening, stopListening, transcribeOnServer]);
+  }, [coolingDown, handleHeard, noteVoiceFailure, startChunkedListening, transcribeOnServer]);
 
   captureRef.current = captureFromWake;
 
@@ -531,6 +599,10 @@ export function useMiaVoice({
     // voice or somebody talking over her, and both are better dropped.
     if (busyRef.current) return;
     if (typeof window !== 'undefined' && window.speechSynthesis?.speaking) return;
+    // The provider asked for quiet. A sentence heard now is dropped rather
+    // than queued: it is already stale by the time the wait is over, and
+    // asking again is what kept the limit tripped.
+    if (coolingDown()) return;
 
     busyRef.current = true;
     try {
@@ -571,16 +643,12 @@ export function useMiaVoice({
         const hold = Math.min(20_000, 1_200 + reply.length * 55);
         window.setTimeout(() => setStatus(s => (s === 'speaking' ? 'listening' : s)), hold);
       }
-    } catch (err: any) {
-      failedRef.current += 1;
-      if (failedRef.current < 3) return;
-      setStatus('unavailable');
-      setError(err?.message || 'Tutor mode cannot reach the voice service.');
-      stopListening();
+    } catch (err) {
+      noteVoiceFailure(err, 'tutor');
     } finally {
       busyRef.current = false;
     }
-  }, [holdAddressed, releaseAddressed, stopListening, transcribeOnServer]);
+  }, [coolingDown, holdAddressed, noteVoiceFailure, releaseAddressed, transcribeOnServer]);
 
   /**
    * Tutor mode: listen to the room and answer what deserves it.
