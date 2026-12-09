@@ -5712,6 +5712,20 @@ select.sw-focus-select option {
 
 .mia-voice-mic.tone-idle { animation: none; }
 
+/* Voice is off. Muted rather than alarming — this is a setting, not a fault,
+   and it must not be mistaken for the red "cannot hear" state. */
+.mia-voice-mic.tone-off {
+  background: transparent;
+  border-color: var(--sw-line);
+  color: var(--sw-text-faint);
+  animation: none;
+}
+
+.mia-voice-mic.tone-off:hover {
+  color: var(--sw-text-muted);
+  border-color: var(--sw-text-faint);
+}
+
 @keyframes mia-pulse-copilot {
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--sw-voice-copilot) 45%, transparent); }
   50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--sw-voice-copilot) 0%, transparent); }
@@ -5796,6 +5810,14 @@ select.sw-focus-select option {
 .mia-voice-option span { display: flex; flex-direction: column; gap: 2px; }
 .mia-voice-option strong { font-size: .82rem; color: var(--sw-text); }
 .mia-voice-option em { font-style: normal; font-size: .74rem; color: var(--sw-text-faint); }
+
+/* A control that cannot be used yet. Dimmed, but the cursor still says why
+   when you hover it, rather than the option silently doing nothing. */
+.mia-voice-option.is-disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+.mia-voice-option.is-disabled input { cursor: not-allowed; }
 
 .mia-voice-note {
   margin: 8px 0 0;

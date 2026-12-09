@@ -1,9 +1,10 @@
 /**
- * MiaVoice — the microphone, always listening.
+ * MiaVoice — the microphone, on when you ask for it.
  *
- * One assistant, one name. Saying "Mia" reaches her from anywhere in the app;
- * tutor mode is not a different assistant but a different way of listening,
- * and it says so in violet.
+ * One assistant, one name. Voice is off until the student turns it on, and
+ * then saying "Mia" reaches her from anywhere in the app; tutor mode is not a
+ * different assistant but a different way of listening, and it says so in
+ * violet.
  *
  * The button in the corner shows what the microphone is doing. The colour
  * answers one question — what is it doing right now? — so it is derived in
@@ -14,21 +15,26 @@ import { useEffect, useRef, useState } from 'react';
 
 import { IconLock, IconMic, IconSparkles } from './icons';
 import { useMiaVoice, type MiaVoiceStatus } from '../hooks/useMiaVoice';
+import { useVoiceSettings } from '../hooks/useVoiceSettings';
 
 /**
  * What the button should look like.
  *
+ * - off          voice has not been turned on (muted, no colour)
  * - idle         the mic is on, waiting for her name (brand accent)
  * - caught       she has just been addressed, or is speaking (teal)
  * - tutor        tutor mode is transcribing the room (violet)
  * - unavailable  the mic cannot hear; shown in red with a slash
  */
-export type MicTone = 'idle' | 'caught' | 'tutor' | 'unavailable';
+export type MicTone = 'off' | 'idle' | 'caught' | 'tutor' | 'unavailable';
 
 export function micTone(
   status: MiaVoiceStatus,
-  state: { catching: boolean; addressed: boolean; tutorMode: boolean },
+  state: { catching: boolean; addressed: boolean; tutorMode: boolean; enabled?: boolean },
 ): MicTone {
+  // Checked first: an unavailable microphone the student never turned on is
+  // not a problem to report, it is just off.
+  if (state.enabled === false) return 'off';
   if (status === 'unavailable') return 'unavailable';
   // Nothing is listening, so she cannot be. This is what used to leave the
   // button teal after the microphone had already stopped working.
@@ -60,7 +66,12 @@ export default function MiaVoiceButton({
   const [showOptions, setShowOptions] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
-  const voice = useMiaVoice({ onCommand, onWake, onInterrupt, onUtterance, tutorMode });
+  const { settings: voiceSettings, setEnabled } = useVoiceSettings();
+  const enabled = voiceSettings.enabled;
+
+  const voice = useMiaVoice({
+    onCommand, onWake, onInterrupt, onUtterance, tutorMode, enabled,
+  });
 
   // Clicking away closes the little options panel.
   useEffect(() => {
@@ -76,6 +87,7 @@ export default function MiaVoiceButton({
     catching: voice.catching,
     addressed: voice.addressed,
     tutorMode,
+    enabled,
   });
 
   /**
@@ -86,21 +98,23 @@ export default function MiaVoiceButton({
   const catching = Boolean(voice.catching) && !voice.addressed;
   const listening = voice.status === 'listening' || voice.status === 'heard';
 
-  const activeLabel = tone === 'unavailable'
-    ? (voice.error || 'Voice is not listening')
-    : catching
-      ? 'Heard her name — checking'
-      : voice.status === 'speaking'
-        ? 'Mia is answering'
-        : voice.addressed
-          ? 'Mia is listening'
-          : tutorMode
-            ? 'Tutor mode — listening to the room'
-            : voice.status === 'starting'
-              ? 'Starting the microphone'
-              : voice.status === 'off'
-                ? 'Voice is off'
-                : 'Mia — say her name';
+  const activeLabel = !enabled
+    ? 'Voice is off — turn it on'
+    : tone === 'unavailable'
+      ? (voice.error || 'Voice is not listening')
+      : catching
+        ? 'Heard her name — checking'
+        : voice.status === 'speaking'
+          ? 'Mia is answering'
+          : voice.addressed
+            ? 'Mia is listening'
+            : tutorMode
+              ? 'Tutor mode — listening to the room'
+              : voice.status === 'starting'
+                ? 'Starting the microphone'
+                : voice.status === 'off'
+                  ? 'Voice is off'
+                  : 'Mia — say her name';
 
   return (
     <div className="mia-voice" ref={wrapRef}>
@@ -113,22 +127,41 @@ export default function MiaVoiceButton({
           <label className="mia-voice-option">
             <input
               type="checkbox"
+              checked={enabled}
+              onChange={e => setEnabled(e.target.checked)}
+            />
+            <span>
+              <strong>Voice</strong>
+              <em>
+                Listen for her name while the app is open. Off until you turn it
+                on, and remembered on this device.
+              </em>
+            </span>
+          </label>
+
+          <label className={`mia-voice-option${enabled ? '' : ' is-disabled'}`}>
+            <input
+              type="checkbox"
               checked={tutorMode}
+              disabled={!enabled}
               onChange={e => onTutorModeChange(e.target.checked)}
             />
             <span>
               <strong>Tutor mode</strong>
               <em>
-                Listen to the room and answer only what is about your subject.
-                Costs a transcription and a short request per sentence.
+                {enabled
+                  ? 'Listen to the room and answer only what is about your subject. Costs a transcription and a short request per sentence.'
+                  : 'Turn voice on first — tutor mode listens through the microphone.'}
               </em>
             </span>
           </label>
 
           <p className="mia-voice-note">
-            {tutorMode
-              ? 'Tutor mode is on. She hears each sentence, decides whether it is about your work, and answers out loud only when it is. Say her name to get her attention directly.'
-              : 'Say “Mia” anywhere in the app to ask something or give a command.'}
+            {!enabled
+              ? 'Voice is off. Nothing is listening and no audio leaves this device until you turn it on.'
+              : tutorMode
+                ? 'Tutor mode is on. She hears each sentence, decides whether it is about your work, and answers out loud only when it is. Say her name to get her attention directly.'
+                : 'Say “Mia” anywhere in the app to ask something or give a command.'}
           </p>
 
           {/* Said where the microphone is turned on, not buried in a policy.
@@ -187,7 +220,12 @@ export default function MiaVoiceButton({
       <button
         type="button"
         className={`mia-voice-mic tone-${tone}${listening ? ' on' : ''}${catching ? ' catching' : ''}`}
-        onClick={() => setShowOptions(on => !on)}
+        onClick={() => {
+          // Turning it on is the click when it is off — a student who presses
+          // the microphone wants the microphone, not a panel about one.
+          if (!enabled) { setEnabled(true); setShowOptions(true); return; }
+          setShowOptions(on => !on);
+        }}
         title={activeLabel}
         aria-label={activeLabel}
         data-tone={tone}

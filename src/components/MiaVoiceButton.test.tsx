@@ -54,6 +54,7 @@ function panelText(): string {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -62,6 +63,35 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+});
+
+function mic(): HTMLButtonElement {
+  return container.querySelector('.mia-voice-mic') as HTMLButtonElement;
+}
+
+describe('turning voice on', () => {
+  it('starts off and says so', async () => {
+    // Opt-in means the first thing a student sees is an honest off state,
+    // not a microphone that is already recording.
+    await render();
+    expect(mic().getAttribute('aria-label')).toBe('Voice is off — turn it on');
+    expect(mic().dataset.tone).toBe('off');
+  });
+
+  it('turns on when the microphone is pressed, and remembers it', async () => {
+    await render();
+    await act(async () => { mic().click(); });
+
+    expect(mic().getAttribute('aria-label')).toBe('Mia — say her name');
+    expect(JSON.parse(localStorage.getItem('studyworks:voiceSettings') || '{}').enabled).toBe(true);
+  });
+
+  it('opens the panel on that same press', async () => {
+    // One press should both start listening and show what it will do.
+    await render();
+    await act(async () => { mic().click(); });
+    expect(container.querySelector('.mia-voice-options')).not.toBeNull();
+  });
 });
 
 describe('the microphone panel', () => {

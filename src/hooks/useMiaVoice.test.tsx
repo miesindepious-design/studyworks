@@ -60,9 +60,12 @@ const wake = vi.fn();
 const utterance = vi.fn();
 let latest: ReturnType<typeof useMiaVoice> | null = null;
 let tutorMode = false;
+let enabled = true;
 
 function Harness() {
-  latest = useMiaVoice({ onCommand: command, onWake: wake, onUtterance: utterance, tutorMode });
+  latest = useMiaVoice({
+    onCommand: command, onWake: wake, onUtterance: utterance, tutorMode, enabled,
+  });
   return null;
 }
 
@@ -83,6 +86,7 @@ beforeEach(() => {
   spoken.length = 0;
   latest = null;
   tutorMode = false;
+  enabled = true;
   state.failModels = false;
   command.mockClear();
   wake.mockClear();
@@ -162,6 +166,63 @@ describe('listening for her name', () => {
     await mount();
     expect(detector()).toBeUndefined();
     expect(latest?.status).toBe('listening');
+  });
+});
+
+describe('turning voice on and off', () => {
+  it('opens nothing at all while it is off', async () => {
+    // The point of opt-in: no device, no model, no recogniser, no socket.
+    enabled = false;
+    await mount();
+    expect(detector()).toBeUndefined();
+    expect(segmenter()).toBeUndefined();
+    expect(latest?.status).toBe('off');
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing even with tutor mode on', async () => {
+    enabled = false;
+    tutorMode = true;
+    await mount();
+    expect(segmenter()).toBeUndefined();
+    expect(latest?.status).toBe('off');
+  });
+
+  it('starts the pipeline the moment it is turned on', async () => {
+    enabled = false;
+    await mount();
+    expect(detector()).toBeUndefined();
+
+    enabled = true;
+    await act(async () => { root.render(createElement(Harness)); await Promise.resolve(); });
+
+    expect(detector()).toBeTruthy();
+    expect(latest?.status).toBe('listening');
+  });
+
+  it('closes the device again when it is turned off', async () => {
+    await mount();
+    const first = detector();
+    expect(first).toBeTruthy();
+
+    enabled = false;
+    await act(async () => { root.render(createElement(Harness)); await Promise.resolve(); });
+
+    expect(first.closed).toBe(true);
+    expect(latest?.status).toBe('off');
+  });
+
+  it('does not start just because tutor mode was toggled while off', async () => {
+    // The tutor-mode swap restarts the pipeline; it must not be a back door
+    // into opening the microphone for someone who never turned voice on.
+    enabled = false;
+    await mount();
+
+    tutorMode = true;
+    await act(async () => { root.render(createElement(Harness)); await Promise.resolve(); });
+
+    expect(segmenter()).toBeUndefined();
+    expect(detector()).toBeUndefined();
   });
 });
 

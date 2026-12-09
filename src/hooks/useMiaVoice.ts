@@ -17,6 +17,11 @@
  * Only one of them runs at a time. Tutor mode already transcribes everything,
  * so leaving the wake model running underneath would score the same audio
  * twice and let "Mia" be answered by both paths.
+ *
+ * Neither runs until `enabled` is true. Voice is off by default — see
+ * hooks/useVoiceSettings — because opening a microphone on mount asks for
+ * permission before the student has used anything and leaves a model scoring
+ * every room in the world.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakText } from '../utils/speak';
@@ -50,6 +55,14 @@ export interface MiaVoiceOptions {
   onUtterance?: (text: string) => Promise<string | null | void> | string | null | void;
   /** Tutor mode: transcribe the room and decide, sentence by sentence. */
   tutorMode?: boolean;
+  /**
+   * Whether the microphone is allowed to run at all.
+   *
+   * Off unless the student turned it on — see hooks/useVoiceSettings. This is
+   * a hard gate, not a hint: nothing opens a device, a model or a socket
+   * while it is false, and flipping it starts or stops the whole pipeline.
+   */
+  enabled?: boolean;
 }
 
 /**
@@ -65,7 +78,7 @@ function normalise(text: string): string {
 const MIN_AMBIENT_WORDS = 3;
 
 export function useMiaVoice({
-  onCommand, onWake, onInterrupt, onStop, onUtterance, tutorMode = false,
+  onCommand, onWake, onInterrupt, onStop, onUtterance, tutorMode = false, enabled = false,
 }: MiaVoiceOptions) {
   const [status, setStatus] = useState<MiaVoiceStatus>('off');
   const [transcript, setTranscript] = useState('');
@@ -635,11 +648,21 @@ export function useMiaVoice({
     if (await startServerPath()) setStatus('listening');
   }, [handleHeard, startRecognition, startServerPath]);
 
-  // ── always on, for as long as the app is open ──────────────────────────
+  // ── on only while the student says so ──────────────────────────────────
+  // This used to run on mount for everybody, which asked for the microphone
+  // before the student had used anything, opened the browser's speech service
+  // for people who never speak, and left the wake model scoring every room in
+  // the world. Now nothing is opened until `enabled` is true, and turning it
+  // off closes the device again rather than leaving it idle-but-open.
   useEffect(() => {
+    if (!enabled) {
+      stopListening();
+      setStatus('off');
+      return;
+    }
     void startListening();
     return () => stopListening();
-  }, [startListening, stopListening]);
+  }, [enabled, startListening, stopListening]);
 
   /**
    * Turning tutor mode on or off swaps the whole listening strategy.
@@ -652,9 +675,13 @@ export function useMiaVoice({
   const startedRef = useRef(false);
   useEffect(() => {
     if (!startedRef.current) { startedRef.current = true; return; }
+    // The microphone is off; the effect above owns starting it. Restarting
+    // here would open the device for someone who never turned voice on, just
+    // because they happened to toggle tutor mode.
+    if (!enabled) return;
     stopListening();
     void startListening();
-  }, [tutorMode, startListening, stopListening]);
+  }, [enabled, tutorMode, startListening, stopListening]);
 
   /**
    * Try again after a failure.
@@ -691,8 +718,8 @@ export function useMiaVoice({
     addressed,
     /** The wake word just caught, before the transcript has confirmed it. */
     catching,
-    /** True when the app is listening for the wake word. */
-    alwaysOn: true,
+    /** True when the microphone is allowed to run and is not shut down. */
+    alwaysOn: enabled && status !== 'off',
     speak,
     /** Start listening again after a failure, without a reload. */
     retry,
