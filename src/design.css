@@ -5859,6 +5859,14 @@ select.sw-focus-select option {
 /* Mia is a workspace, not another card inside the page canvas. */
 .sw-content-agent {
   display: flex;
+  /* `flex: none` is load-bearing, not tidiness. `.sw-content` sets `flex: 1`,
+     and a flex-basis wins over `height` on the main axis — so the height below
+     was silently ignored and this column grew to the height of the whole
+     conversation. The grid then had no bounded row to scroll in, the thread
+     never overflowed, and `overscroll-behavior: contain` on the thread stopped
+     the wheel from reaching the document either: the page was frozen on the
+     first prompt and reply with the composer somewhere below the fold. */
+  flex: none;
   height: calc(100dvh - var(--sw-topbar-h));
   min-height: 0;
   max-width: none;
