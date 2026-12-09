@@ -1,11 +1,11 @@
 {
-  "version": "0.2.31",
-  "notes": "The wake word now listens to the loudest second and a half of the microphone buffer instead of the newest. Before, a phrase at the start of the buffer could never be heard on its own — the window always carried whatever was said after it — and a moment after anyone stopped talking the window was half room tone, which this model reads as a match. On identical audio that takes false wakes from 13 of 15 ordinary sentences down to 9, with no loss of recall on either phrase. Everything from 0.2.30 is included.",
-  "pub_date": "2026-12-08T21:25:36Z",
+  "version": "0.2.32",
+  "notes": "Mia. The assistant has one name now, and it is one the microphone can hear: on the same 85 held-out clips through the same detector, the old wake word was recognised inside a question 5 times out of 15, and this one 15 out of 15. Mid-sentence, after a filler, 6 out of 10 became 10 out of 10. The Copilot/Tutor split went with the old name — one assistant now decides what she is from what you ask. Saying just her name works while tutor mode is on, where she listens to the room, cuts each sentence at its own silence and answers only what is about the subject being taught. Everything from 0.2.31 is included.",
+  "pub_date": "2026-12-09T17:02:20.674Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3o0OTRqVjhxeU1YTm9iWTQreTdsc1Npek1lRGdWQ3ZZR3V2cUJrZCtwR0JyNldtRjlUeGpVa2wxVFMxd0ZKbEFEaFNGZ0UwblN2YkMrZS9ZWmExS0FrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzY1MTI0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMQp2eEFDWS9iMWFYUS9yT0czWlBaSDNmbENBdGVaNkI2cTlyNldZMnd0UVJpek5vNExkY0phVkdxcm5WZ2tZV1ZUZUZZekxHUE1aTUJNQUh1VWdXSnpDUT09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.31/StudyWorks_0.2.31_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzF5RE1SQVFVeVBCbDhYczhmcDZ0dGFaRnBKMHBaNXk1cnl3NWUwSDFWeFdRdWlNVEQ4OGlMSEwxMkdFZ3BDWVEyQ3RMSTBSVWFPeGg4WFhrb1EycGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM1NjUwCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMgpYOFMzc3dtamxPZnlsZmZWTEEvdEFyc0sveEF5bEg5SXhvM3R6VnVVLzZuMHpma2xldTJtK2xaaHZlSjRWbmlCR2N3RU1yYU01K3k3YjJ1bDk5VnVEUT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.32/StudyWorks_0.2.32_x64-setup.exe"
     }
   }
 }
