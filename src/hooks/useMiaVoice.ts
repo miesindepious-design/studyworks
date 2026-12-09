@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakText } from '../utils/speak';
 import { encodeWav } from '../audio/wav';
 import { createWakeDetector, wakeWordSupported, type WakeWordDetector } from '../audio/wakeWord';
-import { detectWake, stripWake } from '../utils/wakePhrases';
+import { detectWake, matchWake, stripWake } from '../utils/wakePhrases';
 import { trimToSpeech } from '../audio/wakeMath';
 import { UtteranceSegmenter } from '../audio/segmenter';
 
@@ -527,12 +527,30 @@ export function useMiaVoice({
       if (!text) return;
       setTranscript(text);
       setLastHeard(text);
-      if (text.split(/\s+/).filter(Boolean).length < MIN_AMBIENT_WORDS) return;
+
+      // Her name on its own is the student turning to her: "Mia" and then
+      // whatever they are about to say. She is already listening, so the only
+      // useful thing to do is say so — waiting for a request nobody has made
+      // yet is how the name ends up feeling broken. No request is spent.
+      const addressed = matchWake(text, true);
+      if (addressed && !addressed.rest) {
+        holdAddressed();
+        releaseAddressed(2_000);
+        setStatus('speaking');
+        speakText('Yes?');
+        window.setTimeout(() => setStatus(s => (s === 'speaking' ? 'listening' : s)), 1_500);
+        return;
+      }
+
+      // Filler is not worth a call. Being named is evidence enough on its own,
+      // so the floor only applies to sentences that never address her —
+      // "Mia, help" is short and is still a request.
+      if (!addressed && text.split(/\s+/).filter(Boolean).length < MIN_AMBIENT_WORDS) return;
 
       const reply = await utteranceRef.current?.(text);
       if (typeof reply === 'string' && reply.trim()) {
         // The student addressed her by name inside the sentence — show it.
-        if (detectWake(text, true)) { holdAddressed(); releaseAddressed(2_000); }
+        if (addressed) { holdAddressed(); releaseAddressed(2_000); }
         setStatus('speaking');
         speakText(reply.trim());
         // Roughly the length of the reply, so the button is not claiming to

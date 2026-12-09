@@ -201,6 +201,29 @@ describe('tutor mode', () => {
     expect(utterance).not.toHaveBeenCalled();
   });
 
+  it('answers her name on its own without spending a request', async () => {
+    // "Mia" and then nothing yet. She is already listening, so the only
+    // honest reply is to say so — asking the model about the word "Mia"
+    // would either cost a call for nothing or stay silent, and silence is
+    // what makes the name feel broken.
+    tutorMode = true;
+    transcribe.mockResolvedValue('Mia');
+    await mount();
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+    expect(utterance).not.toHaveBeenCalled();
+    expect(spoken).toEqual(['Yes?']);
+  });
+
+  it('still takes a short request that names her', async () => {
+    // The word floor exists to skip filler, not to refuse a named request.
+    tutorMode = true;
+    transcribe.mockResolvedValue('Mia, help');
+    utterance.mockResolvedValue('With what?');
+    await mount();
+    await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
+    expect(utterance).toHaveBeenCalledWith('Mia, help');
+  });
+
   it('closes the segmenter when tutor mode is turned off', async () => {
     tutorMode = true;
     await mount();
