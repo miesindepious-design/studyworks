@@ -65,7 +65,7 @@
     "en-IE-EmilyNeural",
     "en-NZ-MitchellNeural"
   ],
-  "padRoomTone": 0.0,
+  "padRoomTone": 0.4,
   "windowGateDb": -45.0,
   "padFloorDb": -52.0
 }

@@ -74,10 +74,11 @@ a throwaway install rather than adding it as a dependency.
 
 ## What is switched on right now
 
-- `padRoomTone: 0.0` — room tone padding is **off**. Turning it on is the next
-  experiment: the detector scores spans that are often half quiet, while the
-  model was trained on trimmed speech. Raising it to ~0.5 s per side makes each
-  training clip look like what the detector actually sees.
+- `padRoomTone: 0.4` — room tone on both sides of every training clip, so the
+  training shape matches the runtime shape. Turning this from 0.0 to 0.4 cut
+  false wakes from 11/20 to 1/20 on the bench. Do not lower it back without
+  re-running the bench: at 0.0 the model had never seen quiet and answered
+  ~0.93 to a buffer full of room tone.
 - `stage2` is the speaker gate and is **off** (`threshold 0`). It stays off:
   this is a shared app, so there is no "my voice" class to gate against. Turning
   it on would ship a model that ignores every customer.
