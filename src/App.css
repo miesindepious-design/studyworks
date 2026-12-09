@@ -951,6 +951,9 @@ select:focus-visible {
   justify-content: space-between;
   padding: 1.25rem 1.5rem;
   border-bottom: 1px solid var(--border);
+  /* Same reason as the filter row: the header keeps its height and the card
+     grid is the only thing that gives. */
+  flex: none;
 }
 .achievements-title {
   font-size: 1.25rem;
@@ -969,6 +972,11 @@ select:focus-visible {
   padding: 1rem 1.5rem;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
+  /* Only the card grid flexes. Without this the row was a shrinkable item in
+     a 471px-tall column, so the grid's content squeezed it down to 37px and
+     the filter chips collapsed to their 13px text — the pills read as
+     underlines beneath their own labels. */
+  flex: none;
 }
 .achievements-filter-btn {
   padding: 0.35rem 0.75rem;
