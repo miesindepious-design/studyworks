@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.32',
-    notes: "Mia. The assistant has one name now, and it is one the microphone can hear: on the same 85 held-out clips through the same detector, the old wake word was recognised inside a question 5 times out of 15, and this one 15 out of 15. Mid-sentence, after a filler, 6 out of 10 became 10 out of 10. The Copilot/Tutor split went with the old name — one assistant now decides what she is from what you ask. Saying just her name works while tutor mode is on, where she listens to the room, cuts each sentence at its own silence and answers only what is about the subject being taught. Everything from 0.2.31 is included.",
-    pub_date: "2026-12-09T17:02:20.674Z",
+    version: '0.2.33',
+    notes: "Mia now hears you when the room is quiet. The wake model was trained on trimmed speech and had never seen silence, so it answered almost anything that was half quiet as if it were her name. Training with room tone mixed in took false wakes on held-out voices from 11 in 20 ordinary sentences to 1 in 20, for three clips of recall out of fifty. Voice also no longer opens by itself: the microphone is off until you turn it on, nothing is recorded before that, and the app now says where recorded audio goes. Everything from 0.2.32 is included.",
+    pub_date: "2026-12-09T18:25:21.340Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzF5RE1SQVFVeVBCbDhYczhmcDZ0dGFaRnBKMHBaNXk1cnl3NWUwSDFWeFdRdWlNVEQ4OGlMSEwxMkdFZ3BDWVEyQ3RMSTBSVWFPeGg4WFhrb1EycGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODM1NjUwCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMgpYOFMzc3dtamxPZnlsZmZWTEEvdEFyc0sveEF5bEg5SXhvM3R6VnVVLzZuMHpma2xldTJtK2xaaHZlSjRWbmlCR2N3RU1yYU01K3k3YjJ1bDk5VnVEUT09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.32/StudyWorks_0.2.32_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzdzMEpKTDlBVnVQeEV1YkxMVXl3c1RUNFl4SmR1MzRHTXhuNi9oeWN3QXFrblB1THBNMVNVM2lLK1ErTEU1NGlUc1FLNGF6M1hLQ0ZROXkvc3k1V1FBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQwNzA5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zMwpSd0t6Z3h5MkZZejlVOCtYUG91czBkZWtZcTg2MDVrcC9acEYveTFIclNwRS9qSUpkWGlrUjJnbU9TSnBhU2dLbCtjd3V4R21yUjFhcHNmVCtad01Edz09Cg==",
+        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.33/StudyWorks_0.2.33_x64-setup.exe',
       },
     },
   });
