@@ -22,7 +22,7 @@ import { NAV_GROUPS, type View } from '../config/nav';
 import { FEATURE_MAP, findFeature } from './featureMap';
 
 export type VoiceCommand =
-  | { kind: 'navigate'; view: View; label: string; say: string }
+  | { kind: 'navigate'; view: View; label: string; say: string; ask?: string }
   | { kind: 'action';   action: CopilotActionId; label: string; say: string }
   | { kind: 'guide';    view?: View; label: string; say: string }
   | { kind: 'locate';   label: string; group: string; say: string }
@@ -154,25 +154,32 @@ export function parseCommand(raw: string): VoiceCommand {
   // 3. A command to do something: "open the notes", "start a study room".
   if (IMPERATIVE.test(lower)) {
     const named = findViewMatch(text);
-    // An explicit page name wins over an article — "open the study room"
-    // is the Study Room, not the Study Group. A page named exactly as the
-    // sidebar names it is explicit; a loose synonym is not.
-    const explicit = !!named && (
-      named.word.length >= 6 ||
-      NAV_GROUPS.some(g => g.items.some(i => i.view === named.view && i.label.toLowerCase() === named.word))
-    );
-    const actionVerb = /\b(start|begin|create|write|make|sync|export)\b/.test(lower);
-    if (top?.article.action && (!explicit || actionVerb)) {
+    // An action article only wins when the phrase asks for the action:
+    // "start a timer" runs one, "open the timer" opens the page. The verb
+    // test is the whole rule — without it "open the tutor" ran the Copilot's
+    // "how do I ask Mia a question?" action instead of opening Mia, because
+    // the page's own name is "Mia" and "tutor" is only a synonym for it.
+    const actionVerb = /\b(start|begin|create|write|make|sync|export|new)\b/.test(lower);
+    if (top?.article.action && actionVerb) {
       const label = top.article.title;
       return { kind: 'action', action: top.article.action, label, say: `Done — ${top.article.cta ?? label}.` };
     }
-    if (!explicit && top?.article.view) {
-      const label = viewLabel(top.article.view);
-      return { kind: 'navigate', view: top.article.view, label, say: `Done — ${label} is open.` };
-    }
+    // A page the student named beats an article about that page: "open the
+    // study room" is the Study Room, not a guide to study groups.
     if (named) {
       const label = viewLabel(named.view);
-      return { kind: 'navigate', view: named.view, label, say: `Done — ${label} is open.` };
+      // "open the tutor and search for fractions" is one instruction, not
+      // two: open the page, then ask the question that came with it.
+      const ask = named.view === 'tutor' ? trailingRequest(text, named.word) : null;
+      return {
+        kind: 'navigate', view: named.view, label,
+        say: `Done — ${label} is open.`,
+        ...(ask ? { ask } : {}),
+      };
+    }
+    if (top?.article.view) {
+      const label = viewLabel(top.article.view);
+      return { kind: 'navigate', view: top.article.view, label, say: `Done — ${label} is open.` };
     }
   }
 
@@ -186,6 +193,37 @@ export function parseCommand(raw: string): VoiceCommand {
   // 5. Anything else is a question for Mia.
   return { kind: 'ask', text, say: '' };
   // eslint-disable-next-line no-unreachable
+}
+
+/**
+ * The request that follows "open the tutor and …", if there is one.
+ *
+ * The page is named first and the question after it, which is how a student
+ * speaks: "Mia, open the tutor and explain fractions". Only a question verb
+ * counts as the second half — "open the notes and the timer" is not a
+ * question, and guessing that it is would put the wrong words in the chat.
+ */
+const TRAILING_REQUEST = /\b(?:and|then)\s+((?:search|look up|find|explain|tell me|help me|show me|solve|work through|quiz me|teach me|summari[sz]e)\b.*)$/i;
+
+function trailingRequest(text: string, after: string): string | null {
+  const at = text.toLowerCase().indexOf(after.toLowerCase());
+  if (at < 0) return null;
+  const match = text.slice(at + after.length).match(TRAILING_REQUEST);
+  return match ? match[1].trim() : null;
+}
+
+/**
+ * Whether a sentence is an instruction to the app rather than a question
+ * about a subject.
+ *
+ * Tutor mode hears every sentence in the room, so this is what keeps "open
+ * the notes" from being asked of the tutor as though it were a topic. Only
+ * navigation and tasks qualify: a study question that happens to mention a
+ * page still belongs to the tutor.
+ */
+export function isAppCommand(text: string): boolean {
+  const command = parseCommand(text);
+  return command.kind === 'navigate' || command.kind === 'action';
 }
 
 /** Every view the voice can navigate to, for the tests and the help text. */

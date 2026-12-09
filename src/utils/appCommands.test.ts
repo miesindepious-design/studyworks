@@ -9,7 +9,7 @@
  */
 import { describe, it, expect } from 'vitest';
 
-import { parseCommand, findView } from './appCommands';
+import { parseCommand, findView, isAppCommand } from './appCommands';
 import { NAV_GROUPS } from '../config/nav';
 
 describe('voice commands', () => {
@@ -105,5 +105,68 @@ describe('voice commands', () => {
   it('prefers the longer name', () => {
     // "study room" must not be read as "room" (lobby).
     expect(findView('start a study room')).toBe('studyRoom');
+  });
+});
+
+/**
+ * Mia's page is called "Mia" in the sidebar and "the tutor" in every
+ * sentence a student says. "Open the tutor" has to open her — not run the
+ * Copilot's "how do I ask Mia a question?" action, which only navigated and
+ * left the words "open tutor" in the chat as a question.
+ */
+describe('opening Mia by name', () => {
+  it('opens her however the student names her', () => {
+    for (const phrase of ['open tutor', 'open the tutor', 'go to tutor', 'show me the tutor', 'open mia']) {
+      const c = parseCommand(phrase);
+      expect(c.kind, phrase).toBe('navigate');
+      if (c.kind === 'navigate') expect(c.view, phrase).toBe('tutor');
+    }
+  });
+
+  it('never turns the navigation into a question', () => {
+    const c = parseCommand('open tutor');
+    expect(c.kind).toBe('navigate');
+    if (c.kind === 'navigate') expect(c.ask).toBeUndefined();
+  });
+
+  it('carries the question that came with the instruction', () => {
+    const c = parseCommand('open the tutor and explain fractions');
+    expect(c.kind).toBe('navigate');
+    if (c.kind === 'navigate') {
+      expect(c.view).toBe('tutor');
+      expect(c.ask).toBe('explain fractions');
+    }
+  });
+
+  it('does not invent a question out of a second page', () => {
+    // "and the timer" is another place to go, not something to ask.
+    const c = parseCommand('open the tutor and the timer');
+    expect(c.kind).toBe('navigate');
+    if (c.kind === 'navigate') expect(c.ask).toBeUndefined();
+  });
+
+  it('still runs a task when the phrase asks for one', () => {
+    const c = parseCommand('start a timer');
+    expect(c.kind).toBe('action');
+    if (c.kind === 'action') expect(c.action).toBe('start-timer');
+  });
+});
+
+/**
+ * Tutor mode transcribes every sentence in the room and asks the tutor about
+ * it. This is the line between "she was told to do something" and "she was
+ * asked about a subject".
+ */
+describe('what counts as an instruction', () => {
+  it('treats navigation and tasks as instructions', () => {
+    expect(isAppCommand('open the notes')).toBe(true);
+    expect(isAppCommand('open tutor')).toBe(true);
+    expect(isAppCommand('start a timer')).toBe(true);
+  });
+
+  it('leaves study questions to the tutor', () => {
+    expect(isAppCommand('what is a fraction')).toBe(false);
+    expect(isAppCommand('explain photosynthesis using the notes')).toBe(false);
+    expect(isAppCommand('the mitochondrion is the powerhouse of the cell')).toBe(false);
   });
 });

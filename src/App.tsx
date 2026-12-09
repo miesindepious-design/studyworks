@@ -15,7 +15,7 @@ import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
 import MiaVoiceButton from './components/MiaVoiceButton';
 import TutorChat, { type TutorApi } from './components/TutorChat';
-import { parseCommand } from './utils/appCommands';
+import { isAppCommand, parseCommand } from './utils/appCommands';
 import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
@@ -853,6 +853,9 @@ export default function App() {
     switch (command.kind) {
       case 'navigate':
         navigateTo(command.view);
+        // "open the tutor and explain fractions" is one instruction: the page
+        // opens and the question is already waiting in it.
+        if (command.ask) setPendingVoiceQuestion(command.ask);
         addToast(command.say, 'success');
         speakText(command.say);
         break;
@@ -878,14 +881,16 @@ export default function App() {
    * straight to the work so two replies do not overlap. */
   const handleVoiceWake = useCallback((hasCommand: boolean) => {
     if (hasCommand) return;
-    // A bare name is a deliberate address, so show the surface she answers on.
-    // In tutor mode she is already listening, and a panel opening by itself
-    // would fight the page the student is working on.
-    if (!tutorMode) setCopilotOpen(true);
+    // A bare name is a deliberate address, so answer it — out loud and on the
+    // toast rail. The Copilot panel is deliberately not opened here: it used
+    // to slide over the page every time the student said her name, which
+    // covered whatever they were reading at the exact moment they asked for
+    // help. The panel is still one click away, and the microphone button
+    // already shows that she heard.
     const greeting = personalGreeting(userName);
     addToast(greeting, 'info');
     speakText(greeting);
-  }, [addToast, tutorMode, userName]);
+  }, [addToast, userName]);
 
   /**
    * Tutor mode heard a sentence.
@@ -895,6 +900,16 @@ export default function App() {
    * unanswerable without it.
    */
   const handleUtterance = useCallback(async (utterance: string): Promise<string | null> => {
+    // An instruction to the app is not a question about a subject. Tutor mode
+    // hears every sentence in the room, so without this "open the notes" was
+    // transcribed, asked of the tutor, and answered as though it were a topic —
+    // and "open tutor" was written into the thread as the student's question.
+    // Commands come first because they cost nothing and need no AI access.
+    if (isAppCommand(utterance)) {
+      handleVoiceCommand(utterance);
+      return null;
+    }
+
     // Listening is free; answering is not. A student without AI access hears
     // nothing rather than a stream of failed requests.
     if (!(tier === 'pro' || ai.hasOwnKey)) return null;
@@ -929,7 +944,7 @@ export default function App() {
       console.warn('[tutor mode] could not answer:', err);
       return null;
     }
-  }, [tier, ai.hasOwnKey]);
+  }, [tier, ai.hasOwnKey, handleVoiceCommand]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
