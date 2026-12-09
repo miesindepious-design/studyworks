@@ -12,8 +12,30 @@ const API_TARGET = process.env.VITE_PROXY_TARGET || 'http://localhost:3001';
 const isTauri = process.env.TAURI_ENV_DEBUG !== undefined
   || process.env.TAURI_ENV_TARGET_TRIPLE !== undefined;
 
+/**
+ * Drop the speech runtime's asyncify build from the bundle.
+ *
+ * @huggingface/transformers references `ort-wasm-simd-threaded.asyncify.wasm`
+ * through `new URL(..., import.meta.url)`, so Vite dutifully emits it — 26.8 MB
+ * of it. The app never loads that variant: `whisperLocal.ts` points the
+ * runtime at the vendored build in `public/ort/whisper/`, which is the only
+ * one the CSP will serve. Shipping both would add 27 MB to the installer for
+ * a file nothing asks for.
+ */
+function dropUnusedSpeechRuntime() {
+  return {
+    name: 'drop-unused-speech-runtime',
+    apply: 'build' as const,
+    generateBundle(_options: unknown, bundle: Record<string, { fileName: string }>) {
+      for (const [key, asset] of Object.entries(bundle)) {
+        if (/ort-wasm-.*asyncify.*\.wasm$/.test(asset.fileName)) delete bundle[key];
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), dropUnusedSpeechRuntime()],
 
   // Tauri expects the built assets in ../dist relative to src-tauri.
   // This is already the default; stated explicitly for clarity.

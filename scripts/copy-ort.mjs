@@ -39,3 +39,36 @@ for (const file of FILES) {
   copyFileSync(source, join(to, file));
 }
 console.log(`[copy-ort] ${FILES.length} runtime file(s) → public/ort`);
+
+/**
+ * The Whisper runtime, which is a different build.
+ *
+ * The speech model runs through @huggingface/transformers, and that library
+ * pins its own onnxruntime-web (a 1.3x dev build) whose npm package ships no
+ * wasm at all — it expects to fetch the binary from a CDN at runtime. The
+ * desktop app's CSP allows scripts from 'self' only, so that fetch is
+ * blocked, and a voice feature that needs the network to load its own
+ * runtime is not offline anyway.
+ *
+ * So the two files are vendored in `vendor/ort-whisper/` — the exact build
+ * the library asks for — and copied next to the app. Two runtimes coexist:
+ * the wake detector keeps its 1.17 build, and nothing about it changes.
+ */
+const whisperFrom = join(root, 'vendor', 'ort-whisper');
+const whisperTo = join(root, 'public', 'ort', 'whisper');
+const WHISPER_FILES = ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs'];
+
+if (existsSync(whisperFrom)) {
+  mkdirSync(whisperTo, { recursive: true });
+  for (const file of WHISPER_FILES) {
+    const source = join(whisperFrom, file);
+    if (!existsSync(source)) {
+      console.warn(`[copy-ort] ${file} missing from vendor/ort-whisper`);
+      continue;
+    }
+    copyFileSync(source, join(whisperTo, file));
+  }
+  console.log(`[copy-ort] ${WHISPER_FILES.length} Whisper runtime file(s) → public/ort/whisper`);
+} else {
+  console.warn('[copy-ort] vendor/ort-whisper is missing — local transcription will be unavailable');
+}

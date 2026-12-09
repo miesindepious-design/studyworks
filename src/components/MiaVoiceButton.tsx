@@ -172,7 +172,7 @@ export default function MiaVoiceButton({
               <strong>Tutor mode</strong>
               <em>
                 {enabled
-                  ? 'Listen to the room and answer only what is about your subject. Costs a transcription and a short request per sentence.'
+                  ? 'Listen to the room and answer only what is about your subject. Costs nothing once the speech model is on this device.'
                   : 'Turn voice on first — tutor mode listens through the microphone.'}
               </em>
             </span>
@@ -187,13 +187,16 @@ export default function MiaVoiceButton({
           </p>
 
           {/* Said where the microphone is turned on, not buried in a policy.
-              Both halves matter: the wake word really is local, and the rest
-              really does leave the device. */}
+              Both halves matter, and the first half is now the larger one:
+              hearing her name AND turning speech into text both happen on
+              this device. The one that leaves is the fallback, and it is
+              named as such rather than described as the norm. */}
           <p className="mia-voice-note mia-voice-disclosure">
-            <IconLock size={12} /> Hearing her name runs on this device. Once she
-            is listening, the recording is sent away to be turned into text — to
-            your browser&rsquo;s speech service where it has one, otherwise to
-            Gemini with your own key. Audio is not stored.
+            <IconLock size={12} /> Hearing her name runs on this device, and so
+            does turning speech into text once the speech model has downloaded —
+            about 40 MB, once, and then it works offline. Until it is ready, the
+            recording is sent to Gemini with your own key instead. Audio is not
+            stored either way.
           </p>
 
           {tone === 'unavailable' && (

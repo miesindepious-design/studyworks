@@ -31,6 +31,7 @@ import { detectWake, matchWake, stripWake } from '../utils/wakePhrases';
 import { trimToSpeech } from '../audio/wakeMath';
 import { UtteranceSegmenter } from '../audio/segmenter';
 import { readVoiceFailure } from '../utils/voiceErrors';
+import { preloadWhisper, transcribeLocally } from '../audio/whisperLocal';
 
 // Re-exported so every caller and test keeps one import site for the words.
 export { detectWake, stripWake };
@@ -369,6 +370,21 @@ export function useMiaVoice({
     return transcribeAudio(blob);
   }, []);
 
+  /**
+   * Transcribe one utterance: here if the model is loaded, on the server if
+   * it is not.
+   *
+   * The order matters. Local first means a loaded model costs nothing and
+   * cannot be rate-limited; falling back to the server means a missing model,
+   * a failed download or a runtime that will not start costs exactly what the
+   * app cost before this existed — nothing more.
+   */
+  const transcribe = useCallback(async (samples: Float32Array): Promise<string> => {
+    const local = await transcribeLocally(samples);
+    if (local !== null) return local;
+    return transcribeOnServer(encodeWav(samples));
+  }, [transcribeOnServer]);
+
   /** True while the provider has asked to be left alone. */
   const coolingDown = useCallback(() => Date.now() < cooldownUntilRef.current, []);
 
@@ -564,13 +580,13 @@ export function useMiaVoice({
     // The name is at the end of the buffer and the rest is room tone.
     // Trimming to the voiced part is what makes the transcript start with the
     // name rather than with a second of silence.
-    const wav = encodeWav(trimToSpeech(detector.tail(3)));
+    const samples = trimToSpeech(detector.tail(3));
     // The name is in the buffer; clearing it stops the same "Mia" firing
     // again once the refractory window expires.
     detector.reset();
 
     try {
-      const text = await transcribeOnServer(wav);
+      const text = await transcribe(samples);
       failedRef.current = 0;
       const heard = text.trim();
       setTranscript(heard);
@@ -587,7 +603,7 @@ export function useMiaVoice({
       // answer: that sound was not her name.
       setCatching(false);
     }
-  }, [coolingDown, handleHeard, noteVoiceFailure, startChunkedListening, transcribeOnServer]);
+  }, [coolingDown, handleHeard, noteVoiceFailure, startChunkedListening, transcribe]);
 
   captureRef.current = captureFromWake;
 
@@ -606,8 +622,7 @@ export function useMiaVoice({
 
     busyRef.current = true;
     try {
-      const wav = encodeWav(trimToSpeech(samples));
-      const text = (await transcribeOnServer(wav)).trim();
+      const text = (await transcribe(trimToSpeech(samples))).trim();
       failedRef.current = 0;
       if (!text) return;
       setTranscript(text);
@@ -648,7 +663,7 @@ export function useMiaVoice({
     } finally {
       busyRef.current = false;
     }
-  }, [coolingDown, holdAddressed, noteVoiceFailure, releaseAddressed, transcribeOnServer]);
+  }, [coolingDown, holdAddressed, noteVoiceFailure, releaseAddressed, transcribe]);
 
   /**
    * Tutor mode: listen to the room and answer what deserves it.
@@ -697,6 +712,11 @@ export function useMiaVoice({
   const startListening = useCallback(async () => {
     setStatus('starting');
     setError(null);
+
+    // Start loading the speech model now, so the download overlaps with the
+    // student reading the page instead of with the first sentence they say.
+    // Sentences said before it finishes go to the server, as before.
+    preloadWhisper();
 
     // Tutor mode needs the raw audio, which speech recognition does not give
     // us — it hands over text and nothing else. So tutor mode always takes

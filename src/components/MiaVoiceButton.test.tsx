@@ -106,10 +106,13 @@ describe('the microphone panel', () => {
     await act(async () => { button.click(); });
 
     const text = panelText();
-    // The local half — the reason the wake word costs nothing and leaks nothing.
+    // Both halves are local now: the wake word always was, and transcription
+    // is once the model is downloaded.
     expect(text).toMatch(/runs on this device/i);
-    // The half that leaves: transcription, and that it is not kept.
-    expect(text).toMatch(/sent away to be turned into text/i);
+    expect(text).toMatch(/speech model/i);
+    // The part that can still leave is the fallback, and it has to be named
+    // rather than described as the normal path.
+    expect(text).toMatch(/gemini/i);
     expect(text).toMatch(/not stored/i);
   });
 
@@ -119,7 +122,8 @@ describe('the microphone panel', () => {
     await render(true);
     const button = container.querySelector('.mia-voice-mic') as HTMLButtonElement;
     await act(async () => { button.click(); });
-    expect(panelText()).toMatch(/sent away to be turned into text/i);
+    expect(panelText()).toMatch(/speech model/i);
+    expect(panelText()).toMatch(/gemini/i);
   });
 });
 
