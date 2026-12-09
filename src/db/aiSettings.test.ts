@@ -1,5 +1,5 @@
 /**
- * Quill model selection.
+ * Mia model selection.
  *
  * Two things have to stay true:
  *   1. `gemini-4-hydrogen` is selectable — the first model on the free tier.
@@ -7,7 +7,7 @@
  *      `normalizeModel` quietly rewrites it to the default, because retired
  *      models now fail.
  *
- * There is one provider. The names in the UI are Quill's own; the model ids
+ * There is one provider. The names in the UI are Mia's own; the model ids
  * under the hood are not shown to the student.
  */
 
@@ -33,13 +33,13 @@ describe('MODELS_BY_PROVIDER', () => {
   it('offers one provider, and it is not named after a vendor', () => {
     expect(PROVIDERS.length).toBe(1);
     expect(PROVIDERS[0].label).not.toMatch(/gemini|google|openai|anthropic/i);
-    expect(PROVIDERS[0].label).toMatch(/quill/i);
+    expect(PROVIDERS[0].label).toMatch(/mia/i);
   });
 
   it('never shows a model name to the student', () => {
     for (const m of MODELS_BY_PROVIDER.gemini) {
       expect(m.label).not.toMatch(/gemini|google|openai|gpt/i);
-      expect(m.label).toMatch(/quill/i);
+      expect(m.label).toMatch(/mia/i);
     }
   });
 });

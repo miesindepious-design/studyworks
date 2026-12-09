@@ -252,7 +252,7 @@ export default function DocumentsPanel({
           <p style={{ fontSize: '2rem', margin: 0 }}><IconFile size={26} /></p>
           <h3>No documents yet</h3>
           <p className="text-sm text-muted">
-            Upload a PDF, DOCX, PPTX or image — or upload from Quill — and it will appear here.
+            Upload a PDF, DOCX, PPTX or image — or upload from Mia — and it will appear here.
             Select documents to analyze them or turn them into practice questions and flashcards.
           </p>
           <button className="btn btn-primary" onClick={() => uploadRef.current?.click()}><IconUpload size={15} />Upload a document</button>
@@ -283,7 +283,7 @@ export default function DocumentsPanel({
                     {formatSize(doc.size)}{doc.pages ? ` · ${doc.pages}p` : ''}{doc.truncated ? ' · truncated' : ''}
                   </span>
                   {doc.analysis && <span className="tag success"><IconCheck size={15} /> Analyzed</span>}
-                  {doc.source === 'tutor' && <span className="tag" title="Uploaded via Quill">tutor</span>}
+                  {doc.source === 'tutor' && <span className="tag" title="Uploaded via Mia">tutor</span>}
                 </button>
                 {deletingId === doc.id ? (
                   <button className="btn btn-sm btn-danger" onClick={() => confirmDelete(doc)}>Confirm delete</button>

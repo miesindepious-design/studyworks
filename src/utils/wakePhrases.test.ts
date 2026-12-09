@@ -1,98 +1,114 @@
 /**
- * The wake words, as a transcriber writes them.
+ * Saying her name has to work, and it has to stop working when the student is
+ * talking about somebody called Mia rather than to her.
  *
- * The detector decides "that sounded like the phrase"; these tests are about
- * the other half — whether the words that came back are accepted. Every case
- * here was a real way for a student to say the wake word and get silence.
+ * Both halves matter. A matcher that misses real addresses makes the feature
+ * look broken; a matcher that fires on any mention turns the app into
+ * something that interrupts.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { detectWake, matchWake, stripWake } from './wakePhrases';
 
-import { detectWake, editDistance, matchWake, stripWake } from './wakePhrases';
-
-describe('the spellings a transcriber produces', () => {
-  it('accepts Hi, Hey and Hello', () => {
-    expect(detectWake('Hi Quill')).toBe('assistant');
-    expect(detectWake('Hey Quill')).toBe('assistant');
-    expect(detectWake('Hello Quill')).toBe('assistant');
-    expect(detectWake('hiya quill')).toBe('assistant');
+describe('hearing her name', () => {
+  it('accepts the greetings people actually use', () => {
+    for (const said of ['hi mia', 'hey mia', 'hello mia', 'hiya mia', 'yo mia']) {
+      expect(detectWake(said), said).toBe(true);
+    }
   });
 
-  it('accepts one slip in the name', () => {
-    // "Hi Q" is how a name that is not a word often comes back.
-    expect(detectWake('Hi Q')).toBe('assistant');
-    expect(detectWake('Hi Quil')).toBe('assistant');
-    expect(detectWake('Hi Quill.')).toBe('assistant');
-    expect(detectWake("Hi Quill's notes")).toBe('assistant');
+  it('accepts the homophone a transcriber reaches for', () => {
+    expect(detectWake('high mia')).toBe(true);
   });
 
-  it('accepts the homophone for Hi', () => {
-    expect(detectWake('High Quill')).toBe('assistant');
+  it('accepts the phonetic spellings of a three-letter name', () => {
+    for (const said of ['hey mya', 'hey miya', 'hey mía', 'hey miah']) {
+      expect(detectWake(said), said).toBe(true);
+    }
   });
 
-  it('accepts a false start in front of the greeting', () => {
-    expect(detectWake('um, hi quill')).toBe('assistant');
-    expect(detectWake('so, uh, hey quill')).toBe('assistant');
-    expect(detectWake('hey there, quill')).toBe('assistant');
+  it('steps over the sounds a transcriber puts in front of a sentence', () => {
+    expect(detectWake('um, hey mia')).toBe(true);
+    expect(detectWake('so, uh, hi mia')).toBe(true);
+    expect(detectWake('hey there, mia')).toBe(true);
   });
 
-  it('keeps the tutor to its own page', () => {
-    expect(detectWake('Hi Tutor', true)).toBe('tutor');
-    expect(detectWake('Hi Tutor', false)).toBeNull();
-    expect(detectWake('Hi Tutr', true)).toBe('tutor');
-  });
-});
-
-describe('what is still not a wake word', () => {
-  it('a bare name is a mention, not an address', () => {
-    expect(detectWake('quill')).toBeNull();
-    expect(detectWake('quill, open my notes')).toBeNull();
-    expect(detectWake('okay quill')).toBeNull();
-    expect(detectWake('tutor quill', true)).toBeNull();
+  it('does not need a greeting when tutor mode is on', () => {
+    expect(detectWake('mia', true)).toBe(true);
+    expect(detectWake('mia, what is a fraction', true)).toBe(true);
+    expect(detectWake('Mia?', true)).toBe(true);
   });
 
-  it('talking about the phrase does not open the microphone', () => {
-    expect(detectWake('please say hi quill to open notes')).toBeNull();
-    expect(detectWake('I heard someone say hi tutor', true)).toBeNull();
-    expect(detectWake('the quill is mightier than the sword')).toBeNull();
+  it('keeps the request, with its own spelling', () => {
+    expect(matchWake('hey mia, open my notes')?.rest).toBe('open my notes');
+    expect(matchWake('Mia, what is 2 + 2?', true)?.rest).toBe('what is 2 + 2?');
+    expect(matchWake('hey mia')?.rest).toBe('');
   });
 
-  it('a different word after the greeting is not the name', () => {
-    expect(detectWake('hi 2 quill')).toBeNull();
-    expect(detectWake('high school was fun')).toBeNull();
-    expect(detectWake('hi will')).toBeNull();
-    expect(detectWake('hey jill')).toBeNull();
-  });
-
-  it('ordinary conversation stays out', () => {
-    expect(detectWake('what is photosynthesis')).toBeNull();
-    expect(detectWake('turn on the light')).toBeNull();
-    expect(detectWake('')).toBeNull();
+  it('marks a bare name so the caller can tell the two apart', () => {
+    expect(matchWake('hey mia')?.bare).toBe(false);
+    expect(matchWake('mia, help', true)?.bare).toBe(true);
   });
 });
 
-describe('the words after the wake word', () => {
-  it('cuts at the name and keeps the question as it was said', () => {
-    expect(stripWake('Hi Quill, what is 2 plus 2?')).toBe('what is 2 plus 2?');
-    expect(stripWake('High Quill: explain CO₂ in 3 steps.', true)).toBe('explain CO₂ in 3 steps.');
-    expect(stripWake('Hi Q open my notes')).toBe('open my notes');
+describe('not hearing her name', () => {
+  it('needs a greeting when tutor mode is off', () => {
+    // The name on its own is a mention, not an address. Otherwise every
+    // conversation about a person called Mia would wake the app.
+    expect(detectWake('mia')).toBe(false);
+    expect(detectWake('mia, open my notes')).toBe(false);
+    expect(detectWake('okay mia')).toBe(false);
   });
 
-  it('leaves an utterance with no wake word alone', () => {
-    expect(stripWake('What is 2 plus 2?')).toBe('What is 2 plus 2?');
+  it('rejects the one-edit neighbours of a three-letter name', () => {
+    // This is why there is a spelling list instead of edit-distance: "my",
+    // "via" and "min" are all one edit from "mia", and "hi my name is Sam"
+    // must not wake her.
+    for (const said of ['hi my name is sam', 'hey min', 'hi via', 'hey mid', 'hi mix']) {
+      expect(detectWake(said), said).toBe(false);
+    }
   });
 
-  it('reports an empty rest for a bare wake word', () => {
-    expect(matchWake('Hi Quill')?.rest).toBe('');
-    expect(matchWake('hey there, quill')?.rest).toBe('');
+  it('rejects the name in the middle of a sentence', () => {
+    expect(detectWake('please say hey mia to open notes')).toBe(false);
+    expect(detectWake('I asked her to say hi mia')).toBe(false);
+  });
+
+  it('rejects the name used as a noun', () => {
+    expect(detectWake('the mia is on the table')).toBe(false);
+    expect(detectWake('a mia is not a thing')).toBe(false);
+  });
+
+  it('rejects a possessive used on its own, even in tutor mode', () => {
+    expect(detectWake("mia's coat is on the table", true)).toBe(false);
+    // With a greeting it is still an address — "hey, Mia's here".
+    expect(detectWake("hey mia's here")).toBe(true);
+  });
+
+  it('rejects the student talking about her to somebody else', () => {
+    // Reporting verbs are the one place a bare name is clearly third person.
+    expect(detectWake('mia said she would call', true)).toBe(false);
+    expect(detectWake('mia told me to wait', true)).toBe(false);
+    expect(detectWake('mia says it is fine', true)).toBe(false);
+    // But a request after the name is still a request.
+    expect(detectWake('mia can you help me', true)).toBe(true);
+  });
+
+  it('rejects a number where the name should be', () => {
+    expect(detectWake('hi 2 mia')).toBe(false);
+  });
+
+  it('rejects an empty transcript', () => {
+    expect(detectWake('')).toBe(false);
+    expect(detectWake('   ')).toBe(false);
   });
 });
 
-describe('edit distance', () => {
-  it('counts insertions, deletions and substitutions', () => {
-    expect(editDistance('quill', 'quill')).toBe(0);
-    expect(editDistance('quil', 'quill')).toBe(1);
-    expect(editDistance('qill', 'quill')).toBe(1);
-    expect(editDistance('will', 'quill')).toBe(2);
-    expect(editDistance('', 'abc')).toBe(3);
+describe('stripping her name', () => {
+  it('returns the words after it', () => {
+    expect(stripWake('hey mia, explain this')).toBe('explain this');
+  });
+
+  it('returns the utterance untouched when she was not addressed', () => {
+    expect(stripWake('explain this')).toBe('explain this');
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Quill's agent workspace: a quiet welcome, a plus-button composer and
+ * Mia's agent workspace: a quiet welcome, a plus-button composer and
  * document chips. These tests drive the real component, not a static mockup.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("Quill's agent workspace", () => {
+describe("Mia's agent workspace", () => {
   it('opens on a clean welcome with a plus button instead of an upload panel', async () => {
     const { container, root } = await mount();
     expect(container.textContent).toContain('What are we learning today?');

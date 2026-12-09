@@ -31,7 +31,7 @@ const classifier: WakeClassifier = {
   sd: new Array(DIM).fill(1),
   stage1: head(0.5),
   stage2: head(0),
-  phrase: 'Hey Quill',
+  phrase: 'Hey Mia',
   starter: true,
 };
 
@@ -163,7 +163,7 @@ describe('the refractory window', () => {
     expect(first.fired).toBe(true);
 
     // The same audio, a moment later: the phrase is still in the window, but
-    // a long "heyyy quill" must not wake the assistant five times.
+    // a long "heyyy mia" must not wake the assistant five times.
     const again = await detector.analyse(1_000_100);
     expect(again.fired).toBe(false);
 
@@ -197,7 +197,7 @@ describe('which span of the buffer gets scored', () => {
     const clf: WakeClassifier = {
       win: 1, stride: 1, k: 2, // need = 1 + 1*(2-1) = 2 frames
       mu: new Array(DIM).fill(0), sd: new Array(DIM).fill(1),
-      stage1: head(0.5), stage2: head(0), phrase: 'Hey Quill', starter: true,
+      stage1: head(0.5), stage2: head(0), phrase: 'Hey Mia', starter: true,
     };
     const detector = new WakeWordDetector(
       clf,

@@ -1,7 +1,7 @@
 /**
- * featureMap.ts — the map of the app, for Quill.
+ * featureMap.ts — the map of the app, for Mia.
  *
- * Quill is asked questions about the app itself ("where do I make
+ * Mia is asked questions about the app itself ("where do I make
  * flashcards?", "what is the timer for?"). It cannot know that on its own,
  * so the map is part of its instructions.
  *
@@ -13,12 +13,12 @@
 
 export const FEATURE_MAP_TEXT = [
   'Study: Dashboard, Study Plan, Notes, Study Group, People, Flashcards, Recall Notes, Timer, Grades, Citations, Leaderboard',
-  'Create: Quill, Lobby, Study Room, Quiz Battle, Duels',
+  'Create: Mia, Lobby, Study Room, Quiz Battle, Duels',
   'Account: Pricing, Settings',
 ].join('\n');
 
 /**
- * The instructions that let Quill answer questions about the app.
+ * The instructions that let Mia answer questions about the app.
  */
 export const APP_CONTEXT = `
 
@@ -29,7 +29,7 @@ the group it is in, and give the one step they need.
 ${FEATURE_MAP_TEXT}
 
 - The sidebar on the left has three groups: Study, Create and Account.
-- Quill is the study assistant. It can teach any topic, read the student's own
+- Mia is the study assistant. It can teach any topic, read the student's own
   notes and documents, answer questions about the app, and talk back out loud.
 - The Study Room is a private room with voice chat, a shared Pomodoro timer and
   shared files. The Lobby holds open rooms and the codes to join them.

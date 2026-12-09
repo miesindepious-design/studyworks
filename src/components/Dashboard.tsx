@@ -604,8 +604,8 @@ export default function Dashboard({
     if (aiReady) {
       items.push({
         id: 'ai',
-        title: 'Ask Quill',
-        sub: 'Quill is ready when you are',
+        title: 'Ask Mia',
+        sub: 'Mia is ready when you are',
         time: 'Now',
         view: 'tutor',
       });
@@ -1250,8 +1250,8 @@ export default function Dashboard({
             <button type="button" className="sw-alert info" onClick={() => setCurrentView('tutor')}>
               <span className="sw-alert-icon"><IconTarget size={16} /></span>
               <span className="sw-alert-body">
-                <span className="sw-alert-title">Quill has new suggestions</span>
-                <span className="sw-alert-sub">Quill is ready when you are</span>
+                <span className="sw-alert-title">Mia has new suggestions</span>
+                <span className="sw-alert-sub">Mia is ready when you are</span>
               </span>
               <span className="sw-alert-action">Explore </span>
             </button>

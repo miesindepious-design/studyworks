@@ -67,7 +67,7 @@ export interface CopilotTask {
 /** The one-click tasks offered in the Copilot's empty state. */
 export const COPILOT_TASKS: CopilotTask[] = [
   { id: 'new-note',      label: 'New note',       hint: 'Start writing',        group: 'Create' },
-  { id: 'ask-tutor',     label: 'Ask the tutor',  hint: 'Get an explanation',    group: 'Create' },
+  { id: 'ask-tutor',     label: 'Ask Mia',  hint: 'Get an explanation',    group: 'Create' },
   { id: 'start-review',  label: 'Review cards',   hint: 'Spaced repetition',     group: 'Study' },
   { id: 'start-timer',   label: 'Start a timer',  hint: 'Focus session',         group: 'Study' },
   { id: 'toggle-theme',  label: 'Switch theme',   hint: 'Light / dark',          group: 'Workspace' },
@@ -175,7 +175,7 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
     view: 'settings',
     keywords: ['student profile', 'school', 'grade', 'year', 'level', 'university', 'education'],
     aliases: ['profile', 'my level', 'class'],
-    summary: 'Settings → Student Profile stores your education level, class and department. Quill uses it to pitch explanations at the right level.',
+    summary: 'Settings → Student Profile stores your education level, class and department. Mia uses it to pitch explanations at the right level.',
     steps: [
       'Open Settings.',
       'Find the Student Profile card.',
@@ -618,16 +618,16 @@ export const COPILOT_ARTICLES: CopilotArticle[] = [
   // ── AI ────────────────────────────────────────────────────────────────────
   {
     id: 'ask-tutor',
-    title: 'How do I ask Quill a question?',
+    title: 'How do I ask Mia a question?',
     category: 'AI',
     view: 'tutor',
     action: 'ask-tutor',
     cta: 'Ask the tutor',
     keywords: ['tutor', 'ai tutor', 'ask a question', 'explain', 'help me understand', 'lesson'],
     aliases: ['teach me', 'explain this', 'ai help'],
-    summary: 'Quill explains any topic. You can ask for a lesson, ask for something simpler, go deeper, or turn it into a quiz — and save the answer as a note.',
+    summary: 'Mia explains any topic. You can ask for a lesson, ask for something simpler, go deeper, or turn it into a quiz — and save the answer as a note.',
     steps: [
-      'Open Quill from the sidebar.',
+      'Open Mia from the sidebar.',
       'Type your question.',
       'Use Lesson, Simpler, Deeper or Quiz to shape the answer, then save it as a note.',
     ],

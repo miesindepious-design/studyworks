@@ -1,16 +1,38 @@
 /**
- * TutorChat — Quill's full-screen agent workspace.
+ * TutorChat — Mia's full-screen workspace.
  * Documents attach through the composer; the Note maker keeps its own panel.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import {
-  IconBook, IconClose, IconFile, IconNotes, IconPlus,
+  IconBook, IconClose, IconFile, IconMic, IconNotes, IconPlus,
   IconSend, IconSparkles, IconSpinner,
 } from './icons';
 import { formatBytes, TUTOR_DOCUMENT_ACCEPT, type AttachedDoc } from './TutorDocuments';
 import { serverTutor } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
 import { speakText } from '../utils/speak';
+
+/** What tutor mode needs to know about this conversation. */
+export interface TutorContext {
+  /** What the student is working on, in their own words. */
+  topic: string | null;
+  history: { role: 'user' | 'assistant'; content: string }[];
+  documents: { name: string; text: string }[];
+}
+
+/**
+ * The handle tutor mode uses.
+ *
+ * Tutor mode runs from the microphone, which lives outside this page, but the
+ * conversation it has to reason about lives inside it. Rather than lift the
+ * whole conversation into App and re-render the page on every keystroke, the
+ * page publishes two functions: read the context, and append a turn that was
+ * answered out loud.
+ */
+export interface TutorApi {
+  context: () => TutorContext;
+  appendTurn: (said: string, reply: string) => void;
+}
 
 interface Props {
   tier: string;
@@ -22,8 +44,12 @@ interface Props {
   interruptSignal?: number;
   level?: string | null;
   addDocuments?: (docs: any[]) => void;
+  tutorApi?: MutableRefObject<TutorApi | null>;
+  /** Tutor mode is listening to the room. */
+  tutorMode?: boolean;
+  onTutorModeChange?: (on: boolean) => void;
 }
-interface Message { id: string; role: 'you' | 'quill'; text: string; }
+interface Message { id: string; role: 'you' | 'mia'; text: string; }
 
 /** Inline emphasis, rendered as React nodes rather than injected HTML. */
 function InlineText({ text }: { text: string }) {
@@ -35,11 +61,11 @@ function InlineText({ text }: { text: string }) {
 }
 
 /**
- * Quill answers in short Markdown. Show the formatting, not the punctuation.
+ * Mia answers in short Markdown. Show the formatting, not the punctuation.
  * This intentionally covers only what the tutor emits: headings, emphasis,
  * bullets and numbered steps. No HTML is ever injected into the page.
  */
-function QuillText({ text }: { text: string }) {
+function MiaText({ text }: { text: string }) {
   const lines = text.replace(/\r/g, '').split('\n');
   return (
     <div className="sw-chat-rich">
@@ -71,6 +97,7 @@ const MAX_DOCS = 10;
 export default function TutorChat({
   tier, aiUnlocked, addToast, setCurrentView,
   pendingQuestion, onPendingQuestionConsumed, interruptSignal, level, addDocuments,
+  tutorApi, tutorMode = false, onTutorModeChange,
 }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -82,11 +109,57 @@ export default function TutorChat({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<Message[]>([]);
   historyRef.current = messages;
+  const docsRef = useRef<AttachedDoc[]>([]);
+  docsRef.current = docs;
   // A stopped or replaced conversation must not accept a late response.
   const generationRef = useRef(0);
   const mountedRef = useRef(true);
   const unlocked = aiUnlocked ?? tier === 'pro';
   const hasConversation = messages.length > 0;
+
+  /**
+   * What tutor mode needs, read on demand rather than pushed on every
+   * keystroke. The refs make it current without re-registering the handle.
+   */
+  const topicRef = useRef<string | null>(null);
+  topicRef.current = (() => {
+    const last = [...messages].reverse().find(m => m.role === 'you');
+    if (last) return last.text.slice(0, 400);
+    const ready = docs.filter(d => d.status === 'ready').map(d => d.name);
+    return ready.length ? `working from ${ready.join(', ')}` : null;
+  })();
+
+  useEffect(() => {
+    if (!tutorApi) return;
+    tutorApi.current = {
+      context: () => ({
+        topic: topicRef.current,
+        history: historyRef.current
+          .filter(m => m.text.trim())
+          .map(m => ({
+            role: m.role === 'you' ? 'user' as const : 'assistant' as const,
+            content: m.text,
+          }))
+          .slice(-10),
+        documents: docsRef.current
+          .filter(d => d.status === 'ready' && d.text)
+          // Tutor mode sends this with every sentence it hears, so the
+          // material has to be an excerpt, not the whole file. The server
+          // caps it again; this stops the request from carrying 40 MB of PDF.
+          .slice(0, 2)
+          .map(d => ({ name: d.name, text: d.text.slice(0, 4_000) })),
+      }),
+      appendTurn: (said, reply) => {
+        const at = Date.now();
+        setMessages(prev => [
+          ...prev,
+          { id: `amb${at}u`, role: 'you', text: said },
+          { id: `amb${at}m`, role: 'mia', text: reply },
+        ]);
+      },
+    };
+    return () => { tutorApi.current = null; };
+  }, [tutorApi]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -113,7 +186,7 @@ export default function TutorChat({
 
   const openFilePicker = useCallback(() => {
     if (!unlocked) {
-      addToast('Connect your free Quill key in Settings to work with files.', 'info');
+      addToast('Connect your own AI key in Settings to work with files.', 'info');
       setCurrentView('settings');
       return;
     }
@@ -124,7 +197,7 @@ export default function TutorChat({
     const ask = text.trim();
     if (!ask || (busy && !replace)) return;
     if (!unlocked) {
-      addToast('Connect your free Quill key in Settings to use Quill.', 'info');
+      addToast('Connect your own AI key in Settings to talk to Mia.', 'info');
       setCurrentView('settings');
       return;
     }
@@ -149,13 +222,13 @@ export default function TutorChat({
         documents: context,
       });
       if (generation !== generationRef.current || !mountedRef.current) return;
-      setMessages(prev => [...prev, { id: `m${Date.now()}q`, role: 'quill', text: res.response }]);
+      setMessages(prev => [...prev, { id: `m${Date.now()}q`, role: 'mia', text: res.response }]);
       // Typed and spoken questions both get an audible reply. The shared
       // speaker uses the same natural voice as Copilot.
       speakText(res.response);
     } catch (err: any) {
       if (generation === generationRef.current && mountedRef.current) {
-        addToast(err?.message || 'Quill could not answer that.', 'error');
+        addToast(err?.message || 'Mia could not answer that.', 'error');
       }
     } finally {
       if (generation === generationRef.current && mountedRef.current) setBusy(false);
@@ -180,14 +253,14 @@ export default function TutorChat({
 
   const onFiles = useCallback(async (incoming: File[]) => {
     if (!unlocked) {
-      addToast('Connect your free Quill key in Settings to work with files.', 'info');
+      addToast('Connect your own AI key in Settings to work with files.', 'info');
       setCurrentView('settings');
       return;
     }
     if (!incoming.length) return;
     const room = Math.max(0, MAX_DOCS - docs.length);
     const files = incoming.slice(0, room);
-    if (files.length < incoming.length) addToast(`Quill can work with up to ${MAX_DOCS} files at once.`, 'info');
+    if (files.length < incoming.length) addToast(`Mia can work with up to ${MAX_DOCS} files at once.`, 'info');
     if (!files.length) return;
     const slots: AttachedDoc[] = files.map((file, i) => ({
       id: `d${Date.now()}_${i}`, name: file.name, size: file.size,
@@ -248,8 +321,8 @@ export default function TutorChat({
           ref={inputRef}
           className="sw-chat-input"
           rows={1}
-          aria-label="Message Quill"
-          placeholder={docs.length ? 'Ask Quill about your documents…' : 'Ask Quill anything…'}
+          aria-label="Message Mia"
+          placeholder={docs.length ? 'Ask Mia about your documents…' : 'Ask Mia anything…'}
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={e => {
@@ -308,9 +381,24 @@ export default function TutorChat({
       <div className="sw-chat-head">
         <div className="sw-chat-brand">
           <span className="sw-chat-mark"><IconSparkles size={16} /></span>
-          <div><h2 className="sw-chat-title">Quill</h2><span className="sw-chat-subtitle">Your study agent</span></div>
+          <div><h2 className="sw-chat-title">Mia</h2><span className="sw-chat-subtitle">Your study agent</span></div>
         </div>
         <div className="sw-chat-head-actions">
+          {/* Tutor mode is the page's own switch: this is where the student is
+              studying, so it is where "listen to me work" belongs. */}
+          {onTutorModeChange && (
+            <button
+              type="button"
+              className={`sw-chat-mode${tutorMode ? ' on' : ''}`}
+              onClick={() => onTutorModeChange(!tutorMode)}
+              aria-pressed={tutorMode}
+              title={tutorMode
+                ? 'Tutor mode is listening to the room — click to stop'
+                : 'Let Mia listen to the room and answer only what is about your subject'}
+            >
+              <IconMic size={14} /> {tutorMode ? 'Tutor mode on' : 'Tutor mode'}
+            </button>
+          )}
           {busy && (
             <button type="button" className="sw-chat-stop" onClick={cancelPending}>
               <span className="sw-chat-stop-square" /> Stop
@@ -341,18 +429,18 @@ export default function TutorChat({
                 <IconNotes size={14} /> Prepare for an exam
               </button>
             </div>
-            <p className="sw-chat-privacy">Files are read on your device and shared with Quill only when you ask.</p>
+            <p className="sw-chat-privacy">Files are read on your device and shared with Mia only when you ask.</p>
           </div>
         ) : (
           <div className="sw-chat-thread">
             {messages.map(m => (
               <div key={m.id} className={`sw-chat-msg ${m.role}`}>
-                {m.role === 'quill' && <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>}
-                <div className="sw-chat-bubble">{m.role === 'quill' ? <QuillText text={m.text} /> : m.text}</div>
+                {m.role === 'mia' && <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>}
+                <div className="sw-chat-bubble">{m.role === 'mia' ? <MiaText text={m.text} /> : m.text}</div>
               </div>
             ))}
             {busy && (
-              <div className="sw-chat-msg quill">
+              <div className="sw-chat-msg mia">
                 <span className="sw-chat-answer-mark"><IconSparkles size={14} /></span>
                 <div className="sw-chat-bubble sw-chat-thinking"><IconSpinner size={14} /> Thinking through it…</div>
               </div>
@@ -363,7 +451,7 @@ export default function TutorChat({
       {hasConversation && (
         <div className="sw-chat-dock">
           {composer}
-          <p className="sw-chat-hint">Say <strong>Hi Tutor</strong> to speak or interrupt · Shift + Enter for a new line</p>
+          <p className="sw-chat-hint">Say <strong>Mia</strong> to speak or interrupt · Shift + Enter for a new line</p>
         </div>
       )}
     </div>

@@ -188,7 +188,7 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
 // Only Gemini can listen today, so a key that is not Gemini is refused in
 // words the student can act on. The old code built a Google URL out of
 // whatever key it was given, and a non-Google key came back as a bare
-// "Quill 404" — which told nobody anything.
+// "Mia 404" — which told nobody anything.
 aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
   audio:    z.string().min(1),
   mimeType: z.string().optional(),
@@ -636,7 +636,7 @@ async function runTutorWithSearch(opts: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, generationConfig: buildGenerationConfig({ model, temperature, maxTokens, thinking }) }),
     });
-    if (!res.ok) throw new Error(`Quill ${res.status}`);
+    if (!res.ok) throw new Error(`Mia ${res.status}`);
     const data = await res.json();
     const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter(p => !p?.thought && typeof p?.text === 'string').map(p => p.text).join('');
@@ -680,7 +680,7 @@ async function runTutorWithSearch(opts: {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(`Quill ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
+      throw new Error(`Mia ${res.status}: ${(err as any)?.error?.message ?? res.statusText}`);
     }
 
     const data     = await res.json();
@@ -893,7 +893,7 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
   // Extend the system prompt with web-search instructions when Tavily is
   // configured. This way the model understands exactly when to call web_search
   // and how to cite results — it only reaches the model when the tool is live.
-  const systemInstructionBase = `${SYSTEM_BASE}\nYou are Quill, the study assistant in StudyWorks. ${modeInstructions[mode]}${studentContext}${APP_CONTEXT}\n${FORMAT_RULES}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
+  const systemInstructionBase = `${SYSTEM_BASE}\nYou are Mia, the study assistant in StudyWorks. ${modeInstructions[mode]}${studentContext}${APP_CONTEXT}\n${FORMAT_RULES}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
   const systemInstruction = process.env.TAVILY_API_KEY
     ? `${systemInstructionBase}${WEB_SEARCH_INSTRUCTION}`
     : systemInstructionBase;
@@ -991,6 +991,150 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
     return c.json({ error: (e as Error).message }, 502);
   }
 });
+
+// ── POST /api/ai/ambient — should Mia answer that? ───────────────────────────
+//
+// Tutor mode transcribes the room. Every sentence is a decision, and the
+// decision is the expensive part: a model that answers everything turns a
+// study session into a monologue, and a model that answers nothing is a
+// microphone with a subscription.
+//
+// Relevance and the reply are deliberately ONE call. Splitting them would
+// double the cost of every sentence the student says, and the classifier and
+// the answerer would disagree about what counts as on-topic. The reply comes
+// back null when the right thing to do is stay quiet, which is the common
+// case.
+const AmbientBody = z.object({
+  /** The sentence just heard, as transcribed. */
+  utterance: z.string().min(1).max(4000),
+  /** What the student is studying, as far as the app knows. */
+  topic: z.string().max(2000).optional().nullable(),
+  /** The last few turns, so she does not repeat herself. */
+  history: z.array(z.object({
+    role: z.enum(['user', 'assistant']),
+    content: z.string(),
+  })).max(12).default([]),
+  educationLevel: z.string().optional().nullable(),
+  documents: z.array(z.object({
+    name: z.string(),
+    text: z.string(),
+  })).max(4).default([]),
+  documentBrief: z.string().optional().nullable(),
+});
+
+aiRouter.post('/ambient', requireAI, zValidator('json', AmbientBody), async c => {
+  const user = c.get('user');
+  const { utterance, topic, history, educationLevel, documents, documentBrief } = c.req.valid('json');
+
+  let cfg;
+  try { cfg = await loadAIConfig(user.id); }
+  catch (e) { return c.json({ error: (e as Error).message }, 400); }
+
+  const profileBits = studentProfileBits(user);
+  const audience = profileBits.length > 0
+    ? profileBits.join(', ')
+    : (educationLevel ?? user.educationLevel ?? 'college level');
+
+  // The material matters more here than anywhere else: "what does this mean"
+  // is unanswerable without knowing what "this" is.
+  let material = '';
+  if (documents.length > 0) {
+    const budget = 8000;
+    let used = 0;
+    const parts: string[] = [];
+    for (const doc of documents) {
+      if (used >= budget) break;
+      const slice = doc.text.slice(0, budget - used);
+      used += slice.length;
+      parts.push(`--- ${doc.name} ---\n${slice}`);
+    }
+    material = `\n\nMaterial they are working from:\n${parts.join('\n\n')}`;
+    if (documentBrief) material += `\n\nBriefing:\n${documentBrief.slice(0, 2000)}`;
+  }
+
+  const system = `You are Mia, sitting in the room while a ${audience} student studies. You hear one sentence at a time, as a transcript, and you decide whether to speak.
+
+${topic ? `They are studying: ${topic}` : 'They have not said what they are studying yet.'}${material}
+
+Decide, for THIS sentence only, whether it is worth answering.
+
+STAY QUIET — and this is the normal case — when the sentence is:
+- conversation with somebody else in the room, or on the phone
+- unrelated to the subject: food, plans, football, how tired they are, what is on the screen
+- a filler, a back-channel, a sigh, or half a thought: "mm", "yeah", "okay so", "wait", "hold on"
+- the student repeating something you have already answered
+- a correct statement of fact that needs no reply
+- addressed to nobody in particular and containing no question and no mistake
+
+ANSWER when the sentence:
+- asks something about the subject
+- gets something about the subject wrong
+- says they do not understand, or asks for an example or a simpler version
+- addresses you by name ("Mia, ...")
+- asks you to check their work
+
+When you answer:
+- Speak, do not write. One to three sentences, in the voice of a tutor sitting next to them.
+- No headings, no bullet lists, no markdown, no diagrams, no LaTeX. Say formulas in words: "x squared", "a over b".
+- Answer what was actually said. A small question gets a small answer.
+- Build on the conversation so far. Never repeat a point you have already made — if you have nothing new, stay quiet.
+- If they are wrong, say the right thing in one line, then why, in one line.
+- Never mention that you are an AI, never mention the transcript, never say "I heard" or "you said".
+
+Return JSON only, with this exact shape:
+{"relevant": true, "reply": "what to say out loud"}
+or
+{"relevant": false, "reply": null}`;
+
+  const messages = [
+    { role: 'system', content: system },
+    ...history.map(m => ({ role: m.role, content: m.content })),
+    { role: 'user', content: utterance },
+  ];
+
+  try {
+    const raw = await callProvider({
+      provider: cfg.provider, model: cfg.model, apiKey: cfg.apiKey,
+      messages,
+      temperature: 0.4, maxTokens: 400, jsonMode: true, thinking: 'low',
+    });
+
+    const parsed = parseAmbient(raw);
+    return c.json(parsed);
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
+/**
+ * Normalise the ambient JSON.
+ *
+ * The model is asked for two fields and occasionally returns a bare string, a
+ * fenced block, or `"reply": "null"`. Anything unreadable is treated as
+ * "stay quiet": a missing answer is a missed sentence, while a fabricated one
+ * is Mia talking over a student who said nothing to her.
+ */
+function parseAmbient(raw: string): { relevant: boolean; reply: string | null } {
+  let obj: any = null;
+  try {
+    const trimmed = raw.trim();
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    obj = JSON.parse(fenced ? fenced[1].trim() : trimmed);
+  } catch {
+    try {
+      const match = raw.match(/\{[\s\S]*\}/);
+      obj = match ? JSON.parse(match[0]) : null;
+    } catch {
+      obj = null;
+    }
+  }
+  if (!obj || typeof obj !== 'object') return { relevant: false, reply: null };
+
+  const text = typeof obj.reply === 'string' ? obj.reply.trim() : '';
+  const silent = !text || text === 'null' || text.toLowerCase() === 'none';
+  if (silent) return { relevant: false, reply: null };
+  return { relevant: obj.relevant === undefined ? true : Boolean(obj.relevant), reply: text };
+}
 
 // ── POST /api/ai/document/analyze — turn an uploaded file into study material ──
 // The browser extracts the text (PDF/DOCX/PPTX/OCR); the server asks the

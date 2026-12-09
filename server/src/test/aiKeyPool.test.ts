@@ -188,7 +188,7 @@ describe('callProvider — key pool failover', () => {
       await expect(callProvider({
         provider: 'gemini', model: 'm', apiKey: 'key-a',
         messages: [{ role: 'user', content: 'hello' }],
-      })).rejects.toThrow(/Quill 400/);
+      })).rejects.toThrow(/Mia 400/);
       expect(gemini.calls).toEqual(['key-a']);
     } finally {
       gemini.restore();
@@ -207,7 +207,7 @@ describe('callProvider — key pool failover', () => {
       await expect(callProvider({
         provider: 'gemini', model: 'm', apiKey: 'key-a',
         messages: [{ role: 'user', content: 'hello' }],
-      })).rejects.toThrow(/Quill 503/);
+      })).rejects.toThrow(/Mia 503/);
       expect(gemini.calls).toEqual(['key-a', 'key-b']);
     } finally {
       gemini.restore();
@@ -222,7 +222,7 @@ describe('callProvider — key pool failover', () => {
       await expect(callProvider({
         provider: 'gemini', model: 'm', apiKey: 'user-key',
         messages: [{ role: 'user', content: 'hello' }],
-      })).rejects.toThrow(/Quill 503/);
+      })).rejects.toThrow(/Mia 503/);
       expect(gemini.calls).toEqual(['user-key']);
     } finally {
       gemini.restore();
@@ -260,7 +260,7 @@ describe('callProvider — key pool failover', () => {
       await expect(callProvider({
         provider: 'gemini', model: 'm', apiKey: 'user-key',
         messages: [{ role: 'user', content: 'hello' }],
-      })).rejects.toThrow(/Quill 429/);
+      })).rejects.toThrow(/Mia 429/);
       expect(gemini.calls).toEqual(['user-key']);
     } finally {
       gemini.restore();

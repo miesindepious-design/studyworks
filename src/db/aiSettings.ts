@@ -8,7 +8,7 @@
  *   ai-enabled   — '1' when enabled
  *
  * There is one provider. The student never sees which one it is, and the
- * app never names it to them: the assistant is Quill, and Quill is Quill.
+ * app never names it to them: the assistant is Mia, and Mia is Mia.
  */
 
 import { settingsDB } from './helpers';
@@ -18,7 +18,7 @@ export type AIProvider = 'gemini';
 export const PROVIDERS: { id: AIProvider; label: string; getKeyUrl: string; free: string }[] = [
   {
     id:        'gemini',
-    label:     'Quill AI',
+    label:     'Mia AI',
     getKeyUrl: 'https://aistudio.google.com/app/apikey',
     free:      'Free tier · rate limits are per project',
   },
@@ -26,10 +26,10 @@ export const PROVIDERS: { id: AIProvider; label: string; getKeyUrl: string; free
 
 export const MODELS_BY_PROVIDER: Record<AIProvider, { id: string; label: string }[]> = {
   gemini: [
-    { id: 'gemini-4-hydrogen', label: 'Quill Fast (free tier)' },
-    { id: 'gemini-2.5-flash',   label: 'Quill Balanced'        },
-    { id: 'gemini-2.5-pro',     label: 'Quill Best'            },
-    { id: 'gemini-2.0-flash',   label: 'Quill Light'           },
+    { id: 'gemini-4-hydrogen', label: 'Mia Fast (free tier)' },
+    { id: 'gemini-2.5-flash',   label: 'Mia Balanced'        },
+    { id: 'gemini-2.5-pro',     label: 'Mia Best'            },
+    { id: 'gemini-2.0-flash',   label: 'Mia Light'           },
   ],
 };
 

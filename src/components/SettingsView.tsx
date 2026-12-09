@@ -505,7 +505,7 @@ export default function SettingsView({
                 </div>
 
                 <p className="card-note">
-                  Quill, the flashcard generator and Quiz Battle all read this, so lessons
+                  Mia, the flashcard generator and Quiz Battle all read this, so lessons
                   match your exact class or year instead of guessing.
                 </p>
 
@@ -1360,7 +1360,7 @@ export default function SettingsView({
 
                   {/* AI Tutor level — read-only pointer to the Student Profile card. */}
                   <div className="sw-mini">
-                    <div className="sw-mini-title"><IconCap size={15} />Quill level</div>
+                    <div className="sw-mini-title"><IconCap size={15} />Mia level</div>
                     <div className="sw-mini-body" style={{ marginTop: 6 }}>
                       Lessons are pitched at <strong style={{ color: 'var(--text-2)' }}>{levelLabel}</strong>
                       {profile.schoolStage ? ` · ${profileSummary}` : ''}.
@@ -1501,7 +1501,7 @@ export default function SettingsView({
                 {aiConfig.provider === 'gemini' && (
                   <div className="sw-mini" style={{ marginTop: '1rem' }}>
                     <div className="sw-mini-body">
-                     <IconStar size={15} /> <strong>Quill free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
+                     <IconStar size={15} /> <strong>Mia free tier:</strong> 15 requests/min · 1 million tokens/day · no credit card required.
                       Perfect for all StudyWorks features at zero cost.
                       <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ marginLeft: '0.375rem', color: 'var(--sw-accent)' }}>Get your free key →</a>
                     </div>

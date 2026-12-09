@@ -51,7 +51,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
     icon: IconSparkles,
     chips: [
       { icon: IconNotes, label: 'Your notes' },
-      { icon: IconTutor, label: 'Quill' },
+      { icon: IconTutor, label: 'Mia' },
       { icon: IconStudyRoom, label: 'Study with others' },
     ],
   },
@@ -86,7 +86,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
     id: 'notes',
     title: 'Notes',
     body:
-      'Your knowledge base. Write notes, file them by subject, and let Quill and the quiz builder read them.',
+      'Your knowledge base. Write notes, file them by subject, and let Mia and the quiz builder read them.',
     icon: IconNotes,
     chips: [
       { icon: IconFolder, label: 'Subjects' },
@@ -154,7 +154,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
   },
   {
     id: 'tutor',
-    title: 'Quill',
+    title: 'Mia',
     body:
       'Ask anything and get an answer that teaches rather than tells. It knows your year and subject, it reads your own notes, and it can talk back to you.',
     icon: IconTutor,
@@ -179,7 +179,7 @@ export const WELCOME_STEPS: WelcomeStep[] = [
       { icon: IconTarget, label: 'Word, PDF or slides' },
     ],
     view: 'noteMaker',
-    where: 'The Note maker is in the sidebar under Create, next to Quill',
+    where: 'The Note maker is in the sidebar under Create, next to Mia',
   },
   {
     id: 'studyroom',

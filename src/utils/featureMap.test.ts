@@ -1,10 +1,10 @@
 /**
- * The feature map — where everything is, and what Quill is called.
+ * The feature map — where everything is, and what Mia is called.
  *
  * Two rules this file pins down:
  *   1. "Where is X?" is answered from the map, instantly and exactly. It
  *      must not be sent to a model, and it must not guess.
- *   2. The assistant is Quill. The app must never name the model or the
+ *   2. The assistant is Mia. The app must never name the model or the
  *      vendor behind it.
  */
 import { describe, it, expect } from 'vitest';
@@ -53,7 +53,7 @@ describe('the feature map', () => {
     expect(findFeature('where do I find my grades')?.label).toBe('Grades');
     expect(findFeature('how do I open the leaderboard')?.label).toBe('Leaderboard');
     expect(findFeature('where is voice chat')?.label).toBe('Study Room');
-    expect(findFeature('where is the AI tutor')?.label).toBe('Quill');
+    expect(findFeature('where is the AI tutor')?.label).toBe('Mia');
   });
 
   it('does not guess when the question is about nothing in the app', () => {
@@ -76,17 +76,17 @@ describe('the feature map', () => {
 });
 
 describe('the name', () => {
-  it('is Quill, and the vendor is never named', () => {
+  it('is Mia, and the vendor is never named', () => {
     // The provider is an implementation detail. Nothing the student sees
     // may carry the name of the company or the model behind it.
     for (const p of PROVIDERS) {
       expect(p.label).not.toMatch(/gemini|google|openai|anthropic|gpt|claude/i);
-      expect(p.label).toMatch(/quill/i);
+      expect(p.label).toMatch(/mia/i);
     }
     for (const models of Object.values(MODELS_BY_PROVIDER)) {
       for (const m of models) {
         expect(m.label).not.toMatch(/gemini|google|openai|gpt|claude/i);
-        expect(m.label).toMatch(/quill/i);
+        expect(m.label).toMatch(/mia/i);
       }
     }
   });

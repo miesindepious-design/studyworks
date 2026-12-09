@@ -121,15 +121,11 @@ describe('before the voice list has loaded', () => {
 });
 
 describe('personalGreeting', () => {
-  it('greets the student by their first name and identifies the tutor', () => {
-    expect(personalGreeting('pious favour', 'tutor')).toBe('Hi pious. Quill here. How can I help you?');
-  });
-
-  it('greets the student by their first name and identifies Copilot', () => {
-    expect(personalGreeting('pious favour', 'assistant')).toBe('Hi pious. Copilot here. How can I help you?');
+  it('greets the student by their first name and names her', () => {
+    expect(personalGreeting('pious favour')).toBe('Hi pious. Mia here. How can I help you?');
   });
 
   it('still sounds natural when the account has no name', () => {
-    expect(personalGreeting('', 'assistant')).toBe('Hi there. Copilot here. How can I help you?');
+    expect(personalGreeting('')).toBe('Hi there. Mia here. How can I help you?');
   });
 });

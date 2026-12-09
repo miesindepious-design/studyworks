@@ -55,14 +55,6 @@ const SILENT: WakeScore = { phrase: 0, voice: 0, db: -120, fired: false };
 export interface WakeDetectorOptions {
   /** Where `wake/` and `ort/` live. Defaults to the app root. */
   basePath?: string;
-  /**
-   * Which phrase's classifier to load, as a folder under `wake/`.
-   *
-   * Empty is the default phrase — "Hey Quill" for Copilot. "tutor" is the
-   * second model, so the Tutor page can hear its own wake word on the device
-   * instead of transcribing every three seconds hoping to read it.
-   */
-  model?: string;
   /** Override the phrase threshold from classifier.json. */
   th1?: number;
   /** Override the speaker threshold from classifier.json. */
@@ -72,9 +64,8 @@ export interface WakeDetectorOptions {
   /**
    * Measure loudness only, and never run the phrase model.
    *
-   * The Tutor page has no acoustic model to run — "Hi Tutor" only exists as
-   * words — but it still needs to know whether the room is quiet, so that it
-   * can stop paying for silent recordings.
+   * Tutor mode needs to know whether the room is quiet, and a build with no
+   * model at all still wants the meter — neither should pay for a phrase pass.
    */
   gateOnly?: boolean;
 }
@@ -374,11 +365,10 @@ export async function createWakeDetector(options: WakeDetectorOptions = {}): Pro
   const base = options.basePath ?? (import.meta.env.BASE_URL || '/');
   const root = base.endsWith('/') ? base : `${base}/`;
 
-  // One folder per phrase, each holding only its classifier.json. The two
-  // ONNX models below are generic feature extractors and are shared: a phrase
-  // is a 30 KB head, not another network.
-  const dir = options.model ? `wake/${options.model}/` : 'wake/';
-  const response = await fetch(`${root}${dir}classifier.json`);
+  // The phrase is a ~30 KB head on top of two generic feature extractors. The
+  // ONNX files below are shared by every phrase and never change; only the
+  // classifier does.
+  const response = await fetch(`${root}wake/classifier.json`);
   if (!response.ok) throw new Error(`wake model missing (${response.status})`);
   const classifier = (await response.json()) as WakeClassifier;
 

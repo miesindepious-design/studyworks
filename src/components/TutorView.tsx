@@ -632,7 +632,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
     const effectiveTopic = payloadTopic || topic.trim();
     if (!effectiveTopic) { addToast('Enter a topic first.', 'info'); return; }
     if (!unlocked) {
-      addToast('Connect your free Quill key in Settings to use Quill.', 'info');
+      addToast('Connect your own AI key in Settings to talk to Mia.', 'info');
       setCurrentView('settings');
       return;
     }
@@ -1014,7 +1014,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
         .slice(0, 400);
 
       const content = [
-        `${model.title} — prepared by Quill on ${model.generatedAt.toLocaleDateString()}.`,
+        `${model.title} — prepared by Mia on ${model.generatedAt.toLocaleDateString()}.`,
         summary,
         `The full lesson is in the attached ${formatLabel(format)} document (${built.fileName}).`,
       ].filter(Boolean).join('\n\n');

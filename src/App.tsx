@@ -13,11 +13,10 @@ import PricingView from './components/PricingView';
 import Toast from './components/Toast';
 import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
-import QuillVoiceButton from './components/QuillVoiceButton';
-import TutorChat from './components/TutorChat';
+import MiaVoiceButton from './components/MiaVoiceButton';
+import TutorChat, { type TutorApi } from './components/TutorChat';
 import { parseCommand } from './utils/appCommands';
 import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
-import type { WakeTarget } from './hooks/useQuillVoice';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
 import LoadingScreen from './components/LoadingScreen';
@@ -51,7 +50,7 @@ import { getAccent, accentCssVars, accentGlow } from './config/accents';
 import Achievements from './components/Achievements';
 import AdminDashboard from './components/AdminDashboard';
 import { NAV_ITEMS, PAGE_TITLES, type View } from './config/nav';
-import { fetchStudentProfile } from './api/ai';
+import { fetchStudentProfile, askAmbient } from './api/ai';
 import { describeProfile } from './config/studentProfile';
 import { IconBell, IconCloud, IconComponent, IconDownload, IconKeyboard, IconLogout, IconMonitor, IconMoon, IconNotes, IconSpinner, IconSun, IconTarget, IconUpload } from './components/icons';
 import { ProgressionProvider } from './game/ProgressionContext';
@@ -175,10 +174,30 @@ export default function App() {
   const [tourOpen, setTourOpen] = useState(false);
   const [tourHighlight, setTourHighlight] = useState<View | undefined>(undefined);
   const [accountTourPending, setAccountTourPending] = useState(false);
-  // A question the student spoke. It is handed to Quill when the tutor opens.
+  // A question the student spoke. It is handed to Mia when the tutor opens.
   const [pendingVoiceQuestion, setPendingVoiceQuestion] = useState<string | null>(null);
-  // Bumped when the student interrupts the tutor with "Quill" or "Hi Tutor".
+  // Bumped when the student interrupts her by saying her name.
   const [tutorInterrupt, setTutorInterrupt] = useState(0);
+  /**
+   * Tutor mode: she transcribes the room and answers what deserves it.
+   *
+   * Deliberately not persisted. An app that starts transcribing the room the
+   * moment it opens, because of a switch somebody flipped last week, is a
+   * microphone in a shared flat — so it is off on every launch and has to be
+   * asked for.
+   */
+  const [tutorMode, setTutorMode] = useState(false);
+  /**
+   * The tutor page's conversation, reachable from here.
+   *
+   * Tutor mode needs the subject and the last few turns to decide whether a
+   * sentence is worth answering, and that conversation lives inside
+   * TutorChat. The page registers a small handle on mount; off the page it is
+   * null and she answers with no topic in hand.
+   */
+  const tutorApiRef = useRef<TutorApi | null>(null);
+  /** Turns answered in tutor mode, so she does not repeat herself. */
+  const ambientHistoryRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
@@ -819,20 +838,15 @@ export default function App() {
   /**
    * What the student said.
    *
-   * The voice has the same knowledge the Copilot panel has, so it can do
-   * what the panel can do: open a page, run a task, or say where
-   * something lives. Anything else is a question for Quill.
+   * Mia has the same knowledge the assistant panel has, so she can do what the
+   * panel can do: open a page, run a task, or say where something lives.
+   * Anything else is a question for the tutor — and that is the whole of
+   * "she switches to tutor mode": there is no mode to select, the request
+   * decides what she is.
    */
-  const handleVoiceCommand = useCallback((text: string, target: WakeTarget) => {
+  const handleVoiceCommand = useCallback((text: string) => {
     const q = text.trim();
     if (!q) return;
-
-    // The tutor only answers on its own page. Copilot handles the rest.
-    if (target === 'tutor') {
-      if (currentView !== 'tutor') return;
-      setPendingVoiceQuestion(q);
-      return;
-    }
 
     const command = parseCommand(q);
 
@@ -853,24 +867,69 @@ export default function App() {
         speakText(command.say);
         break;
       case 'ask':
-        // General study questions still go to Quill, but only after the
-        // Tutor page is open.
+        // A study question opens the tutor with the question already in hand.
         setPendingVoiceQuestion(command.text);
         navigateTo('tutor');
         break;
     }
-  }, [addToast, currentView, handleCopilotAction, navigateTo]);
+  }, [addToast, handleCopilotAction, navigateTo]);
 
-  /** A wake word on its own gets a personal answer; a same-breath command
-   * goes straight to the request so two replies do not overlap. */
-  const handleVoiceWake = useCallback((target: WakeTarget, hasCommand: boolean) => {
-    if (target === 'tutor' && currentView !== 'tutor') return;
+  /** Her name on its own gets a personal answer; a same-breath request goes
+   * straight to the work so two replies do not overlap. */
+  const handleVoiceWake = useCallback((hasCommand: boolean) => {
     if (hasCommand) return;
-    if (target === 'assistant') setCopilotOpen(true);
-    const greeting = personalGreeting(userName, target);
+    // A bare name is a deliberate address, so show the surface she answers on.
+    // In tutor mode she is already listening, and a panel opening by itself
+    // would fight the page the student is working on.
+    if (!tutorMode) setCopilotOpen(true);
+    const greeting = personalGreeting(userName);
     addToast(greeting, 'info');
     speakText(greeting);
-  }, [addToast, currentView, userName]);
+  }, [addToast, tutorMode, userName]);
+
+  /**
+   * Tutor mode heard a sentence.
+   *
+   * One request decides both whether it is worth answering and what to say.
+   * The conversation is part of that decision: "what about the second one" is
+   * unanswerable without it.
+   */
+  const handleUtterance = useCallback(async (utterance: string): Promise<string | null> => {
+    // Listening is free; answering is not. A student without AI access hears
+    // nothing rather than a stream of failed requests.
+    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
+
+    const context = tutorApiRef.current?.context();
+    const history = context?.history?.length
+      ? context.history.slice(-8)
+      : ambientHistoryRef.current.slice(-8);
+
+    try {
+      const res = await askAmbient({
+        utterance,
+        topic: context?.topic ?? null,
+        history,
+        documents: context?.documents ?? [],
+      });
+      const reply = res.reply?.trim() || null;
+      if (!reply) return null;
+
+      ambientHistoryRef.current = [
+        ...ambientHistoryRef.current,
+        { role: 'user' as const, content: utterance },
+        { role: 'assistant' as const, content: reply },
+      ].slice(-12);
+
+      // Show it in the tutor thread when that page is open, so a spoken
+      // answer is not lost the moment it stops being said.
+      tutorApiRef.current?.appendTurn(utterance, reply);
+      return reply;
+    } catch (err: any) {
+      // One sentence that could not be answered must not stop the listening.
+      console.warn('[tutor mode] could not answer:', err);
+      return null;
+    }
+  }, [tier, ai.hasOwnKey]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
@@ -1137,6 +1196,9 @@ export default function App() {
               pendingQuestion={pendingVoiceQuestion}
               onPendingQuestionConsumed={() => setPendingVoiceQuestion(null)}
               interruptSignal={tutorInterrupt}
+              tutorApi={tutorApiRef}
+              tutorMode={tutorMode}
+              onTutorModeChange={setTutorMode}
               addDocuments={(docs) => {
                 db.setDocuments([...docs, ...db.documents]);
               }}
@@ -1263,14 +1325,15 @@ export default function App() {
         </div>
       </AppShell>
 
-      {/* Quill is page-scoped: Copilot elsewhere, the tutor on its own page. */}
-      <QuillVoiceButton
-        tutorActive={currentView === 'tutor'}
+      {/* One assistant, one name, wherever the student happens to be. */}
+      <MiaVoiceButton
+        tutorMode={tutorMode}
+        onTutorModeChange={setTutorMode}
         onCommand={handleVoiceCommand}
         onWake={handleVoiceWake}
+        onUtterance={handleUtterance}
         onInterrupt={() => {
-          // Any wake word immediately cuts off either assistant's speech, so
-          // Copilot and the tutor never speak over each other.
+          // Her name immediately cuts off whatever she is saying.
           stopSpeaking();
           if (currentView === 'tutor') setTutorInterrupt(c => c + 1);
         }}

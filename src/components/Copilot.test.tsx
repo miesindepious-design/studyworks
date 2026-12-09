@@ -187,6 +187,6 @@ describe('Copilot — component', () => {
     const html = renderCopilot(true);
     expect(html).toContain('sw-copilot-search');
     expect(html).toContain('Where do I find');
-    expect(html).toContain('Close Copilot');
+    expect(html).toContain('Close Mia');
   });
 });

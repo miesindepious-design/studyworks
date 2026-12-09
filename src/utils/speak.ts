@@ -1,18 +1,17 @@
 /**
- * Shared speech output for the tutor and Copilot.
+ * Shared speech output for Mia.
  *
- * Every assistant uses the same natural, female-preferred voice and speaks in
- * sentence-sized chunks. Starting a new reply interrupts the previous one so
- * the app never talks over the student's latest request.
+ * One assistant, one voice: the tutor, the app guide and tutor mode all speak
+ * with the same natural, female-preferred voice and in sentence-sized chunks.
+ * Starting a new reply interrupts the previous one so she never talks over the
+ * student's latest request.
  */
 import { pickBestVoice, splitForSpeech, stripEmoji } from './speech';
-import type { WakeTarget } from '../hooks/useQuillVoice';
 
 /** A short, personal spoken acknowledgement for a wake word. */
-export function personalGreeting(userName: string, target: WakeTarget): string {
+export function personalGreeting(userName: string): string {
   const firstName = userName.trim().split(/\s+/)[0] || 'there';
-  const assistant = target === 'tutor' ? 'Quill' : 'Copilot';
-  return `Hi ${firstName}. ${assistant} here. How can I help you?`;
+  return `Hi ${firstName}. Mia here. How can I help you?`;
 }
 
 /**

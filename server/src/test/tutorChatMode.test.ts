@@ -1,7 +1,7 @@
 /**
  * The tutor's conversation mode.
  *
- * Quill talks to the student now, so the request schema has to accept the
+ * Mia talks to the student now, so the request schema has to accept the
  * mode the conversation panel sends. A rejected mode means the student
  * speaks into the tutor and nothing comes back.
  */

@@ -6,7 +6,7 @@
  * AI Studio API key step by step, validates the key with one tiny provider
  * call, and saves it encrypted on the server.
  *
- * Why a key? Quill, summaries, flashcards, practice questions and Smart Q&A
+ * Why a key? Mia, summaries, flashcards, practice questions and Smart Q&A
  * all need one. With the student's own key, calls bill to their own free
  * quota instead of a shared backend key — so AI features are unlocked on any
  * plan (BYOK: bring your own key).
@@ -82,7 +82,7 @@ export default function AIKeySetup({ onSaved, onSkip, hideSkip }: AIKeySetupProp
     <div className="sw-aikey">
       {/* Why */}
       <p className="sw-aikey-why">
-        Use <strong>Quill</strong>, note <strong>summaries</strong>,{' '}
+        Use <strong>Mia</strong>, note <strong>summaries</strong>,{' '}
         <strong>flashcards</strong>, <strong>practice questions</strong> and{' '}
         <strong>Smart Q&A</strong> with your own free AI Studio key —
         no credit card, and it works on every plan.

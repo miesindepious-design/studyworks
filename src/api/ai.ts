@@ -270,6 +270,43 @@ export async function serverTutor(body: TutorRequest): Promise<TutorResponse> {
   return res;
 }
 
+// ── Tutor mode: should Mia answer that sentence? ─────────────────────────────
+
+export interface AmbientRequest {
+  /** The sentence just heard, as transcribed. */
+  utterance: string;
+  /** What the student is studying, as far as the app knows. */
+  topic?: string | null;
+  history?: { role: 'user' | 'assistant'; content: string }[];
+  educationLevel?: string | null;
+  documents?: { name: string; text: string }[];
+  documentBrief?: string | null;
+}
+
+export interface AmbientResponse {
+  relevant: boolean;
+  /** What to say out loud, or null to stay quiet. */
+  reply: string | null;
+}
+
+/**
+ * Ask Mia whether a sentence heard in the room deserves an answer.
+ *
+ * Relevance and the reply are one request on purpose: two calls per sentence
+ * would double the cost of listening, and the two would disagree about what
+ * counts as on-topic.
+ */
+export async function askAmbient(body: AmbientRequest): Promise<AmbientResponse> {
+  return apiPost<AmbientResponse>('/api/ai/ambient', {
+    utterance: body.utterance,
+    topic: body.topic ?? null,
+    history: body.history ?? [],
+    educationLevel: body.educationLevel ?? null,
+    documents: body.documents ?? [],
+    documentBrief: body.documentBrief ?? null,
+  });
+}
+
 // ── Document analysis ────────────────────────────────────────────────────────
 
 export interface DocumentOutlineItem {
@@ -368,7 +405,7 @@ export async function saveFullStudentProfile(profile: StudentProfile & { educati
  * Transcribe a recording, for the browsers that cannot hear on their own.
  *
  * The audio goes to the server, which sends it to the model and returns the
- * words. Used by the Quill microphone in the desktop app.
+ * words. Used by the Mia microphone in the desktop app.
  *
  * This goes through apiPost like every other AI call. It used to fetch a
  * relative path directly, which was two bugs in one: the desktop app has no

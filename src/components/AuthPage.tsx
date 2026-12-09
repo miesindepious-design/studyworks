@@ -239,13 +239,13 @@ export default function AuthPage({ onAuth, desktopAuthError, resetToken }: AuthP
           </h2>
           <p className="auth-brand-sub">
             Flashcards with spaced repetition, study rooms with voice chat,
-            and Quill set to your class level.
+            and Mia set to your class level.
           </p>
 
           <ul className="auth-brand-list">
             <li><span className="auth-brand-bullet"><IconNotes size={15} /></span> Rich notes with AI summaries &amp; PDF attachments</li>
             <li><span className="auth-brand-bullet"><IconBulb size={15} /></span> Flashcards with spaced repetition (SM-2)</li>
-            <li><span className="auth-brand-bullet"><IconCap size={15} /></span> Quill pitched to your exact class or year</li>
+            <li><span className="auth-brand-bullet"><IconCap size={15} /></span> Mia pitched to your exact class or year</li>
             <li><span className="auth-brand-bullet"><IconVideo size={15} /></span> Study rooms with free peer-to-peer voice chat</li>
           </ul>
 

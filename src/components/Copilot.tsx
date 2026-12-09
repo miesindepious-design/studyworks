@@ -93,8 +93,8 @@ export default function Copilot({
         type="button"
         className="sw-copilot-fab"
         onClick={open ? onClose : onOpen}
-        aria-label={open ? 'Close the StudyWorks Copilot' : 'Open the StudyWorks Copilot'}
-        title="Ask the Copilot"
+        aria-label={open ? 'Close Mia' : 'Open Mia'}
+        title="Ask Mia"
       >
         <span className="sw-copilot-fab-ring" aria-hidden="true" />
         <span className="sw-copilot-fab-label">Ask</span>
@@ -106,16 +106,16 @@ export default function Copilot({
           <section
             className="sw-copilot-panel"
             role="dialog"
-            aria-label="StudyWorks Copilot"
+            aria-label="Mia"
             onMouseDown={e => e.stopPropagation()}
           >
             <header className="sw-copilot-head">
               <span className="sw-copilot-mark"><IconSparkles size={15} /></span>
               <div className="sw-copilot-head-text">
-                <p className="sw-copilot-title">Copilot</p>
+                <p className="sw-copilot-title">Mia</p>
                 <p className="sw-copilot-sub">Find a feature, or get a task done</p>
               </div>
-              <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Copilot" title="Close Copilot">
+              <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Mia" title="Close Mia">
                 <IconClose size={16} />
               </button>
             </header>
@@ -178,7 +178,7 @@ export default function Copilot({
                   <p className="sw-copilot-empty-title">No match for “{query.trim()}”</p>
                   <p className="sw-copilot-empty-body">
                     Try a simpler word — “timer”, “backup”, “notifications”, “support” — or
-                    browse everything the Copilot knows about.
+                    browse everything Mia knows about.
                   </p>
                   <button
                     type="button"

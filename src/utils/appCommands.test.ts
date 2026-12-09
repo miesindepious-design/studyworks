@@ -4,7 +4,7 @@
  * The rule this file pins down: a spoken command must do the thing it says.
  * "Open the notes" opens the notes. "Start a study room" opens the study
  * room. "Where are my flashcards" says where they are and moves nothing.
- * Anything the app does not recognise is a question for Quill, not a
+ * Anything the app does not recognise is a question for Mia, not a
  * guess.
  */
 import { describe, it, expect } from 'vitest';

@@ -216,7 +216,7 @@ export default function RoomFilesPanel({
       </div>
 
       <p className="text-xs text-muted" style={{ margin: '0.5rem 0 0.75rem' }}>
-        {hint ?? 'Drop in the material your group is studying — everyone here can read it, quiz each other on it, or hand it to Quill.'}
+        {hint ?? 'Drop in the material your group is studying — everyone here can read it, quiz each other on it, or hand it to Mia.'}
       </p>
 
       <input

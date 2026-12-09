@@ -4,7 +4,7 @@
  * Two jobs:
  *   1. Answer "where is the study room?" without asking the model — the
  *      answer is known exactly, so it is instant, free, and always right.
- *   2. Give Quill the map of the app, so when a student asks anything about
+ *   2. Give Mia the map of the app, so when a student asks anything about
  *      the app ("how do I make flashcards in here?"), the answer can point
  *      at the real thing.
  */
@@ -32,7 +32,7 @@ const EXTRA_WORDS: Partial<Record<View, string[]>> = {
   grades: ['grade', 'marks', 'result', 'cgpa', 'gpa'],
   citations: ['citation', 'reference', 'bibliography', 'sources'],
   leaderboard: ['leader board', 'ranking', 'rank', 'league table'],
-  tutor: ['quill', 'ai tutor', 'assistant', 'chat', 'ask'],
+  tutor: ['mia', 'ai tutor', 'assistant', 'chat', 'ask'],
   lobby: ['lobby', 'rooms', 'find people'],
   studyRoom: ['study room', 'voice chat', 'voice', 'call', 'room'],
   multiplayer: ['quiz battle', 'quiz', 'multiplayer', 'class quiz'],
@@ -50,7 +50,7 @@ export const FEATURE_MAP: FeatureEntry[] = NAV_GROUPS.flatMap(group =>
   })),
 );
 
-/** The map as plain text, for Quill's context. */
+/** The map as plain text, for Mia's context. */
 export function featureMapText(): string {
   return NAV_GROUPS
     .map(group => `${group.label}: ${group.items.map(i => i.label).join(', ')}`)
@@ -90,7 +90,7 @@ export function findFeature(text: string): FeatureEntry | null {
   return null;
 }
 
-/** The sentence Quill says when a student asks where something is. */
+/** The sentence Mia says when a student asks where something is. */
 export function featureLocationAnswer(feature: FeatureEntry): string {
   return `${feature.label} is in the left sidebar, under ${feature.group}.`;
 }

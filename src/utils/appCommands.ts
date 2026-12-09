@@ -9,7 +9,7 @@
  *   "start a study room"   → go to Study Room
  *   "start a timer"        → run the timer task
  *   "where are my cards"   → say where they live
- *   "what is photosynthesis" → ask Quill
+ *   "what is photosynthesis" → ask Mia
  *
  * It is the same knowledge the Copilot panel uses, so the two can never
  * drift apart: one matcher, one set of articles, one set of actions.
@@ -56,7 +56,7 @@ const VIEW_WORDS: Partial<Record<View, string[]>> = {
   grades: ['grade', 'grades', 'marks', 'result', 'results', 'cgpa', 'gpa'],
   citations: ['citation', 'citations', 'reference', 'references', 'bibliography', 'sources'],
   leaderboard: ['leaderboard', 'leader board', 'ranking', 'rank', 'league table'],
-  tutor: ['quill', 'tutor', 'ai tutor', 'assistant', 'chat'],
+  tutor: ['mia', 'tutor', 'ai tutor', 'assistant', 'chat'],
   lobby: ['lobby', 'rooms', 'room list', 'find people'],
   studyRoom: ['study room', 'voice chat', 'voice', 'call', 'room', 'group call'],
   multiplayer: ['quiz battle', 'quiz', 'multiplayer', 'class quiz'],
@@ -183,7 +183,7 @@ export function parseCommand(raw: string): VoiceCommand {
     return { kind: 'navigate', view, label, say: `Done — ${label} is open.` };
   }
 
-  // 5. Anything else is a question for Quill.
+  // 5. Anything else is a question for Mia.
   return { kind: 'ask', text, say: '' };
   // eslint-disable-next-line no-unreachable
 }
