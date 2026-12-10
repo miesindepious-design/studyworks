@@ -1,11 +1,11 @@
 {
-  "version": "0.2.35",
-  "notes": "The Ask button and the microphone no longer sit on top of each other. Both float in the bottom-right corner, and the microphone was drawn over the Ask pill, so its label was invisible at every window size. The Ask button now sits beside the microphone instead of under it, and on a wide window the message box stops short of the pair so neither covers the send button.",
-  "pub_date": "2026-12-09T20:29:22.000Z",
+  "version": "0.2.36",
+  "notes": "Talking to Mia no longer spends a request per sentence. Speech is turned into text on your own machine once a small speech model has downloaded — about 40 MB, once, and after that it works offline. Until it is ready, or if your device cannot run it, the recording goes to Gemini with your own key instead, exactly as before. This release also stops a busy minute from switching the microphone off: when the provider is rate limited the mic now waits a moment and carries on, instead of treating a throttle as three fatal errors.",
+  "pub_date": "2026-12-10T00:01:01.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3pmbkF4MEFiTU11Y2k1TksxOENRTXQxbSt3U2IwdzRCRFpUbkhwWE03TmRtTDNOS2pvVjFhVnhwWWVMcTZaazYzR1ZEM0xPU1VrcUc3U1NvMTNmVmdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODQ4MTMxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNQpCQWZsRVhRS3F5N3h5R2tWSVBjWHFMMnRkSE0wZzdLWWl0K3Z3RUI2b29IRXIwbERSNGNIU3g4NGplQTJuSUdOeGtsWG9xV1VjdkRlakFEVTVXMnhBdz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.35/StudyWorks_0.2.35_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzFVMXVGU0xoVGdrNDhXdHkweE1veGxJQmtMOXFPUGRGMDdwbXN5ZlRQZEk1dUhac2NrVmFEVzMrenhNbHhoQmE0d1ZCaDZwVEFrK0dhaFVoTVpTMFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODYwNzc3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNgp6MEJIV2dMYTFzZGpjN2xBMGZrZmVSWEY1M3hac3FvVlNWSm5uejFGMm1IamxDWTR4UVU0ODZLRmtHQ2ZtYWtUVGJYRE94Nm9uYmo3MzMvZTVzS0dEdz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.36/StudyWorks_0.2.36_x64-setup.exe"
     }
   }
 }
