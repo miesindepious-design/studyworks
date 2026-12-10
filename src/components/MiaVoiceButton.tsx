@@ -190,13 +190,20 @@ export default function MiaVoiceButton({
               Both halves matter, and the first half is now the larger one:
               hearing her name AND turning speech into text both happen on
               this device. The one that leaves is the fallback, and it is
-              named as such rather than described as the norm. */}
+              named as such rather than described as the norm.
+
+              Her voice is the exception, and it is said plainly: the words
+              she reads aloud are rendered by Gemini. The microphone's audio
+              never leaves this device, but her answers do — a distinction a
+              student is entitled to know before they switch this on. */}
           <p className="mia-voice-note mia-voice-disclosure">
             <IconLock size={12} /> Hearing her name runs on this device, and so
             does turning speech into text once the speech model has downloaded —
             about 40 MB, once, and then it works offline. Until it is ready, the
             recording is sent to Gemini with your own key instead. Audio is not
-            stored either way.
+            stored either way. Her spoken voice is the one part that leaves:
+            the answer text is sent to Gemini to be read aloud, and if that
+            fails the voice built into your computer reads it instead.
           </p>
 
           {tone === 'unavailable' && (

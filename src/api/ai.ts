@@ -428,3 +428,37 @@ export async function transcribeAudio(blob: Blob): Promise<string> {
   });
   return String(data?.text || '').trim();
 }
+
+/** One rendered sentence, as the player needs it. */
+export interface SpokenLine {
+  /** Little-endian 16-bit PCM, exactly as the model produced it. */
+  pcm: ArrayBuffer;
+  sampleRate: number;
+}
+
+/**
+ * Render one sentence of Mia's voice.
+ *
+ * Sentence-sized on purpose. The player asks for the next line while the
+ * current one is still audible, so she starts talking as soon as the first
+ * sentence exists rather than after the whole answer has been rendered.
+ */
+export async function speakAudio(text: string, voice?: string): Promise<SpokenLine> {
+  const data = await apiPost<{ audio?: string; sampleRate?: number }>(
+    '/api/ai/tts',
+    voice ? { text, voice } : { text },
+  );
+
+  if (!data?.audio) throw new Error('The voice came back empty.');
+
+  const binary = atob(data.audio);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+
+  return {
+    pcm: bytes.buffer as ArrayBuffer,
+    // The server reads this from the response's own mimeType; the fallback
+    // only matters if a proxy stripped it.
+    sampleRate: data.sampleRate || 24_000,
+  };
+}

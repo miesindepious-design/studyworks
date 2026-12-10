@@ -2,11 +2,25 @@
  * Shared speech output for Mia.
  *
  * One assistant, one voice: the tutor, the app guide and tutor mode all speak
- * with the same natural, female-preferred voice and in sentence-sized chunks.
- * Starting a new reply interrupts the previous one so she never talks over the
- * student's latest request.
+ * with the same voice and in sentence-sized chunks. Starting a new reply
+ * interrupts the previous one so she never talks over the student's latest
+ * request.
+ *
+ * There are two ways to speak, and the order matters:
+ *
+ *   The model first. Gemini's speech model sounds like a person, and it is
+ *   the only way to get that sound here: `speechSynthesis` can only use the
+ *   voices installed on the machine, and a stock Windows install has the
+ *   legacy SAPI set and nothing else. That is why the app used to read
+ *   answers in Microsoft Hazel.
+ *
+ *   The browser voice second. It needs no key, no network and no download,
+ *   so it is the correct answer whenever the model cannot speak — a
+ *   free-tier throttle, an offline laptop, a key that was never added. A
+ *   worse voice is a disappointment; silence is a bug.
  */
 import { pickBestVoice, splitForSpeech, stripEmoji } from './speech';
+import { speakWithModel, stopModelSpeech } from '../audio/tts';
 
 /** A short, personal spoken acknowledgement for a wake word. */
 export function personalGreeting(userName: string): string {
@@ -17,15 +31,18 @@ export function personalGreeting(userName: string): string {
 /**
  * Which reply is current.
  *
- * Voices load asynchronously, so the first sentence of a session is often
- * spoken a few hundred milliseconds late. If a second reply arrives in that
- * window, the first must be dropped rather than read out on top of it.
+ * Both paths are asynchronous — voices load late, and a sentence has to be
+ * rendered before it can be played — so the first sentence of a session is
+ * often spoken a few hundred milliseconds after it was requested. If a second
+ * reply arrives in that window, the first must be dropped rather than read
+ * out on top of it.
  */
 let generation = 0;
 
 /** Stop any assistant speech immediately when a new wake word interrupts it. */
 export function stopSpeaking() {
   generation += 1;
+  stopModelSpeech();
   if (typeof window === 'undefined') return;
   try {
     window.speechSynthesis?.cancel();
@@ -46,20 +63,20 @@ function cleanForSpeech(text: string): string {
     .trim();
 }
 
-export function speakText(text: string, rate = 0.98) {
-  if (!text || typeof window === 'undefined') return;
+/**
+ * Read the chunks with whatever voice the machine has.
+ *
+ * Only reached when the model could not speak, so this must work with no
+ * network and no key — which it does, because it is the same code path the
+ * app had before the model existed.
+ */
+function speakWithBrowser(chunks: string[], rate: number, current: () => boolean): void {
   try {
     const synth = window.speechSynthesis;
     if (!synth) return;
-    const chunks = splitForSpeech(cleanForSpeech(text));
-    if (!chunks.length) return;
-
-    // The latest answer wins; never queue it behind an older monologue.
-    synth.cancel();
-    const mine = ++generation;
 
     const say = (voices: SpeechSynthesisVoice[]) => {
-      if (mine !== generation) return;
+      if (!current()) return;
       const preferred = pickBestVoice(voices, 'en-US');
       for (const chunk of chunks) {
         const utterance = new SpeechSynthesisUtterance(chunk);
@@ -96,4 +113,29 @@ export function speakText(text: string, rate = 0.98) {
   } catch {
     // No speech synthesis here — the answer is still on screen.
   }
+}
+
+export function speakText(text: string, rate = 0.98) {
+  if (!text || typeof window === 'undefined') return;
+
+  const chunks = splitForSpeech(cleanForSpeech(text));
+  if (!chunks.length) return;
+
+  // The latest answer wins; never queue it behind an older monologue.
+  const mine = ++generation;
+  const current = () => mine === generation;
+
+  stopModelSpeech();
+  try { window.speechSynthesis?.cancel(); } catch {}
+
+  void speakWithModel(chunks)
+    .then((spoke) => {
+      if (!current()) return;
+      // Nothing was audible, so nothing has been lost by starting over in the
+      // browser's voice.
+      if (!spoke) speakWithBrowser(chunks, rate, current);
+    })
+    .catch(() => {
+      if (current()) speakWithBrowser(chunks, rate, current);
+    });
 }

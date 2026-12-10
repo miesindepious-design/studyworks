@@ -1,11 +1,11 @@
 {
-  "version": "0.2.36",
-  "notes": "Talking to Mia no longer spends a request per sentence. Speech is turned into text on your own machine once a small speech model has downloaded — about 40 MB, once, and after that it works offline. Until it is ready, or if your device cannot run it, the recording goes to Gemini with your own key instead, exactly as before. This release also stops a busy minute from switching the microphone off: when the provider is rate limited the mic now waits a moment and carries on, instead of treating a throttle as three fatal errors.",
-  "pub_date": "2026-12-10T00:01:01.000Z",
+  "version": "0.2.37",
+  "notes": "Mia sounds like a person now. Her voice was previously whatever voice your computer had installed, and on a standard Windows machine that is a legacy synthesiser from the 2000s — which is why she read answers in something flat and robotic. Her speech is now rendered by Gemini, warm and unhurried. The words she says leave your device to be voiced; the microphone audio still does not. If the voice cannot be reached — no key, offline, a busy minute — she falls back to the built-in voice rather than going silent.",
+  "pub_date": "2026-12-10T07:05:40.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzFVMXVGU0xoVGdrNDhXdHkweE1veGxJQmtMOXFPUGRGMDdwbXN5ZlRQZEk1dUhac2NrVmFEVzMrenhNbHhoQmE0d1ZCaDZwVEFrK0dhaFVoTVpTMFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODYwNzc3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNgp6MEJIV2dMYTFzZGpjN2xBMGZrZmVSWEY1M3hac3FvVlNWSm5uejFGMm1IamxDWTR4UVU0ODZLRmtHQ2ZtYWtUVGJYRE94Nm9uYmo3MzMvZTVzS0dEdz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.36/StudyWorks_0.2.36_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzBrTEJTc2kvV3V4ZEh0cXQvbVpvb0huSExPUmE5aFQ0ZkRIVjB2ekdEekhkZ2M2UThYSHFONk5YYVZFZEVGWFBzeWx6SmhFaWtJLzcxRW4yaURqR0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODg2MzE2CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNwpjYzdIRWVvcjlzUW85Z1lWRFlmREx1RE45djdxcDFBamRQWTVWUC9vYWMvT1NoYW8zZFRCTGlsSGFWbnpqRTd6SmwyeW9zckliNGtZZUVPenpKdTBCZz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.37/StudyWorks_0.2.37_x64-setup.exe"
     }
   }
 }

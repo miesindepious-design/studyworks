@@ -18,7 +18,7 @@ import { prisma } from '../lib/prisma.js';
 import { encryptApiKey, decryptApiKey } from '../lib/encryption.js';
 import {
   SYSTEM_BASE, loadAIConfig, callProvider, getServerAIFallback,
-  transcribeRecording, ProviderError,
+  transcribeRecording, speakWithGemini, ProviderError,
 } from '../lib/aiProvider.js';
 import { DEFAULT_GEMINI_MODEL, buildGenerationConfig } from '../lib/gemini.js';
 import {
@@ -275,6 +275,59 @@ aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
       c,
       e,
       'That key cannot listen. Check the key and the model in Settings.',
+    );
+  }
+});
+
+// ── POST /api/ai/tts ─────────────────────────────────────────────────────────
+//
+// The other direction: words into audio.
+//
+// This exists because the operating system's voices are not good enough and
+// cannot be made good enough from the browser — a stock Windows install has
+// only the legacy SAPI voices, so the app was reading answers in Microsoft
+// Hazel. The model that already answers the questions can also speak them.
+//
+// One sentence per request. The client asks for the next sentence while the
+// current one is still playing, so she starts talking almost immediately
+// instead of waiting for a whole answer to be rendered.
+aiRouter.post('/tts', requireAI, zValidator('json', z.object({
+  text:  z.string().min(1).max(2_000),
+  voice: z.string().max(40).optional(),
+})), async c => {
+  const user = c.get('user');
+
+  let cfg;
+  try { cfg = await loadAIConfig(user.id); }
+  catch (e) {
+    return c.json({
+      error: 'Mia needs an AI key to speak. Connect your free Google AI Studio key in Settings.',
+      needsApiKey: true,
+    }, 400);
+  }
+
+  // Only Gemini can speak here, for the same reason only Gemini can listen.
+  if (cfg.provider !== 'gemini') {
+    return c.json({
+      error: 'Speaking needs a Gemini key. Connect one in Settings, or switch your provider back to Gemini.',
+      needsApiKey: true,
+    }, 400);
+  }
+
+  const { text, voice } = c.req.valid('json');
+
+  try {
+    const spoken = await speakWithGemini({ text, apiKey: cfg.apiKey, voice });
+    return c.json({
+      audio:      spoken.audio.toString('base64'),
+      mimeType:   spoken.mimeType,
+      sampleRate: spoken.sampleRate,
+    });
+  } catch (e) {
+    return providerFailure(
+      c,
+      e,
+      'That key cannot speak. Check the key and the model in Settings.',
     );
   }
 });

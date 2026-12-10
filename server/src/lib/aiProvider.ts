@@ -234,15 +234,23 @@ function fallbackModels(provider: string): string[] {
  *
  * When every key has failed for a model, the fallback models get a turn.
  */
-async function withKeyRotation(
+async function withKeyRotation<T>(
   opts: { provider: string; model: string; apiKey: string },
-  attempt: (model: string, apiKey: string) => Promise<string>,
-): Promise<string> {
+  attempt: (model: string, apiKey: string) => Promise<T>,
+  /**
+   * Models to try, in order. Defaults to the caller's model plus the text
+   * fallbacks — which is wrong for anything that is not text: a chat model
+   * cannot answer a speech request, so a speech caller passes its own list.
+   */
+  modelsOverride?: string[],
+): Promise<T> {
   const pool    = getServerKeyPool();
   const pooled  = pool.has(opts.apiKey);
   const fallBackAllowed = (process.env.AI_POOL_FALLBACK ?? '1') !== '0';
 
-  const models = [opts.model, ...fallbackModels(opts.provider).filter(m => m !== opts.model)];
+  const models = modelsOverride?.length
+    ? modelsOverride
+    : [opts.model, ...fallbackModels(opts.provider).filter(m => m !== opts.model)];
 
   let lastError: unknown;
 
@@ -387,5 +395,128 @@ export async function transcribeRecording(opts: {
   return withKeyRotation(
     { provider: 'gemini', model: opts.model, apiKey: opts.apiKey },
     (model, apiKey) => transcribeOnce({ ...opts, model, apiKey }),
+  );
+}
+
+// ── Speech out ───────────────────────────────────────────────────────────────
+//
+// Mia's voice used to be whatever the operating system had installed. On a
+// stock Windows machine that is Microsoft Hazel — a 2006-era formant
+// synthesiser — because the good neural voices are an optional download most
+// people never make. No amount of voice-picking in the browser fixes that:
+// the voice simply is not on the machine.
+//
+// Gemini's speech model is, and it is the same model family the rest of the
+// app already talks to. It is a different endpoint contract from chat — audio
+// comes back, not text — so it gets its own model and its own attempt
+// function, and it must never be given the chat fallback models.
+
+/**
+ * The speech models, best first.
+ *
+ * Speech models carry `preview` in their names and those names do get retired,
+ * which a 404 reports as a transient failure — so a list means a stale name
+ * costs one round trip instead of the whole feature. These are *not* the chat
+ * models: sending `responseModalities: AUDIO` to a text model is a 400, and
+ * sending text through a speech model bills audio tokens for a chat reply.
+ * The two are never interchangeable, so this list is used on its own.
+ */
+export const TTS_MODELS = [
+  'gemini-2.5-flash-preview-tts',
+  'gemini-2.5-pro-preview-tts',
+  'gemini-2.0-flash-preview-tts',
+];
+
+/** The model tried first. */
+export const TTS_MODEL = TTS_MODELS[0];
+
+/**
+ * Sulafat — warm, and on the slow side of the voice list.
+ *
+ * Mia is explaining fractions to someone who is stuck. The bright, quick
+ * voices read like an advertisement; this one sounds like a person who is
+ * not in a hurry.
+ */
+export const TTS_VOICE = 'Sulafat';
+
+export interface SpokenAudio {
+  /** Raw little-endian 16-bit PCM, as the API returns it. */
+  audio:      Buffer;
+  mimeType:   string;
+  /** Read from the mimeType; the client needs it to build a playable buffer. */
+  sampleRate: number;
+}
+
+/** `audio/L16;codec=pcm;rate=24000` → 24000. */
+function sampleRateOf(mimeType: string): number {
+  const m = /rate=(\d+)/i.exec(mimeType || '');
+  const rate = m ? Number(m[1]) : NaN;
+  return Number.isFinite(rate) && rate >= 8000 && rate <= 48000 ? rate : 24_000;
+}
+
+/** One speech attempt against one key. */
+async function speakOnce(opts: {
+  text:   string;
+  apiKey: string;
+  model:  string;
+  voice:  string;
+}): Promise<SpokenAudio> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${opts.model}:generateContent?key=${opts.apiKey}`;
+  const res = await fetch(url, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: opts.text }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: {
+          voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice } },
+        },
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    const message = (err as any)?.error?.message ?? res.statusText;
+    const retryDelay = (err as any)?.error?.details?.find?.((d: any) => d?.retryDelay)?.retryDelay;
+    const { kind, retryDelayMs } = classify(res.status, message, retryDelay);
+    throw new ProviderError(res.status, `Mia ${res.status}: ${message}`, kind, retryDelayMs);
+  }
+
+  const data = await res.json();
+  const parts: any[] = data?.candidates?.[0]?.content?.parts ?? [];
+  const audioPart = parts.find(p => p?.inlineData?.data ?? p?.inline_data?.data);
+  const inline = audioPart?.inlineData ?? audioPart?.inline_data;
+
+  if (!inline?.data) {
+    // A speech model that returns no audio has not done the job. Treating it
+    // as success would play silence, which is worse than falling back.
+    throw new ProviderError(502, 'The speech model returned no audio.', 'transient');
+  }
+
+  const mimeType = String(inline.mimeType ?? inline.mime_type ?? 'audio/L16;rate=24000');
+  return {
+    audio:      Buffer.from(String(inline.data), 'base64'),
+    mimeType,
+    sampleRate: sampleRateOf(mimeType),
+  };
+}
+
+/**
+ * Speak a sentence, stepping over keys that are busy.
+ *
+ * Same rotation and retry advice as every other AI call, but pinned to the
+ * speech model: there is no text fallback that could take its place.
+ */
+export async function speakWithGemini(opts: {
+  text:   string;
+  apiKey: string;
+  voice?: string;
+}): Promise<SpokenAudio> {
+  return withKeyRotation(
+    { provider: 'gemini', model: TTS_MODEL, apiKey: opts.apiKey },
+    (model, apiKey) => speakOnce({ ...opts, model, apiKey, voice: opts.voice ?? TTS_VOICE }),
+    TTS_MODELS,
   );
 }
