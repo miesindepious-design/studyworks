@@ -26,6 +26,7 @@ import {
 } from '../config/studentProfile';
 import { buildExportPayload, downloadJSON, openPrintableExport } from '../utils/dataExport';
 import AnkiPanel from './AnkiPanel';
+import { MiaVoicePicker } from './MiaVoicePicker';
 import { getDigestPreferences, saveDigestPreferences, sendDigestNow, DIGEST_DAY_NAMES } from '../api/digest';
 import { IconAlert, IconBell, IconBook, IconBot, IconCap, IconDevice, IconDownload, IconFile, IconFolder, IconInbox, IconLayers, IconLock, IconMonitor, IconMoon, IconMouse, IconNotes, IconPalette, IconPeople, IconSave, IconSearch, IconSettings, IconSparkles, IconStar, IconTarget, IconTimer, IconTrash, IconTutor, IconUpload } from './icons';
 
@@ -1507,6 +1508,11 @@ export default function SettingsView({
                     </div>
                   </div>
                 )}
+
+                {/* Which voice speaks, and how fast. Both are device
+                    preferences and save on click — there is nothing here to
+                    lose by navigating away. */}
+                {aiConfig.provider === 'gemini' && <MiaVoicePicker />}
 
               </div>
             </div>

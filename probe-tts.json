@@ -1,0 +1,32 @@
+[
+ {
+  "label": "name: \"Mia here.\"",
+  "voice": "Sulafat",
+  "model": "gemini-3.8-flash-tts",
+  "note": "403: Permission denied on the service."
+ },
+ {
+  "label": "name: \"Mya here.\"",
+  "voice": "Sulafat",
+  "model": "gemini-3.8-flash-tts",
+  "note": "403: Permission denied on the service."
+ },
+ {
+  "label": "name in a full greeting",
+  "voice": "Sulafat",
+  "model": "gemini-3.8-flash-tts",
+  "note": "403: Permission denied on the service."
+ },
+ {
+  "label": "primary vs lite (line)",
+  "voice": "Sulafat",
+  "model": "gemini-3.8-flash-tts",
+  "note": "403: Permission denied on the service."
+ },
+ {
+  "label": "primary vs lite (line)",
+  "voice": "Sulafat",
+  "model": "gemini-3.8-flash-lite-tts",
+  "note": "403: Permission denied on the service."
+ }
+]

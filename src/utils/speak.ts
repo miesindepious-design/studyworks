@@ -23,7 +23,9 @@ import {
   BROWSER_CHUNK_MAX, MODEL_CHUNK_MAX,
   pickBestVoice, splitForSpeech, stripEmoji,
 } from './speech';
+import { forSpeech } from '../audio/pronounce';
 import { speakWithModel, stopModelSpeech } from '../audio/tts';
+import { readVoiceSettings, resolvedVoice } from '../hooks/useVoiceSettings';
 
 /** A short, personal spoken acknowledgement for a wake word. */
 export function personalGreeting(userName: string): string {
@@ -121,7 +123,15 @@ function speakWithBrowser(chunks: string[], rate: number, current: () => boolean
 export function speakText(text: string, rate = 0.98) {
   if (!text || typeof window === 'undefined') return;
 
-  const clean = cleanForSpeech(text);
+  // `forSpeech` last, so the markdown and emoji stripping above cannot
+  // reassemble anything it was meant to fix. It only respells words the voice
+  // would misread — the screen keeps the real spelling.
+  const clean = forSpeech(cleanForSpeech(text));
+
+  // Who she sounds like and how fast she talks are device preferences, read at
+  // the moment of speaking so a change in Settings applies to the next
+  // sentence rather than to the next launch.
+  const { voice, rate: pace } = resolvedVoice(readVoiceSettings());
 
   // The model gets whole sentences: its ceiling is high enough that a normal
   // sentence is never broken at a comma, so the pacing inside it is the
@@ -136,15 +146,21 @@ export function speakText(text: string, rate = 0.98) {
   stopModelSpeech();
   try { window.speechSynthesis?.cancel(); } catch {}
 
-  void speakWithModel(chunks)
+  void speakWithModel(chunks, { voice, rate: pace })
     .then((spoke) => {
       if (!current()) return;
       // Nothing was audible, so nothing has been lost by starting over in the
       // browser's voice — and that voice has a lower ceiling, so it gets its
-      // own chunks rather than inheriting the model's longer ones.
-      if (!spoke) speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate, current);
+      // own chunks rather than inheriting the model's longer ones. It also
+      // takes the pace, so a student who chose "Quick" does not get a slow
+      // reading just because the model was busy.
+      if (!spoke) {
+        speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate * pace, current);
+      }
     })
     .catch(() => {
-      if (current()) speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate, current);
+      if (current()) {
+        speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate * pace, current);
+      }
     });
 }

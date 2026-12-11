@@ -19,8 +19,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   /** Texts the player asked the server for, in order. */
   requested: [] as string[],
+  /** The voice asked for on each request, in order. */
+  voices: [] as (string | undefined)[],
   /** When playback was scheduled to start, per source. */
   starts: [] as number[],
+  /** The playback rate each source was given, in order. */
+  rates: [] as number[],
   /** Fail this many requests from the front of the queue. */
   failFirst: 0,
   /** Fail any request for these exact texts. */
@@ -33,8 +37,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('../api/ai', () => ({
-  speakAudio: vi.fn(async (text: string) => {
+  speakAudio: vi.fn(async (text: string, voice?: string) => {
     state.requested.push(text);
+    state.voices.push(voice);
     state.inFlight += 1;
     state.peakInFlight = Math.max(state.peakInFlight, state.inFlight);
     try {
@@ -71,10 +76,12 @@ class FakeSource {
   onended: (() => void) | null = null;
   connected = false;
   stopped = false;
+  playbackRate = { value: 1 };
   constructor(private ctx: FakeContext) {}
   connect() { this.connected = true; }
   start(at: number) {
     state.starts.push(at);
+    state.rates.push(this.playbackRate.value);
     this.ctx.scheduled.push(this);
   }
   stop() { this.stopped = true; }
@@ -97,7 +104,9 @@ let ctx: FakeContext;
 beforeEach(() => {
   resetModelSpeechForTests();
   state.requested.length = 0;
+  state.voices.length = 0;
   state.starts.length = 0;
+  state.rates.length = 0;
   state.failFirst = 0;
   state.failFor = new Set();
   state.silentFor = new Set();
@@ -253,5 +262,63 @@ describe('speakWithModel', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('asks for the voice it was given, and nothing when it was given none', async () => {
+    await speakWithModel(['Hello.'], { voice: 'Sadachbia' });
+    expect(state.voices).toEqual(['Sadachbia']);
+
+    state.voices.length = 0;
+    resetModelSpeechForTests();
+    await speakWithModel(['Hello again.']);
+    expect(state.voices).toEqual([undefined]);
+  });
+
+  it('does not replay a cached line in the old voice after a change', async () => {
+    // Cached audio is a performance, and the same sentence in another voice is
+    // a different performance. Keyed on text alone, changing the voice would
+    // replay the previous one — the new choice would look broken.
+    await speakWithModel(['Hello.'], { voice: 'Sulafat' });
+    await speakWithModel(['Hello.'], { voice: 'Zephyr' });
+
+    expect(state.voices).toEqual(['Sulafat', 'Zephyr']);
+    expect(state.starts).toHaveLength(2);
+  });
+
+  it('still costs nothing to repeat a line in the same voice', async () => {
+    await speakWithModel(['Hi Sam.'], { voice: 'Sulafat' });
+    await speakWithModel(['Hi Sam.'], { voice: 'Sulafat' });
+    expect(state.requested).toEqual(['Hi Sam.']);
+  });
+
+  it('plays a line faster when asked, and leaves it alone when not', async () => {
+    await speakWithModel(['One.', 'Two.'], { rate: 1.12 });
+    expect(state.rates).toEqual([1.12, 1.12]);
+
+    state.rates.length = 0;
+    resetModelSpeechForTests();
+    await speakWithModel(['One.'], { rate: 1 });
+    // At rate 1 nothing is set on the param at all, so the line is exactly the
+    // samples the model returned.
+    expect(state.rates).toEqual([1]);
+  });
+
+  it('measures the gap from the faster line, not the slower one', async () => {
+    // Each line is 1 s of audio. Played at 1.12 it occupies 1/1.12 s of the
+    // clock, so the next start has to be computed from that — adding the full
+    // duration would leave a gap as long as the difference.
+    await speakWithModel(['One.', 'Two.'], { rate: 1.12 });
+
+    const played = 1 / 1.12;
+    const gap = state.starts[1] - state.starts[0] - played;
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThanOrEqual(0.18);
+  });
+
+  it('refuses a nonsense rate rather than playing at it', async () => {
+    await speakWithModel(['One.'], { rate: 0 });
+    await speakWithModel(['Two.'], { rate: Number.NaN });
+    // Both fall back to unchanged playback instead of a silent or infinite line.
+    expect(state.rates).toEqual([1, 1]);
   });
 });

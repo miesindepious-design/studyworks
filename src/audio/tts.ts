@@ -45,6 +45,21 @@ interface CachedLine {
   sampleRate: number;
 }
 
+/**
+ * What the caller wants to hear.
+ *
+ * `voice` is a Gemini voice name; omitting it lets the server use its default,
+ * which is what happens until a student changes it.
+ *
+ * `rate` is a playback multiplier, not a render instruction — it is applied to
+ * the decoded samples on this side, because the speech API has no numeric rate
+ * parameter. See `miaVoices.ts` for what that costs in pitch.
+ */
+export interface SpeechOptions {
+  voice?: string;
+  rate?: number;
+}
+
 /** How many distinct lines to remember. A session's worth of greetings. */
 const CACHE_LIMIT = 24;
 
@@ -194,7 +209,6 @@ function remember(text: string, line: CachedLine): void {
   }
   cache.set(text, line);
 }
-
 /** Stop everything immediately. Called when a new reply interrupts this one. */
 export function stopModelSpeech(): void {
   generation += 1;
@@ -220,11 +234,20 @@ export function resetModelSpeechForTests(): void {
  * restarting the whole answer in a different voice would be worse than
  * letting it stop.
  */
-export async function speakWithModel(chunks: string[]): Promise<boolean> {
+export async function speakWithModel(
+  chunks: string[],
+  options: SpeechOptions = {},
+): Promise<boolean> {
   const ctx = audioContext();
   if (!ctx || !chunks.length) return false;
 
   const mine = generation;
+  const voice = options.voice;
+  // A rate below 1 would be slower than the model spoke, which nothing asks
+  // for; a wild value would be a bug in the caller rather than a preference.
+  const rate = Number.isFinite(options.rate) && options.rate! > 0
+    ? Math.min(1.5, Math.max(0.5, options.rate!))
+    : 1;
 
   // The context has to be *running*, not merely asked to run. A suspended
   // context accepts scheduled sources without complaint and plays them to
@@ -241,12 +264,17 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
   let nextStart = 0;
 
   const line = async (text: string): Promise<CachedLine | null> => {
-    const hit = cache.get(text);
+    // The voice is part of the key. Cached audio is a *performance*, and the
+    // same sentence in a different voice is a different performance — keyed on
+    // the text alone, changing the voice would replay the previous one and the
+    // new choice would look broken.
+    const key = `${voice ?? ''}\u0000${text}`;
+    const hit = cache.get(key);
     if (hit) return hit;
     try {
-      const spoken = await speakAudio(text);
+      const spoken = await speakAudio(text, voice);
       const value: CachedLine = { pcm: spoken.pcm, sampleRate: spoken.sampleRate };
-      remember(text, value);
+      remember(key, value);
       return value;
     } catch {
       // Throttled, refused, offline, or no key: all of them mean "use the
@@ -296,6 +324,12 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
       source.buffer = buffer;
       source.connect(ctx.destination);
 
+      // Pace is applied here, at playback, because the speech API has no rate
+      // parameter. Setting it before `start()` is required: a rate set after
+      // the source has begun still applies, but the first moments are already
+      // out and the line changes speed mid-word.
+      if (rate !== 1) source.playbackRate.value = rate;
+
       // The ideal moment is the end of the previous sentence, plus a beat that
       // suits how that sentence ended. If the audio arrived early it waits for
       // it; if it arrived late it starts now, because a late start is better
@@ -317,7 +351,11 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
       // fixed length for every join. It is silence we add, so no sample the
       // model returned is touched — and it is capped at the 0.18 s that
       // already sounded right, so no join can become longer than it was.
-      nextStart = startAt + buffer.duration + pauseAfter(chunks[i]);
+      //
+      // Divided by the rate: the line occupies `duration / rate` seconds of the
+      // clock once it is played faster, and adding the full duration would
+      // leave a gap as long as the difference.
+      nextStart = startAt + buffer.duration / rate + pauseAfter(chunks[i]);
     }
   }
 
