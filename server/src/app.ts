@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.41',
-    notes: "Her sentences now have the pauses a person gives them. The silence between two lines used to be one fixed length, so a comma got the same air as a full stop and every join sounded identical; the beat is now chosen by how the line ended — a breath at a clause, a full stop at a thought, less after a short line. Nothing about how she sounds has changed, and no pause is longer than before. Long sentences also stay in one piece now instead of being cut at their commas, so her own pacing inside a sentence is what you hear.",
-    pub_date: "2026-12-11T16:14:19.683Z",
+    version: '0.2.42',
+    notes: "Her name is spoken, not spelled. Asked to say \"Mia\" on its own the speech model sometimes read the three letters as initials; it is now handed a spelling that can only be said one way, while the screen still says Mia. Mia’s voice and pace are yours to choose in Settings — six voices with a button that lets you hear each one, and a pace control, defaulting to a little faster than before. Pace is applied at playback, so faster is also slightly brighter; Unhurried is exactly as she was.",
+    pub_date: "2026-12-11T17:49:54.490Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzg1VGUwd0xEK2N5Y1d6RDJCVUkrdGtOOS9GZU5XditFYzNtK1RQZXEyOGtYcitJNi93aUM5YlcvRW5pU2VBREpxVFJaRWVMaHlXaklXcUVJOUVQclFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA1NjUzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MQpBclNYcFJBeXBPcXh1bHZBTUo3Nkk5d1QwdjZJVkgxN2lwN05jRUs3NURoUUt2bVA4VXBldXpiWDRjR3FUVDh1bFN6VW5LZlJhUFFRUVltM1VrR0xEQT09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.41/StudyWorks_0.2.41_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzUwa2ROa0xaSFlwNjA1MmFTUTZwT2E5UE5zQk9rQ3JmTzExVWVJTE01YXJ4Q2RvR21ETk4zdWV6RzdzajVzSFhOWEc1TzVhT2NGUGh5Q3pJczB1Q3drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDExMzg5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MgpvSWdmejFoQkRZUGFwTTVaSDlMWlg3Mm1kb3hhKzVaL01lZ1RJTTFEQkp6QWc1bmE2YkpvcFQyVXFFbFpPRGxwNnlEL2VQQXkvOElJV0ZUZzVrTTFDZz09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.42/StudyWorks_0.2.42_x64-setup.exe",
       },
     },
   });
