@@ -6020,6 +6020,34 @@ select.sw-focus-select option {
 .sw-chat-stop:hover { background: var(--sw-hover); color: var(--sw-text); }
 .sw-chat-stop-square { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
+/* The level Mia is teaching at. Quieter than the tutor-mode switch — it is
+   information, not a control — but it has to be readable at a glance, because
+   "she is not tutoring at my level" is invisible unless the level is shown.
+   An unset level is the one case that gets attention: it is an invitation. */
+.sw-chat-level {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px dashed var(--sw-line);
+  border-radius: var(--sw-r-sm);
+  background: transparent;
+  color: var(--sw-text-2);
+  font-family: var(--sw-font-body);
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.sw-chat-level:hover { color: var(--sw-text); border-color: var(--sw-accent-line); }
+.sw-chat-level.is-set {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--sw-voice-tutor) 40%, transparent);
+  color: color-mix(in srgb, var(--sw-voice-tutor) 80%, var(--sw-text-2));
+}
+
 /* The welcome is the page, rather than an empty-state card in a panel. */
 .sw-chat-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sw-chat.is-welcome .sw-chat-scroll { display: flex; padding: 28px 24px; }

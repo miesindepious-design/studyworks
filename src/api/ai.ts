@@ -206,7 +206,11 @@ export function narrowPracticeQuestion(
 
 export interface TutorRequest {
   topic: string;
-  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
+  /**
+   * `speak` is the spoken answer: the same tutor, pitched at the student,
+   * but written to be read aloud — no headings, no tables, no diagrams.
+   */
+  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat' | 'speak';
   educationLevel?: string | null;
   history?: { role: 'system' | 'user' | 'assistant'; content: string }[];
   lastAnswer?: string | null;
@@ -235,7 +239,7 @@ export interface KeyPoint {
 
 export interface TutorResponse {
   topic: string;
-  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
+  mode: 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat' | 'speak';
   educationLevel: string | null;
   response: string;
   /** The important points for this topic — rendered as a revision panel. */

@@ -58,7 +58,10 @@ export interface MiaVoiceOptions {
    * The decision lives with the caller because only the caller knows what the
    * student is studying and what has already been said.
    */
-  onUtterance?: (text: string) => Promise<string | null | void> | string | null | void;
+  onUtterance?: (
+    text: string,
+    addressed?: boolean,
+  ) => Promise<string | null | void> | string | null | void;
   /** Tutor mode: transcribe the room and decide, sentence by sentence. */
   tutorMode?: boolean;
   /**
@@ -647,7 +650,11 @@ export function useMiaVoice({
       // "Mia, help" is short and is still a request.
       if (!addressed && text.split(/\s+/).filter(Boolean).length < MIN_AMBIENT_WORDS) return;
 
-      const reply = await utteranceRef.current?.(text);
+      // Whether the student named her decides how the sentence is answered:
+      // a direct question deserves the tutor, a remark in the room deserves
+      // the copilot's ear. The caller decides that, so the answer goes with
+      // the flag.
+      const reply = await utteranceRef.current?.(text, addressed !== null);
       if (typeof reply === 'string' && reply.trim()) {
         // The student addressed her by name inside the sentence — show it.
         if (addressed) { holdAddressed(); releaseAddressed(2_000); }

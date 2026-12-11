@@ -78,3 +78,28 @@ export function describeProfile(p: {
   if (p.department) return `${p.department}`;
   return 'Not set yet';
 }
+
+/**
+ * The level and course Mia is teaching at, in one line.
+ *
+ * The tutor page shows this. A student who cannot see which level she is
+ * assuming has no way to tell whether she is tutoring at their level or at
+ * nobody's — and "she stopped tutoring at my level" is exactly the complaint
+ * this makes visible and fixable.
+ */
+export function describeTeachingLevel(p: {
+  schoolStage?: string | null;
+  schoolClass?: string | null;
+  universityYear?: string | null;
+  department?: string | null;
+  educationLevel?: string | null;
+}): string {
+  const base = describeProfile(p);
+  const level = EDUCATION_LEVELS.find(l => l.value === p.educationLevel)?.label ?? '';
+  if (!level) return base;
+  if (base === 'Not set yet') return level;
+  // "University · Year 2 · Computer Science" already says university; the
+  // generic level label would only repeat it.
+  if (base.toLowerCase().includes(level.toLowerCase())) return base;
+  return `${base} · ${level}`;
+}

@@ -42,6 +42,18 @@ export async function buildTestApp() {
     // exercise genuinely-free users. Pass `trialDaysLeft` to simulate an
     // active trial (e.g. login({ ..., trialDaysLeft: 5 })).
     trialDaysLeft?: number;
+    /**
+     * The student's captured level and course of study. The AI tutor reads
+     * these to pitch its lessons, so a test about level-awareness has to be
+     * able to set them.
+     */
+    profile?: {
+      educationLevel?: string | null;
+      schoolStage?:    string | null;
+      schoolClass?:    string | null;
+      universityYear?: string | null;
+      department?:     string | null;
+    };
   }) => {
     globalThis.__testUser = user;
     globalThis.__testSession = {
@@ -66,11 +78,11 @@ export async function buildTestApp() {
       email: user.email,
       name: user.name,
       tier: user.tier,
-      educationLevel: null,
-      schoolStage: null,
-      schoolClass: null,
-      universityYear: null,
-      department: null,
+      educationLevel: user.profile?.educationLevel ?? null,
+      schoolStage:    user.profile?.schoolStage    ?? null,
+      schoolClass:    user.profile?.schoolClass    ?? null,
+      universityYear: user.profile?.universityYear ?? null,
+      department:     user.profile?.department     ?? null,
       trialStartsAt,
       trialEndsAt,
     } as any);

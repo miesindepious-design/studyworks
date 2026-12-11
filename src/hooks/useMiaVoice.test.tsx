@@ -240,7 +240,9 @@ describe('tutor mode', () => {
     utterance.mockResolvedValue('A fraction is part of a whole.');
     await mount();
     await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
-    expect(utterance).toHaveBeenCalledWith('what is a fraction');
+    // Not addressed to her — it is a remark in the room, so the copilot
+    // decides whether it deserves an answer.
+    expect(utterance).toHaveBeenCalledWith('what is a fraction', false);
     expect(spoken).toEqual(['A fraction is part of a whole.']);
   });
 
@@ -282,7 +284,8 @@ describe('tutor mode', () => {
     utterance.mockResolvedValue('With what?');
     await mount();
     await act(async () => { segmenter().say(); await Promise.resolve(); await Promise.resolve(); });
-    expect(utterance).toHaveBeenCalledWith('Mia, help');
+    // Addressed to her, so it goes to the tutor rather than the room copilot.
+    expect(utterance).toHaveBeenCalledWith('Mia, help', true);
   });
 
   it('closes the segmenter when tutor mode is turned off', async () => {

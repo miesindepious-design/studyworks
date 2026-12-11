@@ -17,6 +17,7 @@ import MiaVoiceButton from './components/MiaVoiceButton';
 import TutorChat, { type TutorApi } from './components/TutorChat';
 import { isAppCommand } from './utils/appCommands';
 import { planVoiceTurn, recordsInTutorThread } from './utils/voiceRouting';
+import { stripWake } from './utils/wakePhrases';
 import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
 import { installAudioUnlock } from './audio/tts';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
@@ -52,8 +53,8 @@ import { getAccent, accentCssVars, accentGlow } from './config/accents';
 import Achievements from './components/Achievements';
 import AdminDashboard from './components/AdminDashboard';
 import { NAV_ITEMS, PAGE_TITLES, type View } from './config/nav';
-import { fetchStudentProfile, askAmbient } from './api/ai';
-import { describeProfile } from './config/studentProfile';
+import { fetchStudentProfile, askAmbient, serverTutor } from './api/ai';
+import { describeProfile, describeTeachingLevel } from './config/studentProfile';
 import { IconBell, IconCloud, IconComponent, IconDownload, IconKeyboard, IconLogout, IconMonitor, IconMoon, IconNotes, IconSpinner, IconSun, IconTarget, IconUpload } from './components/icons';
 import { ProgressionProvider } from './game/ProgressionContext';
 import LevelBadge from './components/LevelBadge';
@@ -554,6 +555,16 @@ export default function App() {
 
   // ── Student profile (shown under the name in the sidebar) ────────────────
   const [profileSummary, setProfileSummary] = useState<string>('');
+  /**
+   * The level and course Mia teaches at.
+   *
+   * The server reads these from the account on every request, so this is a
+   * fallback for a student whose profile is incomplete — and, more usefully,
+   * the thing the tutor page *shows*, because "she tutors at my level" is
+   * only believable if the student can see which level she is assuming.
+   */
+  const [studentLevel, setStudentLevel] = useState<string | null>(null);
+  const [teachingLevel, setTeachingLevel] = useState<string>('');
   useEffect(() => {
     if (session.status !== 'authenticated') return;
     let alive = true;
@@ -568,6 +579,14 @@ export default function App() {
           department: u.department ?? null,
         });
         setProfileSummary(summary === 'Not set yet' ? '' : summary);
+        setStudentLevel(u.educationLevel ?? null);
+        setTeachingLevel(describeTeachingLevel({
+          schoolStage: u.schoolStage ?? null,
+          schoolClass: u.schoolClass ?? null,
+          universityYear: u.universityYear ?? null,
+          department: u.department ?? null,
+          educationLevel: u.educationLevel ?? null,
+        }));
       })
       .catch(() => {});
     return () => { alive = false; };
@@ -844,7 +863,7 @@ export default function App() {
   };
 
   /**
-   * Answer a spoken question where the student already is.
+   * A question the student aimed at Mia, answered out loud where they are.
    *
    * She is a copilot, not a destination. Asking her something used to be
    * implemented by navigating to the tutor page and leaving the question
@@ -852,10 +871,16 @@ export default function App() {
    * exchange into a conversation they were not looking at. The answer is
    * spoken instead; nothing on screen changes.
    *
+   * The answer comes from the **tutor**, not from the room copilot. The
+   * copilot's job is deciding whether a remark in the room deserves a reply,
+   * and it answers in a sentence or two; a question aimed at Mia deserves
+   * the same tutor the page uses — pitched at her level and her course of
+   * study, and long enough to actually explain something.
+   *
    * The tutor's own context is used when that page happens to be open, so
    * "what about the second one" still has a referent.
    */
-  const answerAloud = useCallback(async (question: string): Promise<string | null> => {
+  const askTutorAloud = useCallback(async (question: string): Promise<string | null> => {
     // Listening is free; answering is not.
     if (!(tier === 'pro' || ai.hasOwnKey)) return null;
 
@@ -865,13 +890,14 @@ export default function App() {
       : ambientHistoryRef.current.slice(-8);
 
     try {
-      const res = await askAmbient({
-        utterance: question,
-        topic: context?.topic ?? null,
+      const res = await serverTutor({
+        topic: question,
+        mode: 'speak',
+        educationLevel: studentLevel,
         history,
         documents: context?.documents ?? [],
       });
-      const reply = res.reply?.trim() || null;
+      const reply = res.response?.trim() || null;
       if (!reply) return null;
 
       ambientHistoryRef.current = [
@@ -884,6 +910,45 @@ export default function App() {
     } catch (err: any) {
       // One sentence that could not be answered must not stop the listening.
       console.warn('[copilot] could not answer:', err);
+      return null;
+    }
+  }, [tier, ai.hasOwnKey, studentLevel]);
+
+  /**
+   * A remark in the room, and whether it deserves an answer.
+   *
+   * The copilot stays quiet more often than it speaks — that is the whole
+   * point of listening to a room — and when it does speak it keeps it short
+   * and pitches it at the student's own level and course of study.
+   */
+  const askRoomAloud = useCallback(async (sentence: string): Promise<string | null> => {
+    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
+
+    const context = tutorApiRef.current?.context();
+    const history = context?.history?.length
+      ? context.history.slice(-8)
+      : ambientHistoryRef.current.slice(-8);
+
+    try {
+      const res = await askAmbient({
+        utterance: sentence,
+        topic: context?.topic ?? null,
+        history,
+        documents: context?.documents ?? [],
+      });
+      const reply = res.reply?.trim() || null;
+      if (!reply) return null;
+
+      ambientHistoryRef.current = [
+        ...ambientHistoryRef.current,
+        { role: 'user' as const, content: sentence },
+        { role: 'assistant' as const, content: reply },
+      ].slice(-12);
+
+      return reply;
+    } catch (err: any) {
+      // One sentence that could not be answered must not stop the listening.
+      console.warn('[tutor mode] could not answer:', err);
       return null;
     }
   }, [tier, ai.hasOwnKey]);
@@ -923,13 +988,13 @@ export default function App() {
         // anything used to open the tutor page, which made her unusable while
         // the student was reading — and wrote the exchange into a thread they
         // had not opened.
-        void answerAloud(turn.question).then((reply) => {
+        void askTutorAloud(turn.question).then((reply) => {
           if (reply) { speakText(reply); return; }
           addToast('She could not answer that just now.', 'info');
         });
         break;
     }
-  }, [addToast, answerAloud, handleCopilotAction, navigateTo]);
+  }, [addToast, askTutorAloud, handleCopilotAction, navigateTo]);
 
   /** Her name on its own gets a personal answer; a same-breath request goes
    * straight to the work so two replies do not overlap. */
@@ -952,8 +1017,16 @@ export default function App() {
    * One request decides both whether it is worth answering and what to say.
    * The conversation is part of that decision: "what about the second one" is
    * unanswerable without it.
+   *
+   * A sentence that named her is a question for the tutor. A sentence she
+   * merely overheard is a remark for the room copilot, which decides
+   * whether it deserves an answer at all. Which one it is comes from the
+   * transcript, not from a guess.
    */
-  const handleUtterance = useCallback(async (utterance: string): Promise<string | null> => {
+  const handleUtterance = useCallback(async (
+    utterance: string,
+    addressed?: boolean,
+  ): Promise<string | null> => {
     // An instruction to the app is not a question about a subject. Tutor mode
     // hears every sentence in the room, so without this "open the notes" was
     // transcribed, asked of the tutor, and answered as though it were a topic —
@@ -964,7 +1037,9 @@ export default function App() {
       return null;
     }
 
-    const reply = await answerAloud(utterance);
+    const reply = addressed
+      ? await askTutorAloud(stripWake(utterance, true) || utterance)
+      : await askRoomAloud(utterance);
     if (!reply) return null;
 
     // Writing into the tutor thread is a deliberate act, not a side effect of
@@ -977,7 +1052,7 @@ export default function App() {
     }
 
     return reply;
-  }, [answerAloud, currentView, handleVoiceCommand, tutorMode]);
+  }, [askRoomAloud, askTutorAloud, currentView, handleVoiceCommand, tutorMode]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
@@ -1247,6 +1322,8 @@ export default function App() {
               tutorApi={tutorApiRef}
               tutorMode={tutorMode}
               onTutorModeChange={setTutorMode}
+              level={studentLevel}
+              teachingLevel={teachingLevel}
               addDocuments={(docs) => {
                 db.setDocuments([...docs, ...db.documents]);
               }}

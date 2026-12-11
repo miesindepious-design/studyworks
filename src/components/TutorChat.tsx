@@ -42,12 +42,15 @@ interface Props {
   pendingQuestion?: string | null;
   onPendingQuestionConsumed?: () => void;
   interruptSignal?: number;
+  /** The student's saved study level, sent with every question. */
   level?: string | null;
   addDocuments?: (docs: any[]) => void;
   tutorApi?: MutableRefObject<TutorApi | null>;
   /** Tutor mode is listening to the room. */
   tutorMode?: boolean;
   onTutorModeChange?: (on: boolean) => void;
+  /** The level and course Mia is teaching at, in one line. */
+  teachingLevel?: string;
 }
 interface Message { id: string; role: 'you' | 'mia'; text: string; }
 
@@ -97,7 +100,7 @@ const MAX_DOCS = 10;
 export default function TutorChat({
   tier, aiUnlocked, addToast, setCurrentView,
   pendingQuestion, onPendingQuestionConsumed, interruptSignal, level, addDocuments,
-  tutorApi, tutorMode = false, onTutorModeChange,
+  tutorApi, tutorMode = false, onTutorModeChange, teachingLevel = '',
 }: Props) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -384,6 +387,21 @@ export default function TutorChat({
           <div><h2 className="sw-chat-title">Mia</h2><span className="sw-chat-subtitle">Your study agent</span></div>
         </div>
         <div className="sw-chat-head-actions">
+          {/* Which level she is teaching at. The tutor reads this from the
+              account on every request, so a student who cannot see it has no
+              way to tell whether she is tutoring at their level or at
+              nobody's — and "she stopped tutoring at my level" is only
+              fixable once it is visible. */}
+          <button
+            type="button"
+            className={`sw-chat-level${teachingLevel ? ' is-set' : ''}`}
+            onClick={() => setCurrentView('settings')}
+            title={teachingLevel
+              ? `Mia is teaching at ${teachingLevel}. Change it in Settings.`
+              : 'Set your level and course of study so Mia teaches at the right depth'}
+          >
+            {teachingLevel ? `Teaching: ${teachingLevel}` : 'Set your level'}
+          </button>
           {/* Tutor mode is the page's own switch: this is where the student is
               studying, so it is where "listen to me work" belongs. */}
           {onTutorModeChange && (

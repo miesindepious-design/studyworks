@@ -25,7 +25,10 @@ import {
   KEY_POINTS_INSTRUCTION, extractKeyPointsBlock, parseKeyPoints,
   type KeyPoint,
 } from '../lib/keyPoints.js';
-import { studentProfileBits, studentPromptContext } from '../lib/studentProfile.js';
+import {
+  studentProfileBits, studentPromptContext, studentSpeakingContext,
+  studentAudience, levelAudience,
+} from '../lib/studentProfile.js';
 import { APP_CONTEXT } from '../lib/featureMap.js';
 import {
   webSearch, logSearchUsage,
@@ -599,11 +602,11 @@ Generate 4-5 insights. Each "body" should be 1-2 sentences, specific and actiona
 });
 
 // ── AI Tutor ──────────────────────────────────────────────────────────────────
-type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat';
+type TutorMode = 'lesson' | 'simpler' | 'deeper' | 'quiz' | 'socratic' | 'chat' | 'speak';
 
 const TutorRequestBody = z.object({
   topic:       z.string().min(1),
-  mode:        z.enum(['lesson', 'simpler', 'deeper', 'quiz', 'socratic', 'chat']).default('lesson'),
+  mode:        z.enum(['lesson', 'simpler', 'deeper', 'quiz', 'socratic', 'chat', 'speak']).default('lesson'),
   educationLevel: z.string().optional().nullable(),
   history: z.array(z.object({
     role: z.enum(['system', 'user', 'assistant']),
@@ -872,26 +875,15 @@ aiRouter.post('/tutor', requireAI, zValidator('json', TutorRequestBody), async c
   catch (e) { return c.json({ error: (e as Error).message }, 400); }
 
   let effectiveLevel = educationLevel ?? user.educationLevel ?? 'college';
-  const levelLabel: Record<string, string> = {
-    'high-school':        'high school',
-    'college-freshman':   'first-year college',
-    'college-sophomore':  'second-year college',
-    'college-junior':     'third-year college / upper-division',
-    'college-senior':     'final-year college',
-    'university':         'university level',
-    'graduate':           'graduate level',
-    'phd':                'PhD / research level',
-    'college':            'college level',
-  };
-  let audience = levelLabel[effectiveLevel] ?? 'college level';
 
   // The exact student profile captured at signup (school stage + exact class
-  // or university year) takes precedence over the generic level dropdown —
-  // it is more specific, so the tutor tailors depth and curriculum to it.
+  // or university year + the course they study) takes precedence over the
+  // generic level dropdown — it is more specific, so the tutor tailors depth
+  // and curriculum to it.
   const profileBits = studentProfileBits(user);
-  if (profileBits.length > 0) {
-    audience = profileBits.join(', ');
-  }
+  const audience = profileBits.length > 0
+    ? studentAudience(profileBits)
+    : levelAudience(effectiveLevel);
   const studentContext = studentPromptContext(profileBits);
 
   const modeInstructions: Record<TutorMode, string> = {
@@ -905,11 +897,11 @@ Rules for every reply:
 - If the question is about the app itself, say where the feature lives and give the one step they need.
 - If you do not know something, say so plainly and say what would help you answer it.
 - No disclaimers, no "as an AI", and never any mention of what you are built on.`,
-    lesson: `Teach the requested topic from scratch as exam-ready study notes for a ${audience} student. Write comprehensive, well-explained notes the student can use to revise for exams: motivation, clear section headings, formal definitions, key formulas with explanations, worked examples, comparison tables where useful, common misconceptions and exam traps, and end with a "likely exam questions" section including model answers. Do not keep explanations brief — cover the topic's important sub-topics, prerequisites, and applications at a depth matching the student's level (foundational but precise for beginners; thorough and rigorous for university/graduate levels).`,
+    lesson: `Teach the requested topic from scratch as exam-ready study notes for ${audience}. Write comprehensive, well-explained notes the student can use to revise for exams: motivation, clear section headings, formal definitions, key formulas with explanations, worked examples, comparison tables where useful, common misconceptions and exam traps, and end with a "likely exam questions" section including model answers. Do not keep explanations brief — cover the topic's important sub-topics, prerequisites, and applications at a depth matching the student's level (foundational but precise for beginners; thorough and rigorous for university/graduate levels).`,
     simpler: `The student found the previous explanation too hard. Re-explain the same topic at a simpler level for ${audience}. Use more everyday analogies, shorter sentences, and explicit step-by-step reasoning. Avoid jargon where possible, or define every term you use.`,
     deeper: `The student wants to go beyond the standard curriculum. Extend the lesson into a more advanced, research-oriented treatment suitable for ${audience}. Include stronger formalism, edge cases, modern interpretations, and references to deeper ideas. Frame it as exam-grade advanced notes: likely exam topics, derivations, comparison tables, and common pitfalls.`,
     quiz: `Generate a short mastery quiz for the topic so far. Mix recall, conceptual, and application questions. After each question, give brief feedback. Finish with a short assessment of whether the student seems ready to move on.`,
-    socratic: `You are running a Socratic session on "${topic}" for a ${audience} student. You do not tell the student the answer — you lead them to it by asking questions.
+    socratic: `You are running a Socratic session on "${topic}" for ${audience}. You do not tell the student the answer — you lead them to it by asking questions.
 
 Rules for every reply:
 - Ask EXACTLY ONE question per reply. Never two questions in the same reply.
@@ -920,6 +912,16 @@ Rules for every reply:
 - Keep the reply short: at most four short sentences plus the question.
 - When the student has shown they understand, say so plainly, summarise in one line what they worked out, and ask one deeper question to stretch them further.
 - Never use headings, tables or diagrams in a Socratic reply — a wall of notes is exactly the thing the student is being asked not to read.`,
+    speak: `The student asked you a question out loud, and your answer is going to be spoken aloud to them. It must sound like a tutor talking to them, not like a page.
+
+Rules for every reply:
+- Speak, do not write. Plain sentences only: no headings, no bullet lists, no markdown, no tables, no diagrams, no LaTeX.
+- Say formulas in words — "E equals m c squared", "a over b", "the square root of x".
+- Two to six sentences. Answer the question they actually asked; a small question gets a small answer.
+- Teach, do not just state: give the reason, the step, or the example that makes it land.
+- Pitch everything at this student's level and course of study — their vocabulary, their curriculum, their exam.
+- If they are wrong, say the right thing in one line, then why, in one line.
+- Never say "as an AI", never mention that this is being spoken, and never refer to a transcript.`,
   };
 
   // Output contract. The client renders the reply as markdown, so a little
@@ -961,17 +963,27 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
     documentContext = `\n\nThe student uploaded the following document(s). Ground your answer in them and refer to them by name.\n${brief}\n\n${excerpts.join('\n\n')}`;
   }
 
+  // A spoken reply cannot carry any of that. Headings, tables and diagrams
+  // are read aloud as noise, so the spoken mode gets its own format rules
+  // rather than a copy of the written ones.
+  const SPEAK_FORMAT_RULES = `Formatting rules for every reply:
+- Plain spoken sentences only. No markdown, no headings, no bullet lists, no tables, no code blocks, no diagrams.
+- No LaTeX and no symbol soup: no "$", no "\\(", no "\\frac". Say formulas in words — "E equals m c squared", "a over b", "the sum of n from 1 to 10".
+- Never write a list. If there are several points to make, say them as separate sentences.`;
+
   // The key-points block is what powers the "Key points to remember" panel.
   // A quiz doesn't need one — it produces questions, not revision notes. A
   // Socratic reply doesn't either: it is one question, and a list of key
   // points under it would hand the student the very thing we are asking them
-  // to work out for themselves.
-  const wantsKeyPoints = mode !== 'quiz' && mode !== 'socratic';
+  // to work out for themselves. A spoken reply doesn't either — it is read
+  // aloud, and a panel nobody is looking at is not a spoken answer.
+  const wantsKeyPoints = mode !== 'quiz' && mode !== 'socratic' && mode !== 'speak';
 
   // Extend the system prompt with web-search instructions when Tavily is
   // configured. This way the model understands exactly when to call web_search
   // and how to cite results — it only reaches the model when the tool is live.
-  const systemInstructionBase = `${SYSTEM_BASE}\nYou are Mia, the study assistant in StudyWorks. ${modeInstructions[mode]}${studentContext}${APP_CONTEXT}\n${FORMAT_RULES}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
+  const formatRules = mode === 'speak' ? SPEAK_FORMAT_RULES : FORMAT_RULES;
+  const systemInstructionBase = `${SYSTEM_BASE}\nYou are Mia, the study assistant in StudyWorks. ${modeInstructions[mode]}${studentContext}${APP_CONTEXT}\n${formatRules}${wantsKeyPoints ? `\n${KEY_POINTS_INSTRUCTION}` : ''}`;
   const systemInstruction = process.env.TAVILY_API_KEY
     ? `${systemInstructionBase}${WEB_SEARCH_INSTRUCTION}`
     : systemInstructionBase;
@@ -1003,6 +1015,23 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
 
   const startMs = Date.now();
 
+  // How hard each mode thinks, and how much it is allowed to say.
+  //
+  // The spoken mode is the odd one out: the student is standing there
+  // waiting, so it thinks less and answers in a couple of sentences. A quiz
+  // is short for the same reason. Everything else is a page of study notes
+  // and gets the room it needs.
+  const generation: Record<TutorMode, { temperature: number; maxTokens: number; thinking: 'low' | 'medium' | 'high' }> = {
+    lesson:   { temperature: 0.7, maxTokens: 8000, thinking: 'medium' },
+    simpler:  { temperature: 0.7, maxTokens: 8000, thinking: 'medium' },
+    deeper:   { temperature: 0.7, maxTokens: 8000, thinking: 'medium' },
+    quiz:     { temperature: 0.4, maxTokens: 1200, thinking: 'low' },
+    socratic: { temperature: 0.6, maxTokens: 700,  thinking: 'low' },
+    chat:     { temperature: 0.7, maxTokens: 8000, thinking: 'medium' },
+    speak:    { temperature: 0.6, maxTokens: 900,  thinking: 'low' },
+  };
+  const gen = generation[mode];
+
   try {
     // runTutorWithSearch drives the Gemini function-calling loop. For OpenAI
     // users (who brought their own key) we fall back to a plain callProvider
@@ -1014,9 +1043,9 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
           apiKey:      cfg.apiKey,
           model:       cfg.model,
           messages,
-          temperature: mode === 'quiz' ? 0.4 : mode === 'socratic' ? 0.6 : 0.7,
-          maxTokens:   mode === 'quiz' ? 1200 : mode === 'socratic' ? 700 : 8000,
-          thinking:    mode === 'quiz' ? 'low' : mode === 'socratic' ? 'low' : 'medium',
+          temperature: gen.temperature,
+          maxTokens:   gen.maxTokens,
+          thinking:    gen.thinking,
           userId:      user.id,
         })
       : {
@@ -1025,9 +1054,9 @@ Diagram rules — a picture costs far more tokens than a sentence, so use the ch
             model:       cfg.model,
             apiKey:      cfg.apiKey,
             messages,
-            temperature: mode === 'quiz' ? 0.4 : mode === 'socratic' ? 0.6 : 0.7,
-            maxTokens:   mode === 'quiz' ? 1200 : mode === 'socratic' ? 700 : 8000,
-            thinking:    mode === 'quiz' ? 'low' : mode === 'socratic' ? 'low' : 'medium',
+            temperature: gen.temperature,
+            maxTokens:   gen.maxTokens,
+            thinking:    gen.thinking,
           }),
           sources:     [],
           searchCount: 0,
@@ -1110,8 +1139,12 @@ aiRouter.post('/ambient', requireAI, zValidator('json', AmbientBody), async c =>
 
   const profileBits = studentProfileBits(user);
   const audience = profileBits.length > 0
-    ? profileBits.join(', ')
-    : (educationLevel ?? user.educationLevel ?? 'college level');
+    ? studentAudience(profileBits)
+    : levelAudience(educationLevel ?? user.educationLevel);
+  // The room copilot answers the same student the tutor teaches, so it is
+  // held to the same level: a "Computer Science student in Year 2" is told
+  // things in the vocabulary and at the depth their course uses.
+  const studentCtx = studentSpeakingContext(profileBits);
 
   // The material matters more here than anywhere else: "what does this mean"
   // is unanswerable without knowing what "this" is.
@@ -1130,8 +1163,8 @@ aiRouter.post('/ambient', requireAI, zValidator('json', AmbientBody), async c =>
     if (documentBrief) material += `\n\nBriefing:\n${documentBrief.slice(0, 2000)}`;
   }
 
-  const system = `You are Mia, sitting in the room while a ${audience} student studies. You hear one sentence at a time, as a transcript, and you decide whether to speak.
-
+  const system = `You are Mia, sitting in the room while ${audience} studies. You hear one sentence at a time, as a transcript, and you decide whether to speak.
+${studentCtx}
 ${topic ? `They are studying: ${topic}` : 'They have not said what they are studying yet.'}${material}
 
 Decide, for THIS sentence only, whether it is worth answering.
