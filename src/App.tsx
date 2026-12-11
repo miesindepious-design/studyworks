@@ -15,8 +15,10 @@ import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
 import MiaVoiceButton from './components/MiaVoiceButton';
 import TutorChat, { type TutorApi } from './components/TutorChat';
-import { isAppCommand, parseCommand } from './utils/appCommands';
+import { isAppCommand } from './utils/appCommands';
+import { planVoiceTurn, recordsInTutorThread } from './utils/voiceRouting';
 import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
+import { installAudioUnlock } from './audio/tts';
 import { markWelcomeTourSeen, takeWelcomeTourRequest } from './lib/welcomeTour';
 import ShortcutsModal from './components/ShortcutsModal';
 import LoadingScreen from './components/LoadingScreen';
@@ -140,6 +142,12 @@ export default function App() {
 
   /** Finishes a desktop sign-in once the code has been handed over. */
   const finishDesktopAuth = useRef<(code: string) => void>(() => {});
+
+  // Her voice is rendered through Web Audio, and a page cannot start audio
+  // until it has been interacted with — a microphone event does not count.
+  // Opening the context on the first click or keypress means it is already
+  // running by the time she has something to say.
+  useEffect(() => installAudioUnlock(), []);
 
   useEffect(() => {
     finishDesktopAuth.current = async (code: string) => {
@@ -836,46 +844,92 @@ export default function App() {
   };
 
   /**
-   * What the student said.
+   * Answer a spoken question where the student already is.
+   *
+   * She is a copilot, not a destination. Asking her something used to be
+   * implemented by navigating to the tutor page and leaving the question
+   * there, which moved the page out from under the student and wrote the
+   * exchange into a conversation they were not looking at. The answer is
+   * spoken instead; nothing on screen changes.
+   *
+   * The tutor's own context is used when that page happens to be open, so
+   * "what about the second one" still has a referent.
+   */
+  const answerAloud = useCallback(async (question: string): Promise<string | null> => {
+    // Listening is free; answering is not.
+    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
+
+    const context = tutorApiRef.current?.context();
+    const history = context?.history?.length
+      ? context.history.slice(-8)
+      : ambientHistoryRef.current.slice(-8);
+
+    try {
+      const res = await askAmbient({
+        utterance: question,
+        topic: context?.topic ?? null,
+        history,
+        documents: context?.documents ?? [],
+      });
+      const reply = res.reply?.trim() || null;
+      if (!reply) return null;
+
+      ambientHistoryRef.current = [
+        ...ambientHistoryRef.current,
+        { role: 'user' as const, content: question },
+        { role: 'assistant' as const, content: reply },
+      ].slice(-12);
+
+      return reply;
+    } catch (err: any) {
+      // One sentence that could not be answered must not stop the listening.
+      console.warn('[copilot] could not answer:', err);
+      return null;
+    }
+  }, [tier, ai.hasOwnKey]);
+
+  /**
+   * What the student said, and what it should do.
    *
    * Mia has the same knowledge the assistant panel has, so she can do what the
    * panel can do: open a page, run a task, or say where something lives.
-   * Anything else is a question for the tutor — and that is the whole of
-   * "she switches to tutor mode": there is no mode to select, the request
-   * decides what she is.
+   * Anything else is a question, and a question is answered where it was
+   * asked — see `planVoiceTurn`, which cannot turn one into a page change.
    */
   const handleVoiceCommand = useCallback((text: string) => {
-    const q = text.trim();
-    if (!q) return;
+    const turn = planVoiceTurn(text);
+    if (!turn) return;
 
-    const command = parseCommand(q);
-
-    switch (command.kind) {
+    switch (turn.kind) {
       case 'navigate':
-        navigateTo(command.view);
+        navigateTo(turn.view);
         // "open the tutor and explain fractions" is one instruction: the page
         // opens and the question is already waiting in it.
-        if (command.ask) setPendingVoiceQuestion(command.ask);
-        addToast(command.say, 'success');
-        speakText(command.say);
+        if (turn.ask) setPendingVoiceQuestion(turn.ask);
+        addToast(turn.say, 'success');
+        speakText(turn.say);
         break;
-      case 'action':
-        handleCopilotAction(command.action);
-        addToast(command.say, 'success');
-        speakText(command.say);
+      case 'act':
+        handleCopilotAction(turn.action);
+        addToast(turn.say, 'success');
+        speakText(turn.say);
         break;
-      case 'guide':
-      case 'locate':
-        addToast(command.say, 'info');
-        speakText(command.say);
+      case 'say':
+        addToast(turn.say, 'info');
+        speakText(turn.say);
         break;
-      case 'ask':
-        // A study question opens the tutor with the question already in hand.
-        setPendingVoiceQuestion(command.text);
-        navigateTo('tutor');
+      case 'answer':
+        // A study question is answered out loud, in place. Asking her
+        // anything used to open the tutor page, which made her unusable while
+        // the student was reading — and wrote the exchange into a thread they
+        // had not opened.
+        void answerAloud(turn.question).then((reply) => {
+          if (reply) { speakText(reply); return; }
+          addToast('She could not answer that just now.', 'info');
+        });
         break;
     }
-  }, [addToast, handleCopilotAction, navigateTo]);
+  }, [addToast, answerAloud, handleCopilotAction, navigateTo]);
 
   /** Her name on its own gets a personal answer; a same-breath request goes
    * straight to the work so two replies do not overlap. */
@@ -910,41 +964,20 @@ export default function App() {
       return null;
     }
 
-    // Listening is free; answering is not. A student without AI access hears
-    // nothing rather than a stream of failed requests.
-    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
+    const reply = await answerAloud(utterance);
+    if (!reply) return null;
 
-    const context = tutorApiRef.current?.context();
-    const history = context?.history?.length
-      ? context.history.slice(-8)
-      : ambientHistoryRef.current.slice(-8);
-
-    try {
-      const res = await askAmbient({
-        utterance,
-        topic: context?.topic ?? null,
-        history,
-        documents: context?.documents ?? [],
-      });
-      const reply = res.reply?.trim() || null;
-      if (!reply) return null;
-
-      ambientHistoryRef.current = [
-        ...ambientHistoryRef.current,
-        { role: 'user' as const, content: utterance },
-        { role: 'assistant' as const, content: reply },
-      ].slice(-12);
-
-      // Show it in the tutor thread when that page is open, so a spoken
-      // answer is not lost the moment it stops being said.
+    // Writing into the tutor thread is a deliberate act, not a side effect of
+    // speaking. It needs the page open *and* tutor mode on — otherwise a
+    // sentence said while the student is reading their notes turns up in a
+    // conversation they never opened, and the thread fills with things they
+    // did not say to it.
+    if (recordsInTutorThread({ view: currentView, tutorMode })) {
       tutorApiRef.current?.appendTurn(utterance, reply);
-      return reply;
-    } catch (err: any) {
-      // One sentence that could not be answered must not stop the listening.
-      console.warn('[tutor mode] could not answer:', err);
-      return null;
     }
-  }, [tier, ai.hasOwnKey, handleVoiceCommand]);
+
+    return reply;
+  }, [answerAloud, currentView, handleVoiceCommand, tutorMode]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
