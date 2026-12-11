@@ -19,7 +19,10 @@
  *   free-tier throttle, an offline laptop, a key that was never added. A
  *   worse voice is a disappointment; silence is a bug.
  */
-import { pickBestVoice, splitForSpeech, stripEmoji } from './speech';
+import {
+  BROWSER_CHUNK_MAX, MODEL_CHUNK_MAX,
+  pickBestVoice, splitForSpeech, stripEmoji,
+} from './speech';
 import { speakWithModel, stopModelSpeech } from '../audio/tts';
 
 /** A short, personal spoken acknowledgement for a wake word. */
@@ -118,7 +121,12 @@ function speakWithBrowser(chunks: string[], rate: number, current: () => boolean
 export function speakText(text: string, rate = 0.98) {
   if (!text || typeof window === 'undefined') return;
 
-  const chunks = splitForSpeech(cleanForSpeech(text));
+  const clean = cleanForSpeech(text);
+
+  // The model gets whole sentences: its ceiling is high enough that a normal
+  // sentence is never broken at a comma, so the pacing inside it is the
+  // model's own rather than several fragments stitched together with gaps.
+  const chunks = splitForSpeech(clean, MODEL_CHUNK_MAX);
   if (!chunks.length) return;
 
   // The latest answer wins; never queue it behind an older monologue.
@@ -132,10 +140,11 @@ export function speakText(text: string, rate = 0.98) {
     .then((spoke) => {
       if (!current()) return;
       // Nothing was audible, so nothing has been lost by starting over in the
-      // browser's voice.
-      if (!spoke) speakWithBrowser(chunks, rate, current);
+      // browser's voice — and that voice has a lower ceiling, so it gets its
+      // own chunks rather than inheriting the model's longer ones.
+      if (!spoke) speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate, current);
     })
     .catch(() => {
-      if (current()) speakWithBrowser(chunks, rate, current);
+      if (current()) speakWithBrowser(splitForSpeech(clean, BROWSER_CHUNK_MAX), rate, current);
     });
 }

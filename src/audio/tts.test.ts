@@ -135,6 +135,28 @@ describe('speakWithModel', () => {
     expect(state.starts[1]).toBeGreaterThan(state.starts[0] + 0.9);
   });
 
+  it('gives a clause join less air than a finished thought', async () => {
+    // Each rendered line is exactly 1 s long, so the gap is whatever is left.
+    const gap = (i: number) => state.starts[i + 1] - state.starts[i] - 1;
+
+    await speakWithModel(['and then,', 'That is the idea.']);
+    const clause = gap(0);
+
+    state.starts.length = 0;
+    resetModelSpeechForTests();
+
+    await speakWithModel(['That is the idea.', 'Now the next one.']);
+    const sentence = gap(0);
+
+    // This is the whole point of the change: the join between two halves of a
+    // sentence is a breath, not a full stop. Identical gaps everywhere is what
+    // made her sound like a machine reading a list.
+    expect(clause).toBeLessThan(sentence);
+    // And neither is longer than the beat the student approved.
+    expect(sentence).toBeLessThanOrEqual(0.18);
+    expect(clause).toBeLessThanOrEqual(0.18);
+  });
+
   it('asks ahead, so a render becomes less of a pause', async () => {
     await speakWithModel(['One.', 'Two.', 'Three.', 'Four.']);
 

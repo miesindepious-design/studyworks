@@ -95,13 +95,34 @@ export const SPEECH_SPEED_LABELS: Record<SpeechSpeed, string> = {
 };
 
 /**
+ * Longest chunk handed to a voice in one request.
+ *
+ * The two voices have different reasons to be cut, which is why there are two
+ * numbers rather than one.
+ *
+ * The browser voice truncates anything past roughly fifteen seconds, so its
+ * ceiling is conservative and it *has* to break a long sentence somewhere.
+ *
+ * The model has no truncation limit at all. Cutting a sentence there was worse
+ * than useless: a fragment read on its own is finished off with a falling,
+ * end-of-sentence intonation and then followed by our own gap, so one long
+ * sentence arrived as several short ones with pauses in the wrong places. The
+ * model's own pacing inside a sentence is the thing being preserved, so the
+ * ceiling is high enough that a real sentence survives whole — and still
+ * finite, because a very long chunk is a very long render, and a render that
+ * misses its deadline drops the line entirely.
+ */
+export const BROWSER_CHUNK_MAX = 260;
+export const MODEL_CHUNK_MAX = 360;
+
+/**
  * Split a reply into speakable chunks.
  *
  * One utterance per sentence gives the voice natural pauses, and keeps every
  * utterance well under Chrome's ~15 second truncation limit. Sentences that
  * are still very long get broken at clause boundaries.
  */
-export function splitForSpeech(text: string, maxLength = 260): string[] {
+export function splitForSpeech(text: string, maxLength = BROWSER_CHUNK_MAX): string[] {
   if (!text) return [];
 
   const out: string[] = [];

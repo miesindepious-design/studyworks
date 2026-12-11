@@ -10,7 +10,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { pickBestVoice, splitForSpeech, stripEmoji, dropRepeatedHeads, SPEECH_RATES } from './speech';
+import { pickBestVoice, splitForSpeech, stripEmoji, dropRepeatedHeads, SPEECH_RATES, BROWSER_CHUNK_MAX, MODEL_CHUNK_MAX } from './speech';
 
 /** Minimal stand-in for SpeechSynthesisVoice. */
 function voice(name: string, lang: string, localService = true): SpeechSynthesisVoice {
@@ -90,6 +90,20 @@ describe('splitForSpeech', () => {
     for (const chunk of splitForSpeech(long)) {
       expect(chunk.length).toBeLessThanOrEqual(300);
     }
+  });
+
+  it('leaves a long sentence whole for the model, commas and all', () => {
+    // Splitting at a comma hands the model a fragment, which it finishes off
+    // with a falling, end-of-sentence intonation — and then we add a gap. One
+    // long sentence arrived as several short ones with pauses in the wrong
+    // places. The model's own pacing inside a sentence is the point.
+    const sentence = 'A fraction is a way of writing a part of a whole, which means the bottom number tells you how many equal pieces the whole was cut into, and the top number tells you how many of those pieces you happen to be holding, so three quarters means the whole was cut into four equal pieces and you have three of them.';
+    expect(sentence.length).toBeGreaterThan(BROWSER_CHUNK_MAX);
+    expect(sentence.length).toBeLessThanOrEqual(MODEL_CHUNK_MAX);
+
+    expect(splitForSpeech(sentence, MODEL_CHUNK_MAX)).toEqual([sentence]);
+    // The browser voice still has to break it: it truncates past ~15 s.
+    expect(splitForSpeech(sentence, BROWSER_CHUNK_MAX).length).toBeGreaterThan(1);
   });
 
   it('never drops text', () => {

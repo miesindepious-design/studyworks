@@ -23,7 +23,8 @@
  *   separate lines. That is a different voice, not a faster one, and the
  *   student chose this voice. v0.2.39 shipped the grouped version by mistake
  *   and was reverted in v0.2.40. The gap is handled by asking earlier
- *   (`REQUESTS_AHEAD`), which cannot change a single sample.
+ *   (`REQUESTS_AHEAD`) and by how much silence goes *between* lines
+ *   (`pauseAfter`), neither of which can change a single sample.
  *
  *   Nothing here is allowed to throw into the caller. A missing key, a
  *   throttle, no network, an audio device that will not start — every one
@@ -36,6 +37,7 @@
  *   cost the hundredth time.
  */
 import { speakAudio } from '../api/ai';
+import { pauseAfter } from './pacing';
 
 /** One decoded line, kept so a repeated sentence costs nothing. */
 interface CachedLine {
@@ -45,14 +47,6 @@ interface CachedLine {
 
 /** How many distinct lines to remember. A session's worth of greetings. */
 const CACHE_LIMIT = 24;
-
-/**
- * Silence inserted between sentences.
- *
- * The model already pauses within a sentence; this is the beat between them,
- * which is what makes her sound unhurried rather than clipped.
- */
-const BETWEEN_SENTENCES_S = 0.18;
 
 /**
  * How many sentences to ask for ahead of the one being spoken.
@@ -88,9 +82,15 @@ const RESUME_DEADLINE_MS = 400;
  * several seconds, and by then the student has been staring at silence — the
  * browser voice answering promptly is the better trade. Later sentences are
  * already covered by the one playing, so they can afford to wait.
+ *
+ * The later deadline is sized against the longest line the splitter will hand
+ * over (`MODEL_CHUNK_MAX`): rendering costs roughly what there is to say, so a
+ * deadline that suited a 260-character line is too tight once a line can be
+ * 360. Missing this deadline does not degrade — it drops the line and the
+ * answer stops there, which is far worse than waiting a few more seconds.
  */
 const FIRST_LINE_DEADLINE_MS = 4_000;
-const LINE_DEADLINE_MS = 8_000;
+const LINE_DEADLINE_MS = 11_000;
 
 /**
  * Resolve with the promise's value, or null if it takes too long.
@@ -296,9 +296,10 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
       source.buffer = buffer;
       source.connect(ctx.destination);
 
-      // The ideal moment is the end of the previous sentence. If the audio
-      // arrived early it waits for it; if it arrived late it starts now,
-      // because a late start is better than a longer wait.
+      // The ideal moment is the end of the previous sentence, plus a beat that
+      // suits how that sentence ended. If the audio arrived early it waits for
+      // it; if it arrived late it starts now, because a late start is better
+      // than a longer wait.
       const startAt = Math.max(ctx.currentTime + 0.02, nextStart);
       try {
         source.start(startAt);
@@ -311,7 +312,12 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
       playing.add(source);
       source.onended = () => playing.delete(source);
 
-      nextStart = startAt + buffer.duration + BETWEEN_SENTENCES_S;
+      // The model already pauses inside a sentence; this is the beat *between*
+      // lines, and it is chosen by how the line ended rather than being one
+      // fixed length for every join. It is silence we add, so no sample the
+      // model returned is touched — and it is capped at the 0.18 s that
+      // already sounded right, so no join can become longer than it was.
+      nextStart = startAt + buffer.duration + pauseAfter(chunks[i]);
     }
   }
 
