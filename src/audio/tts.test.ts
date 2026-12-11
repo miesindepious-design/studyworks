@@ -38,7 +38,7 @@ vi.mock('../api/ai', () => ({
   }),
 }));
 
-import { speakWithModel, stopModelSpeech, resetModelSpeechForTests } from './tts';
+import { speakWithModel, stopModelSpeech, resetModelSpeechForTests, groupForVoice } from './tts';
 
 class FakeBuffer {
   duration: number;
@@ -95,19 +95,23 @@ describe('speakWithModel', () => {
     expect(state.requested).toEqual([]);
   });
 
-  it('plays each sentence, one after another, with a beat between them', async () => {
+  it('plays a group of sentences as one continuous stretch of audio', async () => {
     expect(await speakWithModel(['First.', 'Second.'])).toBe(true);
 
-    expect(state.requested).toEqual(['First.', 'Second.']);
-    expect(state.starts).toHaveLength(2);
-    // The second starts after the first has finished — never on top of it.
-    expect(state.starts[1]).toBeGreaterThan(state.starts[0] + 0.9);
+    // One request for the group, not one per sentence. The sentences inside
+    // it are contiguous, so there is no server round trip in the middle of
+    // them — that round trip was the gap the student was hearing.
+    expect(state.requested).toEqual(['First. Second.']);
+    expect(state.starts).toHaveLength(1);
   });
 
-  it('asks for the next sentence before the current one has finished', async () => {
-    await speakWithModel(['One.', 'Two.', 'Three.']);
-    // Every sentence was rendered exactly once, in order.
-    expect(state.requested).toEqual(['One.', 'Two.', 'Three.']);
+  it('asks for the next group before the current one has finished', async () => {
+    await speakWithModel(['One.', 'Two.', 'Three.', 'Four.']);
+
+    // Two groups, two requests — not one request per sentence.
+    expect(state.requested).toEqual(['One. Two.', 'Three. Four.']);
+    // The second group starts after the first has finished, never on top of it.
+    expect(state.starts[1]).toBeGreaterThan(state.starts[0] + 0.9);
   });
 
   it('does not pay twice for a line it has already spoken', async () => {
@@ -125,12 +129,24 @@ describe('speakWithModel', () => {
     expect(state.starts).toEqual([]);
   });
 
-  it('keeps what it already said when a later sentence fails', async () => {
+  it('retries a failed group one sentence at a time', async () => {
+    // A throttled key refuses the whole request, so three sentences lost to
+    // one 429 would be worse than one.
+    state.failFor = new Set(['Third. Fourth.']);
+
+    expect(await speakWithModel(['First.', 'Second.', 'Third.', 'Fourth.'])).toBe(true);
+    expect(state.requested).toContain('Third.');
+    expect(state.requested).toContain('Fourth.');
+    // The first group still played.
+    expect(state.starts.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('stops when a group cannot be rendered at all', async () => {
     // The student has already heard Mia start. Restarting the whole answer in
     // a different voice mid-paragraph would be worse than letting it stop.
-    state.failFor = new Set(['Second.']);
+    state.failFor = new Set(['Third. Fourth.', 'Third.', 'Fourth.']);
 
-    expect(await speakWithModel(['First.', 'Second.'])).toBe(true);
+    expect(await speakWithModel(['First.', 'Second.', 'Third.', 'Fourth.'])).toBe(true);
     expect(state.starts).toHaveLength(1);
   });
 
@@ -196,5 +212,26 @@ describe('speakWithModel', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('groupForVoice', () => {
+  it('starts small and then widens', () => {
+    // The first group is small so she starts talking quickly; the rest are
+    // larger so the round trip is hidden behind what she is already saying.
+    expect(groupForVoice(['a', 'b', 'c', 'd', 'e'])).toEqual([
+      ['a', 'b'],
+      ['c', 'd', 'e'],
+    ]);
+  });
+
+  it('never loses a sentence', () => {
+    const chunks = Array.from({ length: 17 }, (_, i) => `s${i}`);
+    expect(groupForVoice(chunks).flat()).toEqual(chunks);
+  });
+
+  it('copes with nothing to say', () => {
+    expect(groupForVoice([])).toEqual([]);
+    expect(groupForVoice(['only one'])).toEqual([['only one']]);
   });
 });

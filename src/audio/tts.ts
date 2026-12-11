@@ -10,11 +10,17 @@
  *
  * Three things shape this:
  *
- *   Playback is streamed per sentence. The server renders one sentence per
- *   request, and the next is requested while the current one is still
- *   playing. Waiting for a whole answer to be rendered before starting would
- *   make her feel slower than the robotic voice she replaced, which is the
- *   one regression nobody would accept in exchange for sounding better.
+ *   Playback is streamed, not batched. The server renders the sentences in
+ *   small groups and the next group is requested while the current one is
+ *   still playing. Waiting for a whole answer to be rendered before starting
+ *   would make her feel slower than the robotic voice she replaced, which is
+ *   the one regression nobody would accept in exchange for sounding better.
+ *
+ *   A group is one request, not one sentence. Rendering a sentence at a time
+ *   put a server round trip between every two sentences, and the round trip
+ *   is slower than a short sentence takes to say — so the student heard a
+ *   gap where the pause should have been. One request for a few sentences
+ *   makes them contiguous: the only pause is the model's own.
  *
  *   Nothing here is allowed to throw into the caller. A missing key, a
  *   throttle, no network, an audio device that will not start — every one
@@ -44,6 +50,47 @@ const CACHE_LIMIT = 24;
  * which is what makes her sound unhurried rather than clipped.
  */
 const BETWEEN_SENTENCES_S = 0.18;
+
+/**
+ * How many sentences go into one render request.
+ *
+ * The first group is small so she starts talking as soon as she can; the rest
+ * are larger, because by then she is already speaking and the only thing that
+ * matters is that the next group is ready before the current one ends.
+ */
+const FIRST_GROUP_SIZE = 2;
+const GROUP_SIZE = 3;
+
+/**
+ * How many render requests are in flight at once.
+ *
+ * Two is the minimum that hides the round trip: one is being played and one
+ * is being rendered. With only one in flight, every gap between groups is a
+ * full server round trip — which is the gap the student was hearing.
+ */
+const REQUESTS_IN_FLIGHT = 2;
+
+/**
+ * Group the sentences into the render requests that will be made.
+ *
+ * Pure, and exported because this is where the timing bug lived and it needs
+ * to be checkable without an audio device.
+ */
+export function groupForVoice(
+  chunks: string[],
+  firstSize = FIRST_GROUP_SIZE,
+  size = GROUP_SIZE,
+): string[][] {
+  if (!chunks.length) return [];
+  const groups: string[][] = [];
+  let i = 0;
+  while (i < chunks.length) {
+    const take = groups.length === 0 ? firstSize : size;
+    groups.push(chunks.slice(i, i + take));
+    i += take;
+  }
+  return groups;
+}
 
 let context: AudioContext | null = null;
 let generation = 0;
@@ -232,28 +279,66 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
     }
   };
 
-  // One request in flight ahead of playback, so the next sentence is usually
-  // ready before the current one ends.
-  let inflight = line(chunks[0]);
+  /**
+   * Render one group of sentences.
+   *
+   * Normally that is a single request and a single audio file, which is the
+   * whole point: the sentences inside it are contiguous. If the request
+   * fails — a throttled key refuses the whole thing — the sentences are
+   * retried one at a time, because losing three sentences to a single 429 is
+   * worse than losing one.
+   */
+  const renderGroup = async (group: string[]): Promise<CachedLine[]> => {
+    const whole = await line(group.join(' '));
+    if (whole) return [whole];
+    if (group.length === 1) return [];
+    const singles = await Promise.all(group.map(s => line(s)));
+    return singles.filter((s): s is CachedLine => s !== null);
+  };
 
-  for (let i = 0; i < chunks.length; i += 1) {
+  const groups = groupForVoice(chunks);
+
+  /** One request per group, started once and awaited once. */
+  const requests = new Map<number, Promise<CachedLine[]>>();
+  const request = (i: number): Promise<CachedLine[]> => {
+    if (i >= groups.length) return Promise.resolve([]);
+    let p = requests.get(i);
+    if (!p) {
+      p = renderGroup(groups[i]);
+      requests.set(i, p);
+    }
+    return p;
+  };
+
+  // Fill the window before anything is awaited. The group being spoken and
+  // the group after it are both rendering from the start, so the round trip
+  // happens while she is talking rather than in the silence between.
+  for (let i = 0; i < REQUESTS_IN_FLIGHT; i += 1) request(i);
+
+  for (let i = 0; i < groups.length; i += 1) {
     // Bounded for the same reason as the resume above: a request that never
     // answers must not be able to leave her silent while the caller waits.
-    const current = await withDeadline(
-      inflight,
+    const buffers = await withDeadline(
+      request(i),
       i === 0 ? FIRST_LINE_DEADLINE_MS : LINE_DEADLINE_MS,
     );
     if (mine !== generation) return true;
-    if (!current) return started;
+    if (!buffers || !buffers.length) return started;
 
-    const next = i + 1 < chunks.length ? line(chunks[i + 1]) : null;
-    const buffer = toAudioBuffer(ctx, current);
+    // Keep the window full: this group is playing while the next one renders.
+    for (let k = 1; k <= REQUESTS_IN_FLIGHT; k += 1) request(i + k);
 
-    if (buffer) {
+    for (const current of buffers) {
+      const buffer = toAudioBuffer(ctx, current);
+      if (!buffer) continue;
+
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
 
+      // The ideal moment is the end of the previous sentence. If the audio
+      // arrived early it waits for it; if it arrived late it starts now,
+      // because a late start is better than a longer wait.
       const startAt = Math.max(ctx.currentTime + 0.02, nextStart);
       try {
         source.start(startAt);
@@ -268,8 +353,6 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
 
       nextStart = startAt + buffer.duration + BETWEEN_SENTENCES_S;
     }
-
-    inflight = next ?? Promise.resolve(null);
   }
 
   return started;
