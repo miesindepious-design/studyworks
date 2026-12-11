@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.38',
-    notes: "Fixes the voice, which shipped silent, and stops her taking you places. Her speech could not start because the app asked the audio system to begin before you had clicked anything, and then waited for a reply that never came — so she said nothing at all instead of falling back to the built-in voice. She now speaks without being clicked, gives up rather than waiting for ever, and uses a speech model that still exists. Asking her a question no longer throws you onto the tutor page: she answers out loud, where you are. The tutor conversation only records what you said into it, which means that page open and tutor mode on.",
-    pub_date: "2026-12-11T11:11:20.000Z",
+    version: '0.2.39',
+    notes: "She teaches at your level again. Her answers were still being pitched at a generic student: the profile phrases reached the model with a doubled article, and a spoken question was being answered by the room copilot — the one that decides whether a remark in the room deserves a reply — so it never actually taught anything. A spoken question now goes to the tutor itself, in a spoken mode with no headings and no tables, pitched at your year and your course of study, and the tutor page now shows which level she is teaching at. The long pause between her sentences was a server round trip: she renders several sentences at once now, so the only gap is the one she means.",
+    pub_date: "2026-12-11T14:43:42.443Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lQUFlPbi8yTXdzSzluZ0dTZG5JbzBpb2VlNU9nWFA3UEdDQ0M1SjlKZ09SejAxd0xPMEJvZUVBSWVBOVYxMlRXV3k5cGh4dnQ0SXQ4QUZLcTgvVndJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTg3NDU3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zOAp1dEhaWDN1a01MV3Z5YWFLYXg5a29rdTVVenZWRXFBZEhwc0VPd3VBNnhUaDFLdm5KbkorWnZGK3pwbTNVNHRuK1FUbkVhbS9ZNkNZTWJWUnJEaWRCdz09Cg==",
-        url: 'https://github.com/miesindepious-design/studyworks/releases/download/v0.2.38/StudyWorks_0.2.38_x64-setup.exe',
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzVkbXVCQU82aWxwdTNiQ0hkb1BwY2JGMkloWFhLV1JRTlN4bkZIODNpU2NNeG5uU3hXOUhnMUFidDQvaU5jVlFTTXdJQ2pRQTFuSlVMeEhwNnI4aUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDAwMjE0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zOQpDQ0x3Y2lnYXNHcmtPL2FaRkpMdXdQb2xKQ0FWWTB2QVFrcERYMXJiYnFOdzhiaG9BUFoxK280S29yVnRwRUYvNlNTamYyb2lITVZtVmJKeWhNSTZDUT09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.39/StudyWorks_0.2.39_x64-setup.exe",
       },
     },
   });
