@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.40',
-    notes: "Her voice is back exactly as it was. The last release joined two or three sentences into one request to close the pause between them — which made her read them as a single utterance, and that is a different voice. My mistake. One sentence per request again, same text, same order, same beat between them. The pause is now attacked the only way that cannot touch the sound: the next sentences start rendering while the current one is still being spoken, instead of waiting for it to arrive. If the pause is still there, that is as far as it goes without changing the voice — and the voice wins.",
-    pub_date: "2026-12-11T15:54:28.772Z",
+    version: '0.2.41',
+    notes: "Her sentences now have the pauses a person gives them. The silence between two lines used to be one fixed length, so a comma got the same air as a full stop and every join sounded identical; the beat is now chosen by how the line ended — a breath at a clause, a full stop at a thought, less after a short line. Nothing about how she sounds has changed, and no pause is longer than before. Long sentences also stay in one piece now instead of being cut at their commas, so her own pacing inside a sentence is what you hear.",
+    pub_date: "2026-12-11T16:14:19.683Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3dnUUFLRENOdFd1U1ZuaHplWi9hdTNiczUrWEdqRDgvQnB1RGYvNG8xKzM3QjJkNFlrcWgwT3lmK1RCMFFEZjVrOGFKL0pobGVUd2VLc244NlZuRHc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA0NDQ5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MApTM1dYOXpoYzRGNXl1cHZjenMwQ0s0K1JBa0lUSHBIeWVvQkFEYjRrZHNtT3dGeHpuU0ZCb2RnbUYwVlZ4YXpnS1lqamtwbDBwNUtGRzRiTTZpZmJDUT09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.40/StudyWorks_0.2.40_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzg1VGUwd0xEK2N5Y1d6RDJCVUkrdGtOOS9GZU5XditFYzNtK1RQZXEyOGtYcitJNi93aUM5YlcvRW5pU2VBREpxVFJaRWVMaHlXaklXcUVJOUVQclFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA1NjUzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MQpBclNYcFJBeXBPcXh1bHZBTUo3Nkk5d1QwdjZJVkgxN2lwN05jRUs3NURoUUt2bVA4VXBldXpiWDRjR3FUVDh1bFN6VW5LZlJhUFFRUVltM1VrR0xEQT09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.41/StudyWorks_0.2.41_x64-setup.exe",
       },
     },
   });

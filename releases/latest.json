@@ -1,11 +1,11 @@
 {
-  "version": "0.2.40",
+  "version": "0.2.41",
   "notes": "Fixes the voice, which shipped silent, and stops her taking you places. Her speech could not start because the app asked the audio system to begin before you had clicked anything, and then waited for a reply that never came — so she said nothing at all instead of falling back to the built-in voice. She now speaks without being clicked, gives up rather than waiting for ever, and uses a speech model that still exists. Asking her a question no longer throws you onto the tutor page: she answers out loud, where you are. The tutor conversation only records what you said into it, which means that page open and tutor mode on.",
-  "pub_date": "2026-12-11T15:54:28.772Z",
+  "pub_date": "2026-12-11T16:14:19.683Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3dnUUFLRENOdFd1U1ZuaHplWi9hdTNiczUrWEdqRDgvQnB1RGYvNG8xKzM3QjJkNFlrcWgwT3lmK1RCMFFEZjVrOGFKL0pobGVUd2VLc244NlZuRHc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA0NDQ5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MApTM1dYOXpoYzRGNXl1cHZjenMwQ0s0K1JBa0lUSHBIeWVvQkFEYjRrZHNtT3dGeHpuU0ZCb2RnbUYwVlZ4YXpnS1lqamtwbDBwNUtGRzRiTTZpZmJDUT09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.40/StudyWorks_0.2.40_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzg1VGUwd0xEK2N5Y1d6RDJCVUkrdGtOOS9GZU5XditFYzNtK1RQZXEyOGtYcitJNi93aUM5YlcvRW5pU2VBREpxVFJaRWVMaHlXaklXcUVJOUVQclFRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA1NjUzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MQpBclNYcFJBeXBPcXh1bHZBTUo3Nkk5d1QwdjZJVkgxN2lwN05jRUs3NURoUUt2bVA4VXBldXpiWDRjR3FUVDh1bFN6VW5LZlJhUFFRUVltM1VrR0xEQT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.41/StudyWorks_0.2.41_x64-setup.exe"
     }
   }
 }
