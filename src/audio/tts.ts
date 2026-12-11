@@ -50,6 +50,55 @@ let generation = 0;
 const playing = new Set<AudioBufferSourceNode>();
 const cache = new Map<string, CachedLine>();
 
+/**
+ * How long to wait for the audio context to start before giving up on it.
+ *
+ * Short on purpose: this sits between the student asking something and her
+ * answering, so waiting is worse than speaking in the fallback voice.
+ */
+const RESUME_DEADLINE_MS = 400;
+
+/**
+ * How long to wait for a rendered sentence.
+ *
+ * The first one is tighter than the rest. A cold serverless function can take
+ * several seconds, and by then the student has been staring at silence — the
+ * browser voice answering promptly is the better trade. Later sentences are
+ * already covered by the one playing, so they can afford to wait.
+ */
+const FIRST_LINE_DEADLINE_MS = 4_000;
+const LINE_DEADLINE_MS = 8_000;
+
+/**
+ * Resolve with the promise's value, or null if it takes too long.
+ *
+ * Exists because `AudioContext.resume()` **does not settle** when the page has
+ * never been interacted with: it stays pending until a gesture arrives, which
+ * may be never. Awaiting it unconditionally is what silenced the app in
+ * v0.2.37 — the await never returned, so the caller never fell back, and the
+ * microphone looked broken.
+ */
+function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise<T | null>((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(null); },
+    );
+  });
+}
+
+/**
+ * Whether the context can actually be heard.
+ *
+ * A function rather than an inline comparison because `resume()` changes the
+ * state asynchronously: TypeScript narrows `ctx.state` at the first check and
+ * then insists the second one is impossible, which is the whole point here.
+ */
+function isRunning(ctx: AudioContext): boolean {
+  return (ctx.state as AudioContextState) === 'running';
+}
+
 /** The shared output context, or null where audio is unavailable. */
 function audioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -60,6 +109,41 @@ function audioContext(): AudioContext | null {
     try { context = new Ctor(); } catch { return null; }
   }
   return context;
+}
+
+/**
+ * Start the audio context on the first real interaction, so it is already
+ * running by the time she has something to say.
+ *
+ * A page cannot start audio until it has been interacted with, and a
+ * microphone event is not an interaction. Without this, the first greeting
+ * after a fresh launch would either wait for a click that may never come or
+ * be spoken in the fallback voice. The desktop build additionally passes
+ * `--autoplay-policy=no-user-gesture-required` to the webview, which is what
+ * makes a voice-first app work without touching anything; this covers the
+ * browser build and any platform where that argument is ignored.
+ */
+export function installAudioUnlock(): () => void {
+  if (typeof window === 'undefined') return () => {};
+
+  const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+  const stop = () => {
+    for (const name of events) window.removeEventListener(name, unlock, true);
+  };
+
+  function unlock() {
+    const ctx = audioContext();
+    if (!ctx) { stop(); return; }
+    if (ctx.state === 'running') { stop(); return; }
+    // Called from inside the gesture, so this one does settle.
+    void ctx.resume().then(() => {
+      if (context?.state === 'running') stop();
+    }).catch(() => stop());
+  }
+
+  for (const name of events) window.addEventListener(name, unlock, true);
+  return stop;
 }
 
 /** Turn the API's little-endian 16-bit PCM into something playable. */
@@ -118,10 +202,15 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
   if (!ctx || !chunks.length) return false;
 
   const mine = generation;
-  // A context created before a user gesture starts suspended; resuming here
-  // is what makes the first wake-word greeting audible.
-  if (ctx.state === 'suspended') {
-    try { await ctx.resume(); } catch { return false; }
+
+  // The context has to be *running*, not merely asked to run. A suspended
+  // context accepts scheduled sources without complaint and plays them to
+  // nowhere, so treating "resume was called" as success produced silence that
+  // the caller believed had been spoken. Bounded, because resume() never
+  // settles without a user gesture — that hang is what broke the last release.
+  if (!isRunning(ctx)) {
+    await withDeadline(ctx.resume(), RESUME_DEADLINE_MS);
+    if (!isRunning(ctx)) return false;
   }
 
   let started = false;
@@ -148,7 +237,12 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
   let inflight = line(chunks[0]);
 
   for (let i = 0; i < chunks.length; i += 1) {
-    const current = await inflight;
+    // Bounded for the same reason as the resume above: a request that never
+    // answers must not be able to leave her silent while the caller waits.
+    const current = await withDeadline(
+      inflight,
+      i === 0 ? FIRST_LINE_DEADLINE_MS : LINE_DEADLINE_MS,
+    );
     if (mine !== generation) return true;
     if (!current) return started;
 

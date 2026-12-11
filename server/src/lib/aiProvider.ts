@@ -421,10 +421,17 @@ export async function transcribeRecording(opts: {
  * sending text through a speech model bills audio tokens for a chat reply.
  * The two are never interchangeable, so this list is used on its own.
  */
+/**
+ * Speech models, newest first.
+ *
+ * The names move: `gemini-2.5-*-preview-tts` was already dead by the time this
+ * shipped, and `gemini-3.1-flash-tts-preview` shut down on 17 November 2026.
+ * A retired name answers 404, which classifies as *transient*, so a list costs
+ * one round trip rather than the feature.
+ */
 export const TTS_MODELS = [
-  'gemini-2.5-flash-preview-tts',
-  'gemini-2.5-pro-preview-tts',
-  'gemini-2.0-flash-preview-tts',
+  'gemini-3.8-flash-tts',
+  'gemini-3.8-flash-lite-tts',
 ];
 
 /** The model tried first. */
@@ -452,6 +459,71 @@ function sampleRateOf(mimeType: string): number {
   const m = /rate=(\d+)/i.exec(mimeType || '');
   const rate = m ? Number(m[1]) : NaN;
   return Number.isFinite(rate) && rate >= 8000 && rate <= 48000 ? rate : 24_000;
+}
+
+/**
+ * Pull the samples out of a WAV container.
+ *
+ * Unary `generateContent` returns a **complete WAV file** (16-bit, 24 kHz,
+ * mono, 44-byte RIFF header), not the headerless PCM it used to. Handing
+ * those bytes to the client as if they were samples would play the header as
+ * a click and then run at the wrong length, so the container is stripped here
+ * and the client keeps the one contract it already had: samples + sample rate.
+ *
+ * Returns null when the file is not something this can read, which the caller
+ * must treat as a failure — never as silence.
+ */
+function pcmFromWav(buf: Buffer): { audio: Buffer; sampleRate: number } | null {
+  if (buf.length < 44) return null;
+  if (buf.toString('ascii', 0, 4) !== 'RIFF') return null;
+  if (buf.toString('ascii', 8, 12) !== 'WAVE') return null;
+
+  let offset = 12;
+  let sampleRate = 24_000;
+  let bits = 16;
+  let channels = 1;
+  let dataStart = -1;
+  let dataLength = 0;
+
+  while (offset + 8 <= buf.length) {
+    const id = buf.toString('ascii', offset, offset + 4);
+    const size = buf.readUInt32LE(offset + 4);
+    const body = offset + 8;
+
+    if (id === 'fmt ' && body + 16 <= buf.length) {
+      channels = buf.readUInt16LE(body + 2);
+      sampleRate = buf.readUInt32LE(body + 4);
+      bits = buf.readUInt16LE(body + 14);
+    } else if (id === 'data') {
+      dataStart = body;
+      dataLength = Math.min(size, buf.length - body);
+      break;
+    }
+
+    // Chunks are word-aligned: an odd size is followed by a pad byte.
+    offset = body + size + (size % 2);
+  }
+
+  if (dataStart < 0 || dataLength <= 0) return null;
+  if (bits !== 16 || channels < 1) return null;
+
+  const samples = buf.subarray(dataStart, dataStart + dataLength);
+
+  if (channels === 1) return { audio: Buffer.from(samples), sampleRate };
+
+  // The client builds a mono buffer, so fold the channels down rather than
+  // letting it read interleaved stereo as if it were mono (which would play
+  // at double speed and half the pitch).
+  const frames = Math.floor(samples.length / (2 * channels));
+  const mono = Buffer.alloc(frames * 2);
+  for (let frame = 0; frame < frames; frame += 1) {
+    let sum = 0;
+    for (let channel = 0; channel < channels; channel += 1) {
+      sum += samples.readInt16LE((frame * channels + channel) * 2);
+    }
+    mono.writeInt16LE(Math.round(sum / channels), frame * 2);
+  }
+  return { audio: mono, sampleRate };
 }
 
 /** One speech attempt against one key. */
@@ -496,8 +568,22 @@ async function speakOnce(opts: {
   }
 
   const mimeType = String(inline.mimeType ?? inline.mime_type ?? 'audio/L16;rate=24000');
+  const bytes = Buffer.from(String(inline.data), 'base64');
+
+  // Newer speech models answer with a WAV container; older ones (and the
+  // streaming endpoint) answer with bare samples. Both are handled, and an
+  // unreadable WAV is an error rather than something to play as noise.
+  const isWav = /wav/i.test(mimeType) || bytes.toString('ascii', 0, 4) === 'RIFF';
+  if (isWav) {
+    const wav = pcmFromWav(bytes);
+    if (!wav) {
+      throw new ProviderError(502, 'The speech model returned audio we could not read.', 'transient');
+    }
+    return { audio: wav.audio, mimeType: 'audio/L16;codec=pcm;rate=' + wav.sampleRate, sampleRate: wav.sampleRate };
+  }
+
   return {
-    audio:      Buffer.from(String(inline.data), 'base64'),
+    audio:      bytes,
     mimeType,
     sampleRate: sampleRateOf(mimeType),
   };

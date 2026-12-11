@@ -151,4 +151,50 @@ describe('speakWithModel', () => {
     expect(await speakWithModel(['Hello.'])).toBe(true);
     expect(ctx.state).toBe('running');
   });
+
+  it('does not hang when the context can never start', async () => {
+    // This is the v0.2.37 bug, reproduced. A page that has never been
+    // interacted with has a suspended AudioContext, and resume() then stays
+    // pending for ever. Awaiting it unconditionally meant speakWithModel never
+    // returned, so the caller never fell back — she said nothing at all, and
+    // the microphone looked broken.
+    ctx.state = 'suspended';
+    ctx.resume = () => new Promise<void>(() => {}); // never settles
+
+    const before = Date.now();
+    const spoke = await speakWithModel(['Hello.']);
+    const elapsed = Date.now() - before;
+
+    expect(spoke).toBe(false);
+    expect(state.starts).toEqual([]);
+    // It gives up promptly rather than waiting for a gesture that may not come.
+    expect(elapsed).toBeLessThan(3_000);
+  });
+
+  it('refuses to schedule audio into a context that never started', async () => {
+    // resume() can resolve while the context stays suspended. A suspended
+    // context accepts sources without complaint and plays them to nowhere, so
+    // scheduling one would look like success and leave the student in silence.
+    ctx.state = 'suspended';
+    ctx.resume = async () => { /* resolves; the context stays suspended */ };
+
+    expect(await speakWithModel(['Hello.'])).toBe(false);
+    expect(state.starts).toEqual([]);
+  });
+
+  it('gives up on a sentence the server never returns', async () => {
+    // A cold serverless function must not hold the greeting hostage; falling
+    // back to the browser voice is better than an unbounded wait.
+    const { speakAudio } = await import('../api/ai');
+    vi.mocked(speakAudio).mockImplementationOnce(() => new Promise(() => {}) as never);
+
+    vi.useFakeTimers();
+    try {
+      const pending = speakWithModel(['Slow.']);
+      await vi.advanceTimersByTimeAsync(6_000);
+      expect(await pending).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

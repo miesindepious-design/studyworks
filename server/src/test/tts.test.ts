@@ -168,3 +168,77 @@ describe('speakWithGemini', () => {
     }
   });
 });
+
+/** A complete WAV file, which is what unary generateContent returns now. */
+function wav(samples: Buffer, { rate = 24_000, channels = 1 } = {}): Buffer {
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);                 // linear PCM
+  header.writeUInt16LE(channels, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * channels * 2, 28); // byte rate
+  header.writeUInt16LE(channels * 2, 32);        // block align
+  header.writeUInt16LE(16, 34);                  // bits per sample
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([header, samples]);
+}
+
+function asSpoken(bytes: Buffer, mimeType: string) {
+  return {
+    candidates: [{
+      content: { parts: [{ inlineData: { mimeType, data: bytes.toString('base64') } }] },
+    }],
+  };
+}
+
+describe('speakWithGemini — the audio format', () => {
+  it('strips the WAV container instead of playing the header as samples', async () => {
+    // Unary generateContent returns a complete WAV file (16-bit, 24 kHz,
+    // mono). Passing those bytes through as if they were samples would play
+    // the 44-byte header as a click and then run at the wrong length.
+    const samples = Buffer.alloc(48_000);
+    const gemini = stubGemini({}, asSpoken(wav(samples), 'audio/wav'));
+    try {
+      const spoken = await speakWithGemini({ text: 'Hi.', apiKey: 'user-key' });
+      expect(spoken.audio.length).toBe(48_000);
+      expect(spoken.sampleRate).toBe(24_000);
+    } finally {
+      gemini.restore();
+    }
+  });
+
+  it('folds stereo down rather than playing it at double speed', async () => {
+    // Interleaved stereo read as mono runs at double speed and half the pitch.
+    const frames = 1_000;
+    const stereo = Buffer.alloc(frames * 2 * 2);
+    for (let i = 0; i < frames; i += 1) {
+      stereo.writeInt16LE(1_000, i * 4);       // left
+      stereo.writeInt16LE(-1_000, i * 4 + 2);  // right
+    }
+    const gemini = stubGemini({}, asSpoken(wav(stereo, { channels: 2 }), 'audio/wav'));
+    try {
+      const spoken = await speakWithGemini({ text: 'Hi.', apiKey: 'user-key' });
+      expect(spoken.audio.length).toBe(frames * 2);
+      // Opposite phases average to silence rather than to full scale.
+      expect(spoken.audio.readInt16LE(0)).toBe(0);
+    } finally {
+      gemini.restore();
+    }
+  });
+
+  it('treats an unreadable WAV as a failure, not as noise to play', async () => {
+    const garbage = Buffer.concat([Buffer.from('RIFF', 'ascii'), Buffer.alloc(40, 7)]);
+    const gemini = stubGemini({}, asSpoken(garbage, 'audio/wav'));
+    try {
+      await expect(speakWithGemini({ text: 'Hi.', apiKey: 'user-key' }))
+        .rejects.toBeInstanceOf(ProviderError);
+    } finally {
+      gemini.restore();
+    }
+  });
+});
