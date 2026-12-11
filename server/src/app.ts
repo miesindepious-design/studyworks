@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.39',
-    notes: "She teaches at your level again. Her answers were still being pitched at a generic student: the profile phrases reached the model with a doubled article, and a spoken question was being answered by the room copilot — the one that decides whether a remark in the room deserves a reply — so it never actually taught anything. A spoken question now goes to the tutor itself, in a spoken mode with no headings and no tables, pitched at your year and your course of study, and the tutor page now shows which level she is teaching at. The long pause between her sentences was a server round trip: she renders several sentences at once now, so the only gap is the one she means.",
-    pub_date: "2026-12-11T14:43:42.443Z",
+    version: '0.2.40',
+    notes: "Her voice is back exactly as it was. The last release joined two or three sentences into one request to close the pause between them — which made her read them as a single utterance, and that is a different voice. My mistake. One sentence per request again, same text, same order, same beat between them. The pause is now attacked the only way that cannot touch the sound: the next sentences start rendering while the current one is still being spoken, instead of waiting for it to arrive. If the pause is still there, that is as far as it goes without changing the voice — and the voice wins.",
+    pub_date: "2026-12-11T15:54:28.772Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzVkbXVCQU82aWxwdTNiQ0hkb1BwY2JGMkloWFhLV1JRTlN4bkZIODNpU2NNeG5uU3hXOUhnMUFidDQvaU5jVlFTTXdJQ2pRQTFuSlVMeEhwNnI4aUFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDAwMjE0CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzlfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zOQpDQ0x3Y2lnYXNHcmtPL2FaRkpMdXdQb2xKQ0FWWTB2QVFrcERYMXJiYnFOdzhiaG9BUFoxK280S29yVnRwRUYvNlNTamYyb2lITVZtVmJKeWhNSTZDUT09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.39/StudyWorks_0.2.39_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3dnUUFLRENOdFd1U1ZuaHplWi9hdTNiczUrWEdqRDgvQnB1RGYvNG8xKzM3QjJkNFlrcWgwT3lmK1RCMFFEZjVrOGFKL0pobGVUd2VLc244NlZuRHc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDA0NDQ5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDBfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MApTM1dYOXpoYzRGNXl1cHZjenMwQ0s0K1JBa0lUSHBIeWVvQkFEYjRrZHNtT3dGeHpuU0ZCb2RnbUYwVlZ4YXpnS1lqamtwbDBwNUtGRzRiTTZpZmJDUT09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.40/StudyWorks_0.2.40_x64-setup.exe",
       },
     },
   });
