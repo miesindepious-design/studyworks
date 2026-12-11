@@ -10,17 +10,20 @@
  *
  * Three things shape this:
  *
- *   Playback is streamed, not batched. The server renders the sentences in
- *   small groups and the next group is requested while the current one is
- *   still playing. Waiting for a whole answer to be rendered before starting
- *   would make her feel slower than the robotic voice she replaced, which is
- *   the one regression nobody would accept in exchange for sounding better.
+ *   Playback is streamed, one sentence at a time. The next sentence is asked
+ *   for before the current one has finished. Waiting for a whole answer to be
+ *   rendered before starting would make her feel slower than the robotic
+ *   voice she replaced, which is the one regression nobody would accept in
+ *   exchange for sounding better.
  *
- *   A group is one request, not one sentence. Rendering a sentence at a time
- *   put a server round trip between every two sentences, and the round trip
- *   is slower than a short sentence takes to say — so the student heard a
- *   gap where the pause should have been. One request for a few sentences
- *   makes them contiguous: the only pause is the model's own.
+ *   One sentence per request, always. Rendering two or three sentences in one
+ *   request makes them *contiguous* — which looks like a fix for the pause
+ *   between sentences — but it also makes the model read them as one
+ *   utterance, and they run into each other instead of being spoken as
+ *   separate lines. That is a different voice, not a faster one, and the
+ *   student chose this voice. v0.2.39 shipped the grouped version by mistake
+ *   and was reverted in v0.2.40. The gap is handled by asking earlier
+ *   (`REQUESTS_AHEAD`), which cannot change a single sample.
  *
  *   Nothing here is allowed to throw into the caller. A missing key, a
  *   throttle, no network, an audio device that will not start — every one
@@ -52,45 +55,18 @@ const CACHE_LIMIT = 24;
 const BETWEEN_SENTENCES_S = 0.18;
 
 /**
- * How many sentences go into one render request.
+ * How many sentences to ask for ahead of the one being spoken.
  *
- * The first group is small so she starts talking as soon as she can; the rest
- * are larger, because by then she is already speaking and the only thing that
- * matters is that the next group is ready before the current one ends.
- */
-const FIRST_GROUP_SIZE = 2;
-const GROUP_SIZE = 3;
-
-/**
- * How many render requests are in flight at once.
+ * This is the only latency knob that cannot change her voice: it moves *when*
+ * a sentence is requested, never what is requested or how it is rendered. One
+ * ahead was the original behaviour, and a short sentence can be asked for and
+ * spoken before its render returns — which is the pause the student heard.
+ * Two ahead gives the render a whole extra sentence of playback to hide in.
  *
- * Two is the minimum that hides the round trip: one is being played and one
- * is being rendered. With only one in flight, every gap between groups is a
- * full server round trip — which is the gap the student was hearing.
+ * Kept at two rather than more: every sentence in the window is a concurrent
+ * request, and a throttled key that refuses them turns a pause into silence.
  */
-const REQUESTS_IN_FLIGHT = 2;
-
-/**
- * Group the sentences into the render requests that will be made.
- *
- * Pure, and exported because this is where the timing bug lived and it needs
- * to be checkable without an audio device.
- */
-export function groupForVoice(
-  chunks: string[],
-  firstSize = FIRST_GROUP_SIZE,
-  size = GROUP_SIZE,
-): string[][] {
-  if (!chunks.length) return [];
-  const groups: string[][] = [];
-  let i = 0;
-  while (i < chunks.length) {
-    const take = groups.length === 0 ? firstSize : size;
-    groups.push(chunks.slice(i, i + take));
-    i += take;
-  }
-  return groups;
-}
+const REQUESTS_AHEAD = 2;
 
 let context: AudioContext | null = null;
 let generation = 0;
@@ -280,58 +256,42 @@ export async function speakWithModel(chunks: string[]): Promise<boolean> {
   };
 
   /**
-   * Render one group of sentences.
+   * One request per sentence, started once and awaited once.
    *
-   * Normally that is a single request and a single audio file, which is the
-   * whole point: the sentences inside it are contiguous. If the request
-   * fails — a throttled key refuses the whole thing — the sentences are
-   * retried one at a time, because losing three sentences to a single 429 is
-   * worse than losing one.
+   * The request is for `chunks[i]` exactly — a single sentence, on its own.
+   * Nothing here joins sentences together, because that is what changed the
+   * voice in v0.2.39.
    */
-  const renderGroup = async (group: string[]): Promise<CachedLine[]> => {
-    const whole = await line(group.join(' '));
-    if (whole) return [whole];
-    if (group.length === 1) return [];
-    const singles = await Promise.all(group.map(s => line(s)));
-    return singles.filter((s): s is CachedLine => s !== null);
-  };
-
-  const groups = groupForVoice(chunks);
-
-  /** One request per group, started once and awaited once. */
-  const requests = new Map<number, Promise<CachedLine[]>>();
-  const request = (i: number): Promise<CachedLine[]> => {
-    if (i >= groups.length) return Promise.resolve([]);
+  const requests = new Map<number, Promise<CachedLine | null>>();
+  const request = (i: number): Promise<CachedLine | null> => {
+    if (i >= chunks.length) return Promise.resolve(null);
     let p = requests.get(i);
     if (!p) {
-      p = renderGroup(groups[i]);
+      p = line(chunks[i]);
       requests.set(i, p);
     }
     return p;
   };
 
-  // Fill the window before anything is awaited. The group being spoken and
-  // the group after it are both rendering from the start, so the round trip
-  // happens while she is talking rather than in the silence between.
-  for (let i = 0; i < REQUESTS_IN_FLIGHT; i += 1) request(i);
+  // Fill the window before anything is awaited, so the renders overlap the
+  // playback instead of queueing behind it.
+  for (let i = 0; i <= REQUESTS_AHEAD; i += 1) request(i);
 
-  for (let i = 0; i < groups.length; i += 1) {
+  for (let i = 0; i < chunks.length; i += 1) {
     // Bounded for the same reason as the resume above: a request that never
     // answers must not be able to leave her silent while the caller waits.
-    const buffers = await withDeadline(
+    const current = await withDeadline(
       request(i),
       i === 0 ? FIRST_LINE_DEADLINE_MS : LINE_DEADLINE_MS,
     );
     if (mine !== generation) return true;
-    if (!buffers || !buffers.length) return started;
+    if (!current) return started;
 
-    // Keep the window full: this group is playing while the next one renders.
-    for (let k = 1; k <= REQUESTS_IN_FLIGHT; k += 1) request(i + k);
+    // Keep the window full: this sentence is playing while later ones render.
+    request(i + REQUESTS_AHEAD);
 
-    for (const current of buffers) {
-      const buffer = toAudioBuffer(ctx, current);
-      if (!buffer) continue;
-
+    const buffer = toAudioBuffer(ctx, current);
+    if (buffer) {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);

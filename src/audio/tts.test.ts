@@ -7,7 +7,12 @@
  *   - nothing audible → false, so the caller uses the browser voice;
  *   - something audible → true, even if a later sentence failed, because
  *     restarting the answer in a different voice mid-paragraph is worse;
- *   - a repeated line is not re-requested, because speech is billed.
+ *   - a repeated line is not re-requested, because speech is billed;
+ *   - **one sentence per request, never a joined pair.** That last one is not
+ *     a performance note: v0.2.39 joined sentences to close the pause between
+ *     them, the model read them as one utterance, and the student heard a
+ *     different voice. The fix was reverted in v0.2.40, and this test is why
+ *     it cannot come back by accident.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -22,23 +27,36 @@ const state = vi.hoisted(() => ({
   failFor: new Set<string>(),
   /** Return zero-length audio for these texts. */
   silentFor: new Set<string>(),
+  /** How many requests were open at the same time, at the peak. */
+  peakInFlight: 0,
+  inFlight: 0,
 }));
 
 vi.mock('../api/ai', () => ({
   speakAudio: vi.fn(async (text: string) => {
     state.requested.push(text);
-    if (state.failFirst > 0) {
-      state.failFirst -= 1;
-      throw new Error('429');
+    state.inFlight += 1;
+    state.peakInFlight = Math.max(state.peakInFlight, state.inFlight);
+    try {
+      // A tick, so requests issued together are observed together. The real
+      // call is a network round trip; this only has to be slower than the
+      // loop that issues them.
+      await new Promise(r => setTimeout(r, 0));
+      if (state.failFirst > 0) {
+        state.failFirst -= 1;
+        throw new Error('429');
+      }
+      if (state.failFor.has(text)) throw new Error('429');
+      const samples = state.silentFor.has(text) ? 0 : 24_000; // 1 s at 24 kHz
+      const pcm = new ArrayBuffer(samples * 2);
+      return { pcm, sampleRate: 24_000 };
+    } finally {
+      state.inFlight -= 1;
     }
-    if (state.failFor.has(text)) throw new Error('429');
-    const samples = state.silentFor.has(text) ? 0 : 24_000; // 1 s at 24 kHz
-    const pcm = new ArrayBuffer(samples * 2);
-    return { pcm, sampleRate: 24_000 };
   }),
 }));
 
-import { speakWithModel, stopModelSpeech, resetModelSpeechForTests, groupForVoice } from './tts';
+import { speakWithModel, stopModelSpeech, resetModelSpeechForTests } from './tts';
 
 class FakeBuffer {
   duration: number;
@@ -83,6 +101,8 @@ beforeEach(() => {
   state.failFirst = 0;
   state.failFor = new Set();
   state.silentFor = new Set();
+  state.peakInFlight = 0;
+  state.inFlight = 0;
   ctx = new FakeContext();
   vi.stubGlobal('AudioContext', function () { return ctx; });
 });
@@ -95,23 +115,34 @@ describe('speakWithModel', () => {
     expect(state.requested).toEqual([]);
   });
 
-  it('plays a group of sentences as one continuous stretch of audio', async () => {
-    expect(await speakWithModel(['First.', 'Second.'])).toBe(true);
+  it('asks the model for one sentence at a time, never a joined pair', async () => {
+    expect(await speakWithModel(['First.', 'Second.', 'Third.'])).toBe(true);
 
-    // One request for the group, not one per sentence. The sentences inside
-    // it are contiguous, so there is no server round trip in the middle of
-    // them — that round trip was the gap the student was hearing.
-    expect(state.requested).toEqual(['First. Second.']);
-    expect(state.starts).toHaveLength(1);
+    // The voice is the thing being protected here. Joining sentences into one
+    // request made them contiguous — and made the model read them as a single
+    // utterance, which is a different voice.
+    expect(state.requested).toEqual(['First.', 'Second.', 'Third.']);
+    for (const text of state.requested) {
+      expect(text).not.toMatch(/\.\s/);
+    }
   });
 
-  it('asks for the next group before the current one has finished', async () => {
+  it('plays each sentence after the one before it, with a beat between them', async () => {
+    expect(await speakWithModel(['First.', 'Second.'])).toBe(true);
+
+    expect(state.starts).toHaveLength(2);
+    // The second starts after the first has finished — never on top of it.
+    expect(state.starts[1]).toBeGreaterThan(state.starts[0] + 0.9);
+  });
+
+  it('asks ahead, so a render becomes less of a pause', async () => {
     await speakWithModel(['One.', 'Two.', 'Three.', 'Four.']);
 
-    // Two groups, two requests — not one request per sentence.
-    expect(state.requested).toEqual(['One. Two.', 'Three. Four.']);
-    // The second group starts after the first has finished, never on top of it.
-    expect(state.starts[1]).toBeGreaterThan(state.starts[0] + 0.9);
+    // Every sentence asked for exactly once, in order, on its own.
+    expect(state.requested).toEqual(['One.', 'Two.', 'Three.', 'Four.']);
+    // And more than one request was open at a time, which is the only latency
+    // knob that cannot change a single sample.
+    expect(state.peakInFlight).toBeGreaterThan(1);
   });
 
   it('does not pay twice for a line it has already spoken', async () => {
@@ -129,24 +160,12 @@ describe('speakWithModel', () => {
     expect(state.starts).toEqual([]);
   });
 
-  it('retries a failed group one sentence at a time', async () => {
-    // A throttled key refuses the whole request, so three sentences lost to
-    // one 429 would be worse than one.
-    state.failFor = new Set(['Third. Fourth.']);
-
-    expect(await speakWithModel(['First.', 'Second.', 'Third.', 'Fourth.'])).toBe(true);
-    expect(state.requested).toContain('Third.');
-    expect(state.requested).toContain('Fourth.');
-    // The first group still played.
-    expect(state.starts.length).toBeGreaterThanOrEqual(1);
-  });
-
-  it('stops when a group cannot be rendered at all', async () => {
+  it('keeps what it already said when a later sentence fails', async () => {
     // The student has already heard Mia start. Restarting the whole answer in
     // a different voice mid-paragraph would be worse than letting it stop.
-    state.failFor = new Set(['Third. Fourth.', 'Third.', 'Fourth.']);
+    state.failFor = new Set(['Second.']);
 
-    expect(await speakWithModel(['First.', 'Second.', 'Third.', 'Fourth.'])).toBe(true);
+    expect(await speakWithModel(['First.', 'Second.'])).toBe(true);
     expect(state.starts).toHaveLength(1);
   });
 
@@ -212,26 +231,5 @@ describe('speakWithModel', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe('groupForVoice', () => {
-  it('starts small and then widens', () => {
-    // The first group is small so she starts talking quickly; the rest are
-    // larger so the round trip is hidden behind what she is already saying.
-    expect(groupForVoice(['a', 'b', 'c', 'd', 'e'])).toEqual([
-      ['a', 'b'],
-      ['c', 'd', 'e'],
-    ]);
-  });
-
-  it('never loses a sentence', () => {
-    const chunks = Array.from({ length: 17 }, (_, i) => `s${i}`);
-    expect(groupForVoice(chunks).flat()).toEqual(chunks);
-  });
-
-  it('copes with nothing to say', () => {
-    expect(groupForVoice([])).toEqual([]);
-    expect(groupForVoice(['only one'])).toEqual([['only one']]);
   });
 });
