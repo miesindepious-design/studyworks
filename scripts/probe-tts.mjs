@@ -14,12 +14,11 @@
  *   pitch variation      — liveliness. Cheerful speech swings more.
  *
  * Usage:
- *   node scripts/probe-tts.mjs                 # default matrix
- *   node scripts/probe-tts.mjs --voices        # does this voice name exist
+ *   node scripts/probe-tts.mjs
  *
  * Reads AI_API_KEY from server/.env.
  */
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -174,4 +173,3 @@ await measure('primary vs lite (line)', { model: TTS, voice: 'Sulafat', text: li
 await measure('primary vs lite (line)', { model: LITE, voice: 'Sulafat', text: line });
 
 console.log('\n' + JSON.stringify(rows, null, 1));
-writeFileSync(resolve(root, 'probe-tts.json'), JSON.stringify(rows, null, 1));
