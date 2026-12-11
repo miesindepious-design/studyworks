@@ -1,11 +1,11 @@
 {
-  "version": "0.2.37",
-  "notes": "Mia sounds like a person now. Her voice was previously whatever voice your computer had installed, and on a standard Windows machine that is a legacy synthesiser from the 2000s — which is why she read answers in something flat and robotic. Her speech is now rendered by Gemini, warm and unhurried. The words she says leave your device to be voiced; the microphone audio still does not. If the voice cannot be reached — no key, offline, a busy minute — she falls back to the built-in voice rather than going silent.",
-  "pub_date": "2026-12-10T07:05:40.000Z",
+  "version": "0.2.38",
+  "notes": "Fixes the voice, which shipped silent, and stops her taking you places. Her speech could not start because the app asked the audio system to begin before you had clicked anything, and then waited for a reply that never came — so she said nothing at all instead of falling back to the built-in voice. She now speaks without being clicked, gives up rather than waiting for ever, and uses a speech model that still exists. Asking her a question no longer throws you onto the tutor page: she answers out loud, where you are. The tutor conversation only records what you said into it, which means that page open and tutor mode on.",
+  "pub_date": "2026-12-11T11:11:20.000Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzBrTEJTc2kvV3V4ZEh0cXQvbVpvb0huSExPUmE5aFQ0ZkRIVjB2ekdEekhkZ2M2UThYSHFONk5YYVZFZEVGWFBzeWx6SmhFaWtJLzcxRW4yaURqR0FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2ODg2MzE2CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zNwpjYzdIRWVvcjlzUW85Z1lWRFlmREx1RE45djdxcDFBamRQWTVWUC9vYWMvT1NoYW8zZFRCTGlsSGFWbnpqRTd6SmwyeW9zckliNGtZZUVPenpKdTBCZz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.37/StudyWorks_0.2.37_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrL3lQUFlPbi8yTXdzSzluZ0dTZG5JbzBpb2VlNU9nWFA3UEdDQ0M1SjlKZ09SejAxd0xPMEJvZUVBSWVBOVYxMlRXV3k5cGh4dnQ0SXQ4QUZLcTgvVndJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2OTg3NDU3CWZpbGU6U3R1ZHlXb3Jrc18wLjIuMzhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi4zOAp1dEhaWDN1a01MV3Z5YWFLYXg5a29rdTVVenZWRXFBZEhwc0VPd3VBNnhUaDFLdm5KbkorWnZGK3pwbTNVNHRuK1FUbkVhbS9ZNkNZTWJWUnJEaWRCdz09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.38/StudyWorks_0.2.38_x64-setup.exe"
     }
   }
 }
