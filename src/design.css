@@ -6020,6 +6020,150 @@ select.sw-focus-select option {
 .sw-chat-stop:hover { background: var(--sw-hover); color: var(--sw-text); }
 .sw-chat-stop-square { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 
+/* ── Past conversations ──────────────────────────────────────────────────────
+   A menu hanging off the header, not a panel inside the thread: the thread
+   scrolls, and anything inside it would be clipped by its own overflow. */
+.sw-chat-history-wrap { position: relative; }
+.sw-chat-history-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-sm);
+  background: transparent;
+  color: var(--sw-text-2);
+  font-family: var(--sw-font-body);
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.sw-chat-history-btn:hover,
+.sw-chat-history-btn.on {
+  background: var(--sw-hover);
+  color: var(--sw-text);
+  border-color: var(--sw-accent-line);
+}
+
+.sw-chat-history {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 78vw);
+  max-height: min(420px, 60vh);
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-r-md);
+  background: var(--sw-panel);
+  box-shadow: var(--sw-shadow-lg);
+  overflow: hidden;
+  animation: sw-history-in .14s var(--sw-ease);
+}
+@keyframes sw-history-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.sw-chat-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--sw-line);
+}
+.sw-chat-history-title-row {
+  margin: 0;
+  font-family: var(--sw-font-head);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  color: var(--sw-text-3);
+}
+.sw-chat-history-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--sw-accent-line);
+  border-radius: var(--sw-r-xs);
+  background: var(--sw-accent-soft);
+  color: var(--sw-accent);
+  font-family: var(--sw-font-body);
+  font-size: .6875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sw-chat-history-new:hover { filter: brightness(1.05); }
+
+.sw-chat-history-empty {
+  margin: 0;
+  padding: 16px 12px;
+  font-size: .8125rem;
+  color: var(--sw-text-3);
+}
+
+.sw-chat-history-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow-y: auto;
+}
+.sw-chat-history-item {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  border-radius: var(--sw-r-sm);
+}
+.sw-chat-history-item:hover { background: var(--sw-hover); }
+.sw-chat-history-item.is-active { background: var(--sw-accent-soft); }
+.sw-chat-history-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: var(--sw-r-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.sw-chat-history-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: .8125rem;
+  font-weight: 600;
+  color: var(--sw-text);
+}
+.sw-chat-history-meta {
+  font-size: .6875rem;
+  color: var(--sw-text-3);
+}
+.sw-chat-history-del {
+  flex-shrink: 0;
+  width: 30px;
+  border: 0;
+  border-radius: var(--sw-r-sm);
+  background: transparent;
+  color: var(--sw-text-3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .12s, color .12s;
+}
+.sw-chat-history-item:hover .sw-chat-history-del,
+.sw-chat-history-del:focus-visible { opacity: 1; }
+.sw-chat-history-del:hover { color: var(--sw-danger, #d9534f); }
+
 /* The level Mia is teaching at. Quieter than the tutor-mode switch — it is
    information, not a control — but it has to be readable at a glance, because
    "she is not tutoring at my level" is invisible unless the level is shown.
@@ -6251,7 +6395,9 @@ select.sw-focus-select option {
 @media (max-width: 640px) {
   .sw-chat-head { min-height: 56px; padding: 9px 14px; }
   .sw-chat-subtitle { display: none; }
-  .sw-chat-new { width: 32px; padding: 0; justify-content: center; font-size: 0; }
+  .sw-chat-new,
+  .sw-chat-history-btn { width: 32px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .sw-chat-history { width: min(320px, 86vw); }
   .sw-chat.is-welcome .sw-chat-scroll { padding: 18px 14px; }
   .sw-chat-welcome { padding: 20px 0 30px; }
   .sw-chat-hero { margin-bottom: 22px; }

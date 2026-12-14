@@ -1,6 +1,10 @@
 /**
  * Mia's agent workspace: a quiet welcome, a plus-button composer and
  * document chips. These tests drive the real component, not a static mockup.
+ *
+ * The transcript rules are here too, because they are the point of the page:
+ * what the student said is written down, what she answered is written down,
+ * and the conversation survives leaving the page.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, createElement } from 'react';
@@ -30,12 +34,13 @@ async function flush() {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 }
 
-async function mount() {
+async function mount(extra: Record<string, any> = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
   const addToast = vi.fn();
   const addDocuments = vi.fn();
+  const onAnswerShown = vi.fn();
   await act(async () => {
     root.render(createElement(TutorChat, {
       tier: 'pro',
@@ -43,10 +48,12 @@ async function mount() {
       addToast,
       addDocuments,
       setCurrentView: vi.fn(),
+      onAnswerShown,
+      ...extra,
     }));
   });
   await flush();
-  return { container, root, addToast, addDocuments };
+  return { container, root, addToast, addDocuments, onAnswerShown };
 }
 
 function button(container: HTMLElement, label: string) {
@@ -63,8 +70,22 @@ async function click(container: HTMLElement, label: string) {
   await flush();
 }
 
+/** Type a question and send it. */
+async function ask(container: HTMLElement, text: string) {
+  const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
+  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
+  await act(async () => {
+    setter.call(textarea, text);
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await click(container, 'Send message');
+}
+
 beforeEach(() => {
   document.body.innerHTML = '';
+  // The conversation is persisted, so one test's thread would otherwise be
+  // restored by the next mount and the history list would never be empty.
+  localStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -110,13 +131,7 @@ describe("Mia's agent workspace", () => {
     let finish!: (value: TutorResponse) => void;
     vi.mocked(serverTutor).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const { container, root } = await mount();
-    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(textarea, 'Explain osmosis');
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await click(container, 'Send message');
+    await ask(container, 'Explain osmosis');
     await click(container, 'Stop');
     finish({ response: 'This answer should be ignored', sources: [], topic: 'Explain osmosis', mode: 'chat', educationLevel: null });
     await flush();
@@ -128,15 +143,9 @@ describe("Mia's agent workspace", () => {
     let finish!: (value: TutorResponse) => void;
     vi.mocked(serverTutor).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const { container, root } = await mount();
-    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(textarea, 'Explain osmosis');
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await click(container, 'Send message');
+    await ask(container, 'Explain osmosis');
     await click(container, 'Stop');
-    await click(container, 'New conversation');
+    await click(container, 'New chat');
     finish({ response: 'This answer belongs to the old conversation', sources: [], topic: 'Explain osmosis', mode: 'chat', educationLevel: null });
     await flush();
     expect(container.querySelector('.sw-chat-welcome')).toBeTruthy();
@@ -151,13 +160,7 @@ describe("Mia's agent workspace", () => {
       .mockImplementationOnce(() => new Promise(resolve => { finishOld = resolve; }))
       .mockImplementationOnce(() => new Promise(resolve => { finishNew = resolve; }));
     const { container, root, addToast, addDocuments } = await mount();
-    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(textarea, 'Old question');
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await click(container, 'Send message');
+    await ask(container, 'Old question');
     await act(async () => {
       root.render(createElement(TutorChat, {
         tier: 'pro',
@@ -166,6 +169,7 @@ describe("Mia's agent workspace", () => {
         addDocuments,
         setCurrentView: vi.fn(),
         pendingQuestion: 'What is 2 plus 2?',
+        askNonce: 1,
         onPendingQuestionConsumed: vi.fn(),
         interruptSignal: 1,
       }));
@@ -175,7 +179,6 @@ describe("Mia's agent workspace", () => {
     finishNew({ response: 'The answer is 4.', sources: [], topic: 'What is 2 plus 2?', mode: 'chat', educationLevel: null });
     await flush();
     expect(container.textContent).toContain('The answer is 4.');
-    expect(speakText).toHaveBeenCalledWith('The answer is 4.');
     finishOld({ response: 'The old answer must not appear.', sources: [], topic: 'Old question', mode: 'chat', educationLevel: null });
     await flush();
     expect(container.textContent).not.toContain('The old answer must not appear.');
@@ -184,18 +187,10 @@ describe("Mia's agent workspace", () => {
 
   it('moves the same composer to the dock when a conversation starts', async () => {
     const { container, root } = await mount();
-    const textarea = container.querySelector('.sw-chat-input') as HTMLTextAreaElement;
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
-    await act(async () => {
-      setter.call(textarea, 'Explain osmosis');
-      textarea.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await click(container, 'Send message');
-    await flush();
+    await ask(container, 'Explain osmosis');
 
     expect(serverTutor).toHaveBeenCalledWith(expect.objectContaining({ topic: 'Explain osmosis', mode: 'chat' }));
     expect(container.textContent).toContain('Osmosis is water moving across a membrane.');
-    expect(speakText).toHaveBeenCalledWith('## Osmosis\n\nOsmosis is **water moving** across a membrane.');
     expect(container.textContent).not.toContain('## Osmosis');
     expect(container.querySelector('.sw-chat-rich h3')?.textContent).toBe('Osmosis');
     expect(container.querySelector('.sw-chat-rich strong')?.textContent).toBe('water moving');
@@ -203,5 +198,93 @@ describe("Mia's agent workspace", () => {
     expect(container.querySelector('.sw-chat-dock .sw-chat-input')).toBeTruthy();
     expect(container.querySelector('.sw-chat-welcome')).toBeNull();
     await act(async () => root.unmount());
+  });
+});
+
+describe('the tutor writes the conversation down', () => {
+  it('writes what the student said and what she answered', async () => {
+    const { container, root } = await mount();
+    await ask(container, 'Explain osmosis');
+
+    const you = container.querySelector('.sw-chat-msg.you')?.textContent;
+    const mia = container.querySelector('.sw-chat-msg.mia')?.textContent;
+    expect(you).toContain('Explain osmosis');
+    expect(mia).toContain('Osmosis is water moving across a membrane.');
+    await act(async () => root.unmount());
+  });
+
+  it('stays silent with tutor mode off — the page is written, not read', async () => {
+    // This is the copilot handover case: the answer must not be read out.
+    const { container, root, onAnswerShown } = await mount();
+    await ask(container, 'Explain osmosis');
+
+    expect(speakText).not.toHaveBeenCalled();
+    expect(onAnswerShown).toHaveBeenCalledWith(expect.objectContaining({ question: 'Explain osmosis' }));
+    await act(async () => root.unmount());
+  });
+
+  it('speaks the answer in tutor mode', async () => {
+    const { container, root } = await mount({ tutorMode: true });
+    await ask(container, 'Explain osmosis');
+
+    expect(speakText).toHaveBeenCalledWith('## Osmosis\n\nOsmosis is **water moving** across a membrane.');
+    await act(async () => root.unmount());
+  });
+
+  it('keeps the conversation when the page is left and opened again', async () => {
+    const first = await mount();
+    await ask(first.container, 'Explain osmosis');
+    await act(async () => first.root.unmount());
+
+    const second = await mount();
+    expect(second.container.textContent).toContain('Explain osmosis');
+    expect(second.container.textContent).toContain('Osmosis is water moving across a membrane.');
+    await act(async () => second.root.unmount());
+  });
+});
+
+describe('past conversations', () => {
+  it('says there is nothing yet on a fresh install', async () => {
+    const { container, root } = await mount();
+    await click(container, 'History');
+    expect(container.querySelector('.sw-chat-history-empty')).toBeTruthy();
+    await act(async () => root.unmount());
+  });
+
+  it('lists an earlier conversation and reopens it', async () => {
+    const first = await mount();
+    await ask(first.container, 'Explain osmosis');
+    await act(async () => first.root.unmount());
+
+    // A new chat, then the history offers the old one back.
+    const second = await mount();
+    await click(second.container, 'New chat');
+    expect(second.container.querySelector('.sw-chat-welcome')).toBeTruthy();
+
+    await click(second.container, 'History');
+    const item = second.container.querySelector('.sw-chat-history-name');
+    expect(item?.textContent).toBe('Explain osmosis');
+
+    const open = second.container.querySelector('.sw-chat-history-open') as HTMLButtonElement;
+    await act(async () => { open.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await flush();
+    expect(second.container.textContent).toContain('Osmosis is water moving across a membrane.');
+    await act(async () => second.root.unmount());
+  });
+
+  it('forgets a conversation when it is deleted', async () => {
+    const first = await mount();
+    await ask(first.container, 'Explain osmosis');
+    await act(async () => first.root.unmount());
+
+    const second = await mount();
+    await click(second.container, 'History');
+    await click(second.container, 'Delete Explain osmosis');
+    expect(second.container.querySelector('.sw-chat-history-empty')).toBeTruthy();
+    await act(async () => second.root.unmount());
+
+    const third = await mount();
+    expect(third.container.querySelector('.sw-chat-welcome')).toBeTruthy();
+    await act(async () => third.root.unmount());
   });
 });

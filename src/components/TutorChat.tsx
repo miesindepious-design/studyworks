@@ -1,38 +1,22 @@
 /**
  * TutorChat — Mia's full-screen workspace.
- * Documents attach through the composer; the Note maker keeps its own panel.
+ *
+ * This page is the only place a study answer exists. The copilot hands
+ * questions over rather than answering them, and the conversation is written
+ * here — what the student said and what she said back — and kept, so leaving
+ * the page no longer throws it away.
  */
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  IconBook, IconClose, IconFile, IconMic, IconNotes, IconPlus,
-  IconSend, IconSparkles, IconSpinner,
+  IconBook, IconClose, IconClock, IconFile, IconMic, IconNotes, IconPlus,
+  IconSend, IconSparkles, IconSpinner, IconTrash,
 } from './icons';
 import { formatBytes, TUTOR_DOCUMENT_ACCEPT, type AttachedDoc } from './TutorDocuments';
 import { serverTutor } from '../api/ai';
 import { extractTextFromFile } from '../utils/extractText';
 import { speakText } from '../utils/speak';
-
-/** What tutor mode needs to know about this conversation. */
-export interface TutorContext {
-  /** What the student is working on, in their own words. */
-  topic: string | null;
-  history: { role: 'user' | 'assistant'; content: string }[];
-  documents: { name: string; text: string }[];
-}
-
-/**
- * The handle tutor mode uses.
- *
- * Tutor mode runs from the microphone, which lives outside this page, but the
- * conversation it has to reason about lives inside it. Rather than lift the
- * whole conversation into App and re-render the page on every keystroke, the
- * page publishes two functions: read the context, and append a turn that was
- * answered out loud.
- */
-export interface TutorApi {
-  context: () => TutorContext;
-  appendTurn: (said: string, reply: string) => void;
-}
+import { newThreadId, threadTitle, type ChatThread } from '../db/tutorChats';
+import { useTutorChats } from '../hooks/useTutorChats';
 
 interface Props {
   tier: string;
@@ -40,13 +24,22 @@ interface Props {
   addToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   setCurrentView: (view: any) => void;
   pendingQuestion?: string | null;
+  /**
+   * Bumped by whoever handed the question over.
+   *
+   * The question alone is not enough to trigger it: asking the same thing twice
+   * in a row is a normal thing to do, and a string that has not changed fires
+   * no effect. The nonce makes every handover a new event.
+   */
+  askNonce?: number;
   onPendingQuestionConsumed?: () => void;
+  /** Called once a reply has been written to the thread. */
+  onAnswerShown?: (info: { question: string; answer: string }) => void;
   interruptSignal?: number;
   /** The student's saved study level, sent with every question. */
   level?: string | null;
   addDocuments?: (docs: any[]) => void;
-  tutorApi?: MutableRefObject<TutorApi | null>;
-  /** Tutor mode is listening to the room. */
+  /** Tutor mode: the interactive tutor, listening and speaking. */
   tutorMode?: boolean;
   onTutorModeChange?: (on: boolean) => void;
   /** The level and course Mia is teaching at, in one line. */
@@ -97,12 +90,37 @@ function MiaText({ text }: { text: string }) {
 const MAX_DOC_BYTES = 40 * 1024 * 1024;
 const MAX_DOCS = 10;
 
+/** How long ago a conversation was used, in the words a student would use. */
+function when(at: number): string {
+  const minutes = Math.floor((Date.now() - at) / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 export default function TutorChat({
   tier, aiUnlocked, addToast, setCurrentView,
-  pendingQuestion, onPendingQuestionConsumed, interruptSignal, level, addDocuments,
-  tutorApi, tutorMode = false, onTutorModeChange, teachingLevel = '',
+  pendingQuestion, askNonce, onPendingQuestionConsumed, onAnswerShown,
+  interruptSignal, level, addDocuments,
+  tutorMode = false, onTutorModeChange, teachingLevel = '',
 }: Props) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  // Conversations outlive the page. Leaving the tutor to check a note and
+  // coming back used to lose the whole exchange, which made the tutor a place
+  // you could only use once.
+  const chats = useTutorChats();
+  const [activeId, setActiveId] = useState(() => chats.threads[0]?.id ?? newThreadId());
+  const [messages, setMessages] = useState<Message[]>(() =>
+    chats.threads[0]?.messages.map(m => ({ id: m.id, role: m.role, text: m.text })) ?? [],
+  );
+  /** When this conversation began, so re-saving it does not re-date it. */
+  const createdAtRef = useRef(chats.threads[0]?.createdAt ?? Date.now());
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyMenuRef = useRef<HTMLDivElement | null>(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [docs, setDocs] = useState<AttachedDoc[]>([]);
@@ -112,67 +130,53 @@ export default function TutorChat({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const historyRef = useRef<Message[]>([]);
   historyRef.current = messages;
-  const docsRef = useRef<AttachedDoc[]>([]);
-  docsRef.current = docs;
   // A stopped or replaced conversation must not accept a late response.
   const generationRef = useRef(0);
   const mountedRef = useRef(true);
   const unlocked = aiUnlocked ?? tier === 'pro';
   const hasConversation = messages.length > 0;
 
-  /**
-   * What tutor mode needs, read on demand rather than pushed on every
-   * keystroke. The refs make it current without re-registering the handle.
-   */
-  const topicRef = useRef<string | null>(null);
-  topicRef.current = (() => {
-    const last = [...messages].reverse().find(m => m.role === 'you');
-    if (last) return last.text.slice(0, 400);
-    const ready = docs.filter(d => d.status === 'ready').map(d => d.name);
-    return ready.length ? `working from ${ready.join(', ')}` : null;
-  })();
-
-  useEffect(() => {
-    if (!tutorApi) return;
-    tutorApi.current = {
-      context: () => ({
-        topic: topicRef.current,
-        history: historyRef.current
-          .filter(m => m.text.trim())
-          .map(m => ({
-            role: m.role === 'you' ? 'user' as const : 'assistant' as const,
-            content: m.text,
-          }))
-          .slice(-10),
-        documents: docsRef.current
-          .filter(d => d.status === 'ready' && d.text)
-          // Tutor mode sends this with every sentence it hears, so the
-          // material has to be an excerpt, not the whole file. The server
-          // caps it again; this stops the request from carrying 40 MB of PDF.
-          .slice(0, 2)
-          .map(d => ({ name: d.name, text: d.text.slice(0, 4_000) })),
-      }),
-      appendTurn: (said, reply) => {
-        const at = Date.now();
-        setMessages(prev => [
-          ...prev,
-          { id: `amb${at}u`, role: 'you', text: said },
-          { id: `amb${at}m`, role: 'mia', text: reply },
-        ]);
-      },
-    };
-    return () => { tutorApi.current = null; };
-  }, [tutorApi]);
-
   useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, busy]);
 
+  // A history panel is a menu: clicking anywhere else puts it away, the same
+  // way every other menu in the app behaves.
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (historyMenuRef.current && !historyMenuRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [historyOpen]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; generationRef.current += 1; };
   }, []);
+
+  /**
+   * Write the conversation down as it happens.
+   *
+   * Not on unmount: an unmount is not guaranteed (the window can be closed,
+   * the app can be killed), and a conversation that is only saved on the way
+   * out is exactly the one that gets lost. Saving on every change costs a
+   * stringify of a few kilobytes and means the history is never behind.
+   */
+  useEffect(() => {
+    if (!messages.length) return;
+    chats.save({
+      id: activeId,
+      title: threadTitle(messages),
+      messages: messages.map(m => ({ id: m.id, role: m.role, text: m.text })),
+      createdAt: createdAtRef.current,
+      updatedAt: Date.now(),
+    });
+  }, [messages, activeId, chats.save]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cancelPending = useCallback(() => {
     generationRef.current += 1;
@@ -226,9 +230,14 @@ export default function TutorChat({
       });
       if (generation !== generationRef.current || !mountedRef.current) return;
       setMessages(prev => [...prev, { id: `m${Date.now()}q`, role: 'mia', text: res.response }]);
-      // Typed and spoken questions both get an audible reply. The shared
-      // speaker uses the same natural voice as Copilot.
-      speakText(res.response);
+
+      // Written first, always. Whether it is also read out is what separates
+      // the two modes: in tutor mode she is talking to the student, so she
+      // speaks. With tutor mode off — which is also the case when the copilot
+      // handed the question over — the page stays silent and the copilot says
+      // only that the answer has arrived.
+      onAnswerShown?.({ question: ask, answer: res.response });
+      if (tutorMode) speakText(res.response);
     } catch (err: any) {
       if (generation === generationRef.current && mountedRef.current) {
         addToast(err?.message || 'Mia could not answer that.', 'error');
@@ -236,7 +245,7 @@ export default function TutorChat({
     } finally {
       if (generation === generationRef.current && mountedRef.current) setBusy(false);
     }
-  }, [addToast, busy, docs, level, setCurrentView, unlocked]);
+  }, [addToast, busy, docs, level, onAnswerShown, setCurrentView, tutorMode, unlocked]);
 
   // Cancel the old generation before the pending-question effect starts its
   // replacement. React runs these effects in declaration order.
@@ -251,8 +260,10 @@ export default function TutorChat({
     onPendingQuestionConsumed?.();
     // A wake word replaces an older request; typed sends still guard on busy.
     void send(q, true);
+    // `askNonce` is in the deps so the same question asked twice is sent
+    // twice: the string is unchanged, so it alone would fire no effect.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingQuestion]);
+  }, [pendingQuestion, askNonce]);
 
   const onFiles = useCallback(async (incoming: File[]) => {
     if (!unlocked) {
@@ -296,10 +307,39 @@ export default function TutorChat({
     if (saved.length > 0) addDocuments?.(saved);
   }, [addDocuments, addToast, docs.length, setCurrentView, unlocked]);
 
-  const newConversation = useCallback(() => {
+  /** Start a blank conversation without touching the history panel. */
+  const resetThread = useCallback(() => {
     cancelPending();
     setMessages([]); setDocs([]); setInput('');
+    setActiveId(newThreadId());
+    createdAtRef.current = Date.now();
   }, [cancelPending]);
+
+  const newConversation = useCallback(() => {
+    resetThread();
+    setHistoryOpen(false);
+  }, [resetThread]);
+
+  /** Reopen a conversation from the history. */
+  const openThread = useCallback((thread: ChatThread) => {
+    cancelPending();
+    setMessages(thread.messages.map(m => ({ id: m.id, role: m.role, text: m.text })));
+    setActiveId(thread.id);
+    createdAtRef.current = thread.createdAt;
+    // Attachments belong to the conversation they were added to; they must not
+    // follow the student into a different one and be sent with the next
+    // question as though they had been attached there.
+    setDocs([]); setInput('');
+    setHistoryOpen(false);
+  }, [cancelPending]);
+
+  const forgetThread = useCallback((id: string) => {
+    chats.remove(id);
+    // Deleting the conversation you are reading leaves the page blank rather
+    // than showing text that is no longer stored. The panel stays open: the
+    // student is browsing history, and closing it under them is not a delete.
+    if (id === activeId) resetThread();
+  }, [activeId, chats.remove, resetThread]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const usePrompt = useCallback((prompt: string) => {
     setInput(prompt);
@@ -384,7 +424,7 @@ export default function TutorChat({
       <div className="sw-chat-head">
         <div className="sw-chat-brand">
           <span className="sw-chat-mark"><IconSparkles size={16} /></span>
-          <div><h2 className="sw-chat-title">Mia</h2><span className="sw-chat-subtitle">Your study agent</span></div>
+          <div><h2 className="sw-chat-title">Mia</h2><span className="sw-chat-subtitle">Your tutor</span></div>
         </div>
         <div className="sw-chat-head-actions">
           {/* Which level she is teaching at. The tutor reads this from the
@@ -411,8 +451,8 @@ export default function TutorChat({
               onClick={() => onTutorModeChange(!tutorMode)}
               aria-pressed={tutorMode}
               title={tutorMode
-                ? 'Tutor mode is listening to the room — click to stop'
-                : 'Let Mia listen to the room and answer only what is about your subject'}
+                ? 'Tutor mode is on — Mia is teaching here, out loud. Click to go back to the copilot.'
+                : 'Turn on the interactive tutor: Mia listens, writes the conversation down and speaks her answers'}
             >
               <IconMic size={14} /> {tutorMode ? 'Tutor mode on' : 'Tutor mode'}
             </button>
@@ -422,9 +462,73 @@ export default function TutorChat({
               <span className="sw-chat-stop-square" /> Stop
             </button>
           )}
+
+          {/* Past conversations. A tutor you can only ask once is not a tutor:
+              the answer you were given last night is the thing you come back
+              for, and it has to be one click away rather than somewhere in a
+              settings page. */}
+          <div className="sw-chat-history-wrap" ref={historyMenuRef}>
+            <button
+              type="button"
+              className={`sw-chat-history-btn${historyOpen ? ' on' : ''}`}
+              onClick={() => setHistoryOpen(o => !o)}
+              aria-expanded={historyOpen}
+              aria-haspopup="dialog"
+              title="Past conversations"
+            >
+              <IconClock size={14} /> History
+            </button>
+            {historyOpen && (
+              <div className="sw-chat-history" role="dialog" aria-label="Past conversations">
+                <div className="sw-chat-history-head">
+                  <p className="sw-chat-history-title-row">Past conversations</p>
+                  <button type="button" className="sw-chat-history-new" onClick={newConversation}>
+                    <IconPlus size={13} /> New chat
+                  </button>
+                </div>
+                {chats.threads.length === 0 ? (
+                  <p className="sw-chat-history-empty">
+                    Nothing yet. Everything you ask her is kept here.
+                  </p>
+                ) : (
+                  <ul className="sw-chat-history-list">
+                    {chats.threads.map(thread => (
+                      <li
+                        key={thread.id}
+                        className={`sw-chat-history-item${thread.id === activeId ? ' is-active' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          className="sw-chat-history-open"
+                          onClick={() => openThread(thread)}
+                          title={thread.title}
+                        >
+                          <span className="sw-chat-history-name">{thread.title}</span>
+                          <span className="sw-chat-history-meta">
+                            {when(thread.updatedAt)} · {thread.messages.length}{' '}
+                            {thread.messages.length === 1 ? 'message' : 'messages'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="sw-chat-history-del"
+                          onClick={() => forgetThread(thread.id)}
+                          aria-label={`Delete ${thread.title}`}
+                          title="Delete this conversation"
+                        >
+                          <IconTrash size={13} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+
           {hasConversation && !busy && (
             <button type="button" className="sw-chat-new" onClick={newConversation}>
-              <IconPlus size={14} /> New conversation
+              <IconPlus size={14} /> New chat
             </button>
           )}
         </div>
@@ -447,7 +551,10 @@ export default function TutorChat({
                 <IconNotes size={14} /> Prepare for an exam
               </button>
             </div>
-            <p className="sw-chat-privacy">Files are read on your device and shared with Mia only when you ask.</p>
+            <p className="sw-chat-privacy">
+              Everything you ask is written here and kept, so you can come back to it. Files are
+              read on your device and shared with Mia only when you ask.
+            </p>
           </div>
         ) : (
           <div className="sw-chat-thread">
