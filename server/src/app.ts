@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.42',
-    notes: "Her name is spoken, not spelled. Asked to say \"Mia\" on its own the speech model sometimes read the three letters as initials; it is now handed a spelling that can only be said one way, while the screen still says Mia. Mia’s voice and pace are yours to choose in Settings — six voices with a button that lets you hear each one, and a pace control, defaulting to a little faster than before. Pace is applied at playback, so faster is also slightly brighter; Unhurried is exactly as she was.",
-    pub_date: "2026-12-11T17:49:54.490Z",
+    version: '0.2.43',
+    notes: "The copilot is the app's guide, and the tutor is where teaching happens. Ask the copilot a study question and it opens the tutor, writes the question down and shows the answer on the page — it no longer reads the answer aloud, it just says it has arrived. Tutor mode is the interactive tutor: turn it on, by the switch or by telling her, and she listens, writes the conversation down and speaks her answers. Every conversation is now kept, with a New chat button and a History menu, so an answer you were given last night is still there. The voice you pick in Settings is the voice she uses every time you open the app.",
+    pub_date: "2026-12-14T11:26:46.091Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzUwa2ROa0xaSFlwNjA1MmFTUTZwT2E5UE5zQk9rQ3JmTzExVWVJTE01YXJ4Q2RvR21ETk4zdWV6RzdzajVzSFhOWEc1TzVhT2NGUGh5Q3pJczB1Q3drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MDExMzg5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MgpvSWdmejFoQkRZUGFwTTVaSDlMWlg3Mm1kb3hhKzVaL01lZ1RJTTFEQkp6QWc1bmE2YkpvcFQyVXFFbFpPRGxwNnlEL2VQQXkvOElJV0ZUZzVrTTFDZz09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.42/StudyWorks_0.2.42_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzN3OVo1RThXZ2krVmx3L3R2elRUUDhYSlZXT3hFOUFRak5tczJmTkw5ODB3NFMzUnNYd29XcGNKV3llV2RQak1CUHh3bDBCUWRBMUpXdmxlQVFaUnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ3NjAxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MwpSQlVXOFl5VlB1N3ViV3pvOHlVQnFob2pSQlVnZXdNeHZjWXc3VndMWFVack1HWXFPY1VEK2t2R2RtdStoS1d1Q05xWWJLc3ZHV2VmTGZoQktDYzdDdz09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.43/StudyWorks_0.2.43_x64-setup.exe",
       },
     },
   });
