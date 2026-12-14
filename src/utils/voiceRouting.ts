@@ -26,8 +26,10 @@
  *   too, but it always carries the question — there is no constructor here for
  *   "go to the tutor and say nothing".
  *
- *   The tutor thread is a conversation the student opened. A spoken turn is
- *   written into it only when that page is open *and* tutor mode is on.
+ * There is deliberately no "may this turn be recorded?" rule any more. There
+ * used to be one, and it was the reason a spoken answer depended on which page
+ * happened to be open. Now every question reaches the tutor as a question, and
+ * the page writes both sides of it because that is what a tutor does.
  */
 import { parseCommand } from './appCommands';
 import type { CopilotActionId } from '../config/copilot';
@@ -80,9 +82,4 @@ export function planVoiceTurn(text: string, context: VoiceContext = {}): VoiceTu
     case 'locate':
       return { kind: 'say', say: command.say };
   }
-}
-
-/** May a spoken turn be written into the tutor conversation? */
-export function recordsInTutorThread(opts: { view: string; tutorMode: boolean }): boolean {
-  return opts.view === 'tutor' && opts.tutorMode;
 }

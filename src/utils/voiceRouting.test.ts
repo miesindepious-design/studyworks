@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { planVoiceTurn, recordsInTutorThread } from './voiceRouting';
+import { planVoiceTurn } from './voiceRouting';
 
 describe('the copilot hands study questions to the tutor', () => {
   it('hands a question over rather than answering it', () => {
@@ -80,24 +80,5 @@ describe('tutor mode is a mode, not a page', () => {
 
   it('is not confused with opening the tutor page', () => {
     expect(planVoiceTurn('open the tutor')).toMatchObject({ kind: 'navigate', view: 'tutor' });
-  });
-});
-
-describe('the tutor thread only records what was said to it', () => {
-  it('writes nothing when the tutor page is not open', () => {
-    // Tutor mode can be on while the student is reading their notes; a
-    // sentence said there is not part of a conversation they opened.
-    expect(recordsInTutorThread({ view: 'dashboard', tutorMode: true })).toBe(false);
-    expect(recordsInTutorThread({ view: 'notes', tutorMode: true })).toBe(false);
-  });
-
-  it('writes nothing on the tutor page without tutor mode', () => {
-    // Typing into someone's thread because they happened to be looking at it
-    // is the behaviour this rule exists to prevent.
-    expect(recordsInTutorThread({ view: 'tutor', tutorMode: false })).toBe(false);
-  });
-
-  it('records when the page is open and tutor mode is on', () => {
-    expect(recordsInTutorThread({ view: 'tutor', tutorMode: true })).toBe(true);
   });
 });
