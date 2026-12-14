@@ -23,6 +23,8 @@ const SAMPLE =
 export function MiaVoicePicker() {
   const { settings, setVoice, setPace } = useVoiceSettings();
   const [trying, setTrying] = useState(false);
+  const chosen = MIA_VOICES.find(v => v.id === settings.voice);
+  const chosenPace = MIA_PACES.find(p => p.id === settings.pace);
 
   const preview = () => {
     stopSpeaking();
@@ -72,6 +74,16 @@ export function MiaVoicePicker() {
           </button>
         ))}
       </div>
+
+      {/* The choice is the default, not a one-off: it is stored on this
+          machine and read at the moment of speaking, so it applies to every
+          answer until it is changed here. Saying so is the difference between
+          a preference and a guess. */}
+      <p className="text-xs text-muted" style={{ marginTop: 8 }}>
+        {chosen
+          ? <>Mia speaks as <strong>{chosen.character}</strong> ({chosen.id}), <strong>{chosenPace?.label.toLowerCase()}</strong>, every time you open StudyWorks — until you change it here.</>
+          : 'Mia uses her default voice every time you open StudyWorks.'}
+      </p>
 
       <p className="text-xs text-muted" style={{ marginTop: 6 }}>
         Faster is also slightly higher — the voice is resampled rather than
