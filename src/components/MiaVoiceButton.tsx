@@ -70,7 +70,7 @@ export function micLabel(
   if (status === 'waiting') return 'Rate limited — waiting a moment';
   if (status === 'speaking') return 'Mia is answering';
   if (state.addressed) return 'Mia is listening';
-  if (state.tutorMode) return 'Tutor mode — listening to the room';
+  if (state.tutorMode) return 'Tutor mode — Mia is teaching';
   if (status === 'starting') return 'Starting the microphone';
   if (status === 'off') return 'Voice is off';
   return 'Mia — say her name';

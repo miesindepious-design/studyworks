@@ -25,6 +25,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { speakText } from '../utils/speak';
+import { isSpeaking as modelIsSpeaking } from '../audio/tts';
 import { encodeWav } from '../audio/wav';
 import { createWakeDetector, wakeWordSupported, type WakeWordDetector } from '../audio/wakeWord';
 import { detectWake, matchWake, stripWake } from '../utils/wakePhrases';
@@ -615,9 +616,13 @@ export function useMiaVoice({
    */
   const handleUtterance = useCallback(async (samples: Float32Array) => {
     // She is talking. Anything the microphone catches now is either her own
-    // voice or somebody talking over her, and both are better dropped.
+    // voice or somebody talking over her, and both are better dropped. The
+    // model voice plays through Web Audio, so `speechSynthesis.speaking` never
+    // reports it — without the second check her answer is transcribed and
+    // asked back to her.
     if (busyRef.current) return;
     if (typeof window !== 'undefined' && window.speechSynthesis?.speaking) return;
+    if (modelIsSpeaking()) return;
     // The provider asked for quiet. A sentence heard now is dropped rather
     // than queued: it is already stale by the time the wait is over, and
     // asking again is what kept the limit tripped.

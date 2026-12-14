@@ -61,7 +61,7 @@ vi.mock('../api/ai', () => ({
   }),
 }));
 
-import { speakWithModel, stopModelSpeech, resetModelSpeechForTests } from './tts';
+import { isSpeaking, speakWithModel, stopModelSpeech, resetModelSpeechForTests } from './tts';
 
 class FakeBuffer {
   duration: number;
@@ -210,6 +210,19 @@ describe('speakWithModel', () => {
     await speakWithModel(['One.', 'Two.']);
     stopModelSpeech();
     expect(ctx.scheduled.every(s => s.stopped)).toBe(true);
+  });
+
+  it('reports that she is audible while a line is scheduled', async () => {
+    // The microphone uses this. Her answer plays through Web Audio, which
+    // never sets `speechSynthesis.speaking`, so without it her own voice is
+    // transcribed and asked back to her — a loop, in tutor mode, where the
+    // microphone is open while she talks.
+    expect(isSpeaking()).toBe(false);
+    await speakWithModel(['One.', 'Two.']);
+    expect(isSpeaking()).toBe(true);
+
+    stopModelSpeech();
+    expect(isSpeaking()).toBe(false);
   });
 
   it('resumes a suspended context, so the first greeting is audible', async () => {

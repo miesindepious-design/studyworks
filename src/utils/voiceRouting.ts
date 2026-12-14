@@ -1,19 +1,30 @@
 /**
  * What a spoken turn is allowed to do, and where it is allowed to land.
  *
- * Both rules here were wrong in the same release, in the same direction: the
- * voice was treated as a way of getting the student *into* the tutor rather
- * than as an assistant that works where they already are. Asking her anything
- * navigated to the tutor page, and once there the thread absorbed whatever was
- * said next — including sentences said while the student was reading something
- * else entirely.
+ * Two decisions have been made here, in opposite directions, and the second
+ * one is the current rule.
+ *
+ * The first: a question used to be answered by *navigating* to the tutor page
+ * and leaving the question there, which moved the page out from under the
+ * student. It was fixed by answering in place instead.
+ *
+ * The second, and what this file now says: the copilot is not a tutor. Its job
+ * is the app — where a feature lives, what a task does — and it must not
+ * answer study questions at all. A study question is *handed over*: the tutor
+ * page opens, the question is written into the thread, the answer appears on
+ * screen, and the copilot says only that the answer has arrived. It never
+ * reads the answer out.
  *
  * Stated once, as data, so the two can be tested instead of inferred from a
  * switch statement:
  *
- *   A question is answered in place. Only an explicit instruction moves the
- *   page. This is structural — `planVoiceTurn` has no way to turn an `ask`
- *   into a `navigate`.
+ *   Tutor mode off → a question is a handoff. Tutor mode on → a question is
+ *   an answer, because in tutor mode the student is talking to the tutor
+ *   rather than to the copilot.
+ *
+ *   Only an explicit instruction moves the page by itself. A handoff moves it
+ *   too, but it always carries the question — there is no constructor here for
+ *   "go to the tutor and say nothing".
  *
  *   The tutor thread is a conversation the student opened. A spoken turn is
  *   written into it only when that page is open *and* tutor mode is on.
@@ -23,23 +34,32 @@ import type { CopilotActionId } from '../config/copilot';
 
 /** What one spoken turn should actually do. */
 export type VoiceTurn =
-  /** Answer out loud, without moving the student. */
+  /** Answer out loud, on the tutor page, because tutor mode is on. */
   | { kind: 'answer'; question: string }
+  /** Open the tutor, ask it there, and do not read the answer out. */
+  | { kind: 'handoff'; question: string }
   /** Go somewhere, optionally leaving a question waiting there. */
   | { kind: 'navigate'; view: string; ask: string | null; say: string }
   /** Run a copilot action (which may itself change the page). */
   | { kind: 'act'; action: CopilotActionId; say: string }
+  /** Turn the interactive tutor on or off. */
+  | { kind: 'tutorMode'; on: boolean; say: string }
   /** Say something and change nothing. */
   | { kind: 'say'; say: string };
+
+export interface VoiceContext {
+  /** The interactive tutor is on. The student is talking to the tutor. */
+  tutorMode?: boolean;
+}
 
 /**
  * Turn a transcript into what should happen.
  *
- * Note what is *not* here: no path from a question to a navigation. That is
- * the fix, expressed as a type rather than a comment — the old code reached
- * for the tutor page because that was the only place an answer could be shown.
+ * Note what is *not* here: no path from a question to a silent navigation.
+ * A question either gets answered (tutor mode) or gets handed over — and a
+ * handoff always carries the question with it.
  */
-export function planVoiceTurn(text: string): VoiceTurn | null {
+export function planVoiceTurn(text: string, context: VoiceContext = {}): VoiceTurn | null {
   const trimmed = text.trim();
   if (!trimmed) return null;
 
@@ -50,8 +70,12 @@ export function planVoiceTurn(text: string): VoiceTurn | null {
       return { kind: 'navigate', view: command.view, ask: command.ask ?? null, say: command.say };
     case 'action':
       return { kind: 'act', action: command.action, say: command.say };
+    case 'tutorMode':
+      return { kind: 'tutorMode', on: command.on, say: command.say };
     case 'ask':
-      return { kind: 'answer', question: command.text };
+      return context.tutorMode
+        ? { kind: 'answer', question: command.text }
+        : { kind: 'handoff', question: command.text };
     case 'guide':
     case 'locate':
       return { kind: 'say', say: command.say };

@@ -26,6 +26,7 @@ export type VoiceCommand =
   | { kind: 'action';   action: CopilotActionId; label: string; say: string }
   | { kind: 'guide';    view?: View; label: string; say: string }
   | { kind: 'locate';   label: string; group: string; say: string }
+  | { kind: 'tutorMode'; on: boolean; label: string; say: string }
   | { kind: 'ask';      text: string; say: string };
 
 /** The words that mean "do it" rather than "tell me about it". */
@@ -107,6 +108,23 @@ export function findViewMatch(text: string): { view: View; word: string } | null
 export function parseCommand(raw: string): VoiceCommand {
   const text = raw.trim();
   const lower = text.toLowerCase();
+
+  // 0. Tutor mode is a mode, not a page. It is the one instruction that
+  // changes what the assistant *is*, so it is read before anything that could
+  // mistake "tutor mode" for the tutor page. A question *about* the mode
+  // ("how do I turn on tutor mode") is excluded — that is the copilot's own
+  // subject and belongs to the guide, not to the switch.
+  if (/\btutor\s+mode\b/.test(lower) && !/^(where|how|what|why|when)\b/.test(lower)) {
+    const off = /\b(off|stop|end|disable|exit|leave|quit|no)\b/.test(lower);
+    return {
+      kind: 'tutorMode',
+      on: !off,
+      label: 'Tutor mode',
+      say: off
+        ? 'Tutor mode is off. I am back to being the copilot.'
+        : 'Tutor mode is on. Opening the tutor.',
+    };
+  }
 
   // 1. "Where is X?" — say where it is, and do not move the student.
   if (LOCATION.test(lower) && !IMPERATIVE.test(lower)) {
@@ -223,7 +241,9 @@ function trailingRequest(text: string, after: string): string | null {
  */
 export function isAppCommand(text: string): boolean {
   const command = parseCommand(text);
-  return command.kind === 'navigate' || command.kind === 'action';
+  return command.kind === 'navigate'
+    || command.kind === 'action'
+    || command.kind === 'tutorMode';
 }
 
 /** Every view the voice can navigate to, for the tests and the help text. */

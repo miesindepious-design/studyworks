@@ -170,3 +170,43 @@ describe('what counts as an instruction', () => {
     expect(isAppCommand('the mitochondrion is the powerhouse of the cell')).toBe(false);
   });
 });
+
+/**
+ * Tutor mode is the one instruction that changes what the assistant *is*
+ * rather than where it is, so it is read before anything that could mistake
+ * "tutor mode" for the tutor page.
+ */
+describe('turning tutor mode on and off', () => {
+  it('turns it on when told to', () => {
+    for (const said of ['turn on tutor mode', 'start tutor mode', 'activate tutor mode']) {
+      const c = parseCommand(said);
+      expect(c.kind).toBe('tutorMode');
+      if (c.kind === 'tutorMode') expect(c.on).toBe(true);
+    }
+  });
+
+  it('turns it off when told to', () => {
+    for (const said of ['turn off tutor mode', 'stop tutor mode', 'disable tutor mode']) {
+      const c = parseCommand(said);
+      expect(c.kind).toBe('tutorMode');
+      if (c.kind === 'tutorMode') expect(c.on).toBe(false);
+    }
+  });
+
+  it('counts as an instruction, so it is never asked of the tutor', () => {
+    expect(isAppCommand('turn on tutor mode')).toBe(true);
+  });
+
+  it('does not hijack a question about the mode', () => {
+    // "how do I turn on tutor mode" is the copilot's own subject; answering it
+    // by flipping the switch would be answering a question with an action.
+    expect(parseCommand('how do I turn on tutor mode').kind).not.toBe('tutorMode');
+    expect(parseCommand('where is tutor mode').kind).not.toBe('tutorMode');
+  });
+
+  it('does not confuse it with opening the page', () => {
+    const c = parseCommand('open the tutor');
+    expect(c.kind).toBe('navigate');
+    if (c.kind === 'navigate') expect(c.view).toBe('tutor');
+  });
+});

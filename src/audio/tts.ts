@@ -218,6 +218,20 @@ export function stopModelSpeech(): void {
   playing.clear();
 }
 
+/**
+ * Whether anything of hers is audible, or about to be.
+ *
+ * The microphone needs this. In tutor mode she is listening while she talks,
+ * and a sentence of her own answer coming back through the microphone is
+ * transcribed as the student's next question — a loop that sounds like a
+ * conversation with somebody who is not in the room. `speechSynthesis.speaking`
+ * covers the browser voice; this covers the model voice, which plays through
+ * Web Audio and therefore never touches that flag.
+ */
+export function isSpeaking(): boolean {
+  return playing.size > 0;
+}
+
 /** Test seam: forget the cache and any audio context. */
 export function resetModelSpeechForTests(): void {
   stopModelSpeech();

@@ -14,9 +14,9 @@ import Toast from './components/Toast';
 import StudyTimer from './components/StudyTimer';
 import Onboarding from './components/Onboarding';
 import MiaVoiceButton from './components/MiaVoiceButton';
-import TutorChat, { type TutorApi } from './components/TutorChat';
+import TutorChat from './components/TutorChat';
 import { isAppCommand } from './utils/appCommands';
-import { planVoiceTurn, recordsInTutorThread } from './utils/voiceRouting';
+import { planVoiceTurn } from './utils/voiceRouting';
 import { stripWake } from './utils/wakePhrases';
 import { personalGreeting, speakText, stopSpeaking } from './utils/speak';
 import { installAudioUnlock } from './audio/tts';
@@ -53,7 +53,7 @@ import { getAccent, accentCssVars, accentGlow } from './config/accents';
 import Achievements from './components/Achievements';
 import AdminDashboard from './components/AdminDashboard';
 import { NAV_ITEMS, PAGE_TITLES, type View } from './config/nav';
-import { fetchStudentProfile, askAmbient, serverTutor } from './api/ai';
+import { fetchStudentProfile } from './api/ai';
 import { describeProfile, describeTeachingLevel } from './config/studentProfile';
 import { IconBell, IconCloud, IconComponent, IconDownload, IconKeyboard, IconLogout, IconMonitor, IconMoon, IconNotes, IconSpinner, IconSun, IconTarget, IconUpload } from './components/icons';
 import { ProgressionProvider } from './game/ProgressionContext';
@@ -78,6 +78,14 @@ type Tier  = 'free' | 'pro';
 const THEME_CYCLE: Theme[]               = ['system', 'light', 'dark'];
 const THEME_ICON:  Record<Theme, IconComponent> = { system: IconMonitor, light: IconSun, dark: IconMoon };
 const THEME_LABEL: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
+
+/**
+ * What she says when a handed-over answer appears on screen.
+ *
+ * Short on purpose. The answer is written on the page; reading it out is the
+ * exact thing this line exists to avoid.
+ */
+const HANDOFF_LINE = "This is the answer I got — it's on the screen.";
 
 function getSystemScheme(): 'light' | 'dark' {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -183,12 +191,27 @@ export default function App() {
   const [tourOpen, setTourOpen] = useState(false);
   const [tourHighlight, setTourHighlight] = useState<View | undefined>(undefined);
   const [accountTourPending, setAccountTourPending] = useState(false);
-  // A question the student spoke. It is handed to Mia when the tutor opens.
+  // A question the student spoke. It is handed to the tutor page, which
+  // writes it into the conversation and answers it there.
   const [pendingVoiceQuestion, setPendingVoiceQuestion] = useState<string | null>(null);
+  /**
+   * Bumped on every handover.
+   *
+   * The question text alone cannot be the trigger: asking the same thing twice
+   * in a row is normal, and an unchanged string fires no effect. The nonce
+   * makes each handover an event.
+   */
+  const [pendingAskNonce, setPendingAskNonce] = useState(0);
+  /** A question was handed over and its answer has not landed yet. */
+  const handoffPendingRef = useRef<string | null>(null);
   // Bumped when the student interrupts her by saying her name.
   const [tutorInterrupt, setTutorInterrupt] = useState(0);
   /**
-   * Tutor mode: she transcribes the room and answers what deserves it.
+   * Tutor mode: the interactive tutor.
+   *
+   * Off, Mia is the copilot — the app's guide, which hands study questions to
+   * the tutor instead of answering them. On, she *is* the tutor: she listens
+   * on the tutor page, writes the conversation down and speaks her answers.
    *
    * Deliberately not persisted. An app that starts transcribing the room the
    * moment it opens, because of a switch somebody flipped last week, is a
@@ -196,17 +219,6 @@ export default function App() {
    * asked for.
    */
   const [tutorMode, setTutorMode] = useState(false);
-  /**
-   * The tutor page's conversation, reachable from here.
-   *
-   * Tutor mode needs the subject and the last few turns to decide whether a
-   * sentence is worth answering, and that conversation lives inside
-   * TutorChat. The page registers a small handle on mount; off the page it is
-   * null and she answers with no topic in hand.
-   */
-  const tutorApiRef = useRef<TutorApi | null>(null);
-  /** Turns answered in tutor mode, so she does not repeat herself. */
-  const ambientHistoryRef = useRef<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const [cmdkOpen, setCmdkOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
 
@@ -448,6 +460,18 @@ export default function App() {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const navigateTo  = (view: string) => setCurrentView(view as View);
+
+  /**
+   * Tutor mode is a mode *and* a place.
+   *
+   * Turning it on is the student asking to be taught, so the page it happens
+   * on opens with it — a switch that changes how the microphone behaves while
+   * the student is looking at something else teaches nothing.
+   */
+  const changeTutorMode = useCallback((on: boolean) => {
+    setTutorMode(on);
+    if (on) setCurrentView('tutor');
+  }, []);
 
 
   const tier        = (db.tier as Tier) || 'free';
@@ -863,106 +887,53 @@ export default function App() {
   };
 
   /**
-   * A question the student aimed at Mia, answered out loud where they are.
+   * Hand a study question to the tutor.
    *
-   * She is a copilot, not a destination. Asking her something used to be
-   * implemented by navigating to the tutor page and leaving the question
-   * there, which moved the page out from under the student and wrote the
-   * exchange into a conversation they were not looking at. The answer is
-   * spoken instead; nothing on screen changes.
+   * The copilot does not answer these. It opens the tutor, writes the question
+   * into the thread and lets the page answer, so the answer is somewhere the
+   * student can read it, scroll back to it, and find again tomorrow — which a
+   * spoken sentence is not. Afterwards she says one thing: that the answer has
+   * arrived. Reading it aloud is what made the copilot a tutor, and it is the
+   * one thing the student asked her not to do.
    *
-   * The answer comes from the **tutor**, not from the room copilot. The
-   * copilot's job is deciding whether a remark in the room deserves a reply,
-   * and it answers in a sentence or two; a question aimed at Mia deserves
-   * the same tutor the page uses — pitched at her level and her course of
-   * study, and long enough to actually explain something.
-   *
-   * The tutor's own context is used when that page happens to be open, so
-   * "what about the second one" still has a referent.
+   * The nonce is what makes the same question asked twice two events; the
+   * string alone would not change and so would fire nothing.
    */
-  const askTutorAloud = useCallback(async (question: string): Promise<string | null> => {
-    // Listening is free; answering is not.
-    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
-
-    const context = tutorApiRef.current?.context();
-    const history = context?.history?.length
-      ? context.history.slice(-8)
-      : ambientHistoryRef.current.slice(-8);
-
-    try {
-      const res = await serverTutor({
-        topic: question,
-        mode: 'speak',
-        educationLevel: studentLevel,
-        history,
-        documents: context?.documents ?? [],
-      });
-      const reply = res.response?.trim() || null;
-      if (!reply) return null;
-
-      ambientHistoryRef.current = [
-        ...ambientHistoryRef.current,
-        { role: 'user' as const, content: question },
-        { role: 'assistant' as const, content: reply },
-      ].slice(-12);
-
-      return reply;
-    } catch (err: any) {
-      // One sentence that could not be answered must not stop the listening.
-      console.warn('[copilot] could not answer:', err);
-      return null;
-    }
-  }, [tier, ai.hasOwnKey, studentLevel]);
+  const handOffToTutor = useCallback((question: string) => {
+    const ask = question.trim();
+    if (!ask) return;
+    handoffPendingRef.current = ask;
+    setPendingVoiceQuestion(ask);
+    setPendingAskNonce(n => n + 1);
+    setCurrentView('tutor');
+  }, []);
 
   /**
-   * A remark in the room, and whether it deserves an answer.
+   * The tutor page has written an answer.
    *
-   * The copilot stays quiet more often than it speaks — that is the whole
-   * point of listening to a room — and when it does speak it keeps it short
-   * and pitches it at the student's own level and course of study.
+   * Only worth saying anything for the question that was handed over: a typed
+   * question was asked on the page, so the student is already reading it, and
+   * matching on the question keeps a later typed answer from claiming the
+   * handover. In tutor mode the page reads the answer itself, and a second
+   * voice saying "this is the answer I got" would talk over it.
    */
-  const askRoomAloud = useCallback(async (sentence: string): Promise<string | null> => {
-    if (!(tier === 'pro' || ai.hasOwnKey)) return null;
-
-    const context = tutorApiRef.current?.context();
-    const history = context?.history?.length
-      ? context.history.slice(-8)
-      : ambientHistoryRef.current.slice(-8);
-
-    try {
-      const res = await askAmbient({
-        utterance: sentence,
-        topic: context?.topic ?? null,
-        history,
-        documents: context?.documents ?? [],
-      });
-      const reply = res.reply?.trim() || null;
-      if (!reply) return null;
-
-      ambientHistoryRef.current = [
-        ...ambientHistoryRef.current,
-        { role: 'user' as const, content: sentence },
-        { role: 'assistant' as const, content: reply },
-      ].slice(-12);
-
-      return reply;
-    } catch (err: any) {
-      // One sentence that could not be answered must not stop the listening.
-      console.warn('[tutor mode] could not answer:', err);
-      return null;
-    }
-  }, [tier, ai.hasOwnKey]);
+  const handleTutorAnswer = useCallback(({ question }: { question: string; answer: string }) => {
+    if (handoffPendingRef.current !== question) return;
+    handoffPendingRef.current = null;
+    if (tutorMode) return;
+    speakText(HANDOFF_LINE);
+  }, [tutorMode]);
 
   /**
    * What the student said, and what it should do.
    *
    * Mia has the same knowledge the assistant panel has, so she can do what the
-   * panel can do: open a page, run a task, or say where something lives.
-   * Anything else is a question, and a question is answered where it was
-   * asked — see `planVoiceTurn`, which cannot turn one into a page change.
+   * panel can do: open a page, run a task, turn the tutor on, or say where
+   * something lives. Anything else is a study question, and a study question
+   * is not hers to answer — it goes to the tutor.
    */
   const handleVoiceCommand = useCallback((text: string) => {
-    const turn = planVoiceTurn(text);
+    const turn = planVoiceTurn(text, { tutorMode });
     if (!turn) return;
 
     switch (turn.kind) {
@@ -970,7 +941,7 @@ export default function App() {
         navigateTo(turn.view);
         // "open the tutor and explain fractions" is one instruction: the page
         // opens and the question is already waiting in it.
-        if (turn.ask) setPendingVoiceQuestion(turn.ask);
+        if (turn.ask) handOffToTutor(turn.ask);
         addToast(turn.say, 'success');
         speakText(turn.say);
         break;
@@ -979,22 +950,26 @@ export default function App() {
         addToast(turn.say, 'success');
         speakText(turn.say);
         break;
+      case 'tutorMode':
+        // The switch and the place are the same decision: turning the tutor on
+        // while the student is looking at something else changes how the
+        // microphone behaves and shows them nothing.
+        changeTutorMode(turn.on);
+        addToast(turn.say, turn.on ? 'success' : 'info');
+        speakText(turn.say);
+        break;
       case 'say':
         addToast(turn.say, 'info');
         speakText(turn.say);
         break;
       case 'answer':
-        // A study question is answered out loud, in place. Asking her
-        // anything used to open the tutor page, which made her unusable while
-        // the student was reading — and wrote the exchange into a thread they
-        // had not opened.
-        void askTutorAloud(turn.question).then((reply) => {
-          if (reply) { speakText(reply); return; }
-          addToast('She could not answer that just now.', 'info');
-        });
+      case 'handoff':
+        // Both end up in the same place: the tutor page owns the answer, and
+        // the page is what decides whether it is read out.
+        handOffToTutor(turn.question);
         break;
     }
-  }, [addToast, askTutorAloud, handleCopilotAction, navigateTo]);
+  }, [addToast, changeTutorMode, handleCopilotAction, handOffToTutor, navigateTo, tutorMode]);
 
   /** Her name on its own gets a personal answer; a same-breath request goes
    * straight to the work so two replies do not overlap. */
@@ -1014,45 +989,35 @@ export default function App() {
   /**
    * Tutor mode heard a sentence.
    *
-   * One request decides both whether it is worth answering and what to say.
-   * The conversation is part of that decision: "what about the second one" is
-   * unanswerable without it.
+   * The copilot is the assistant outside the tutor, and its job is the app. It
+   * does not answer the room: outside tutor mode only a sentence that named
+   * her is a request, and anything else is conversation she is not part of.
    *
-   * A sentence that named her is a question for the tutor. A sentence she
-   * merely overheard is a remark for the room copilot, which decides
-   * whether it deserves an answer at all. Which one it is comes from the
-   * transcript, not from a guess.
+   * Every study question — named or not, in tutor mode or not — goes to the
+   * tutor page, which writes both sides of it down. That is the whole design:
+   * the copilot routes, the tutor teaches, and the conversation is in one
+   * place rather than scattered across whatever page the student happened to
+   * be on.
    */
   const handleUtterance = useCallback(async (
     utterance: string,
     addressed?: boolean,
   ): Promise<string | null> => {
-    // An instruction to the app is not a question about a subject. Tutor mode
-    // hears every sentence in the room, so without this "open the notes" was
-    // transcribed, asked of the tutor, and answered as though it were a topic —
-    // and "open tutor" was written into the thread as the student's question.
-    // Commands come first because they cost nothing and need no AI access.
+    // An instruction to the app is not a question about a subject. Commands
+    // come first because they cost nothing and need no AI access.
     if (isAppCommand(utterance)) {
       handleVoiceCommand(utterance);
       return null;
     }
 
-    const reply = addressed
-      ? await askTutorAloud(stripWake(utterance, true) || utterance)
-      : await askRoomAloud(utterance);
-    if (!reply) return null;
+    if (!addressed && !tutorMode) return null;
 
-    // Writing into the tutor thread is a deliberate act, not a side effect of
-    // speaking. It needs the page open *and* tutor mode on — otherwise a
-    // sentence said while the student is reading their notes turns up in a
-    // conversation they never opened, and the thread fills with things they
-    // did not say to it.
-    if (recordsInTutorThread({ view: currentView, tutorMode })) {
-      tutorApiRef.current?.appendTurn(utterance, reply);
-    }
-
-    return reply;
-  }, [askRoomAloud, askTutorAloud, currentView, handleVoiceCommand, tutorMode]);
+    // The wake phrase is not part of the question, and writing "Mia, what is a
+    // fraction" into the thread reads like the student talking to a person
+    // rather than asking about fractions.
+    handOffToTutor(stripWake(utterance, tutorMode) || utterance);
+    return null;
+  }, [handleVoiceCommand, handOffToTutor, tutorMode]);
 
   // ── Loading / error / auth gate ──────────────────────────────────────────
   // IMPORTANT: all hooks (useState/useEffect/useMemo/useRef/useCallback) MUST be
@@ -1317,11 +1282,12 @@ export default function App() {
               setCurrentView={navigateTo}
               addToast={addToast}
               pendingQuestion={pendingVoiceQuestion}
+              askNonce={pendingAskNonce}
               onPendingQuestionConsumed={() => setPendingVoiceQuestion(null)}
+              onAnswerShown={handleTutorAnswer}
               interruptSignal={tutorInterrupt}
-              tutorApi={tutorApiRef}
               tutorMode={tutorMode}
-              onTutorModeChange={setTutorMode}
+              onTutorModeChange={changeTutorMode}
               level={studentLevel}
               teachingLevel={teachingLevel}
               addDocuments={(docs) => {
@@ -1453,7 +1419,7 @@ export default function App() {
       {/* One assistant, one name, wherever the student happens to be. */}
       <MiaVoiceButton
         tutorMode={tutorMode}
-        onTutorModeChange={setTutorMode}
+        onTutorModeChange={changeTutorMode}
         onCommand={handleVoiceCommand}
         onWake={handleVoiceWake}
         onUtterance={handleUtterance}
@@ -1523,6 +1489,10 @@ export default function App() {
         currentView={currentView}
         onNavigate={navigateTo}
         onAction={handleCopilotAction}
+        onAskTutor={(question) => {
+          handOffToTutor(question);
+          setCopilotOpen(false);
+        }}
       />
     </div>
     </ProgressionProvider>

@@ -7,6 +7,11 @@
  *   "How do I do X?"      → the same article with numbered steps, plus a
  *                          task the Copilot can run for you.
  *
+ * It is deliberately *not* a tutor. A study question typed here has no article
+ * that answers it, and the honest response is not "no match" — it is to hand
+ * the question to the tutor, which is the page built to answer it. The panel
+ * says so and offers one button.
+ *
  * The knowledge base is static and local (src/config/copilot.ts), so this
  * works for every plan, with no AI provider and no network round-trip.
  */
@@ -29,6 +34,8 @@ interface Props {
   currentView: View;
   onNavigate: (view: View) => void;
   onAction: (action: CopilotActionId) => void;
+  /** Send a question the copilot cannot answer to the tutor. */
+  onAskTutor?: (question: string) => void;
 }
 
 /** Human label for a view, taken from the nav model so it never drifts. */
@@ -48,7 +55,7 @@ function ctaFor(article: CopilotArticle): string {
 }
 
 export default function Copilot({
-  open, onOpen, onClose, currentView, onNavigate, onAction,
+  open, onOpen, onClose, currentView, onNavigate, onAction, onAskTutor,
 }: Props) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -70,19 +77,26 @@ export default function Copilot({
     onClose();
   }, [onNavigate, onAction, onClose]);
 
-  // Escape closes; Enter runs the best match.
+  // Escape closes; Enter runs the best match, or hands a question over.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { onClose(); return; }
       if (e.key === 'Enter') {
         const top = matches[0];
-        if (top) { e.preventDefault(); run(top.article); }
+        if (top) { e.preventDefault(); run(top.article); return; }
+        // Nothing in the guide matches, so it is not a question about the app.
+        // Enter hands it to the tutor rather than doing nothing at all.
+        if (onAskTutor && query.trim()) {
+          e.preventDefault();
+          onAskTutor(query.trim());
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, matches, run, onClose]);
+  }, [open, matches, run, onClose, onAskTutor, query]);
 
   const hasQuery = query.trim().length > 0;
 
@@ -113,7 +127,7 @@ export default function Copilot({
               <span className="sw-copilot-mark"><IconSparkles size={15} /></span>
               <div className="sw-copilot-head-text">
                 <p className="sw-copilot-title">Mia</p>
-                <p className="sw-copilot-sub">Find a feature, or get a task done</p>
+                <p className="sw-copilot-sub">Find a feature, or send a question to the tutor</p>
               </div>
               <button type="button" className="sw-icon-btn" onClick={onClose} aria-label="Close Mia" title="Close Mia">
                 <IconClose size={16} />
@@ -175,18 +189,29 @@ export default function Copilot({
 
               {hasQuery && matches.length === 0 && (
                 <div className="sw-copilot-empty">
-                  <p className="sw-copilot-empty-title">No match for “{query.trim()}”</p>
+                  <p className="sw-copilot-empty-title">That is a study question</p>
                   <p className="sw-copilot-empty-body">
-                    Try a simpler word — “timer”, “backup”, “notifications”, “support” — or
-                    browse everything Mia knows about.
+                    I guide the app — where things live and how to do them. “{query.trim()}”
+                    is about your subject, so it belongs to the tutor, where the answer can be
+                    read properly and kept for later.
                   </p>
-                  <button
-                    type="button"
-                    className="sw-btn secondary sm"
-                    onClick={() => { setQuery(''); onNavigate('settings'); onClose(); }}
-                  >
-                    Open Settings
-                  </button>
+                  {onAskTutor ? (
+                    <button
+                      type="button"
+                      className="sw-btn primary sm"
+                      onClick={() => { onAskTutor(query.trim()); onClose(); }}
+                    >
+                      Ask the tutor
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sw-btn secondary sm"
+                      onClick={() => { setQuery(''); onNavigate('settings'); onClose(); }}
+                    >
+                      Open Settings
+                    </button>
+                  )}
                 </div>
               )}
 
