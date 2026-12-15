@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.43',
-    notes: "The copilot is the app's guide, and the tutor is where teaching happens. Ask the copilot a study question and it opens the tutor, writes the question down and shows the answer on the page — it no longer reads the answer aloud, it just says it has arrived. Tutor mode is the interactive tutor: turn it on, by the switch or by telling her, and she listens, writes the conversation down and speaks her answers. Every conversation is now kept, with a New chat button and a History menu, so an answer you were given last night is still there. The voice you pick in Settings is the voice she uses every time you open the app.",
-    pub_date: "2026-12-14T11:26:46.091Z",
+    version: '0.2.44',
+    notes: "Three plans, each honest about what it includes. Free keeps the basics you need to study: 50 items, manual flashcards, Recall Notes, the study plan, timer, grades, citations and a small allowance for Mia. Pro lifts the limits and adds imports and uploads, spaced repetition, AI flashcards and Q&A, semantic search, weekly insights, Save from YouTube and the web, and PDF export. Max adds study groups, voice rooms, quiz battles and duels. Prices are on the Pricing page, in naira, with a student discount. The roadmap and the coming-soon list are gone: every line on a plan is a feature you can use today.",
+    pub_date: "2026-12-15T16:15:24.360Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzN3OVo1RThXZ2krVmx3L3R2elRUUDhYSlZXT3hFOUFRak5tczJmTkw5ODB3NFMzUnNYd29XcGNKV3llV2RQak1CUHh3bDBCUWRBMUpXdmxlQVFaUnc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjQ3NjAxCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40MwpSQlVXOFl5VlB1N3ViV3pvOHlVQnFob2pSQlVnZXdNeHZjWXc3VndMWFVack1HWXFPY1VEK2t2R2RtdStoS1d1Q05xWWJLc3ZHV2VmTGZoQktDYzdDdz09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.43/StudyWorks_0.2.43_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzRINGpvaER3bDZTcjhTeW4xVmJ0T0g2OWo1OHMzYktZdFVsdHVBejFtZ1dTK3NXWTdqNmp3VW5pbks1dHkvN0pmeW9IZ3lmSXZuMFc1dDRSVTJvNEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUxMzE4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NApoRzRJaUdlMUhHYVIrMUgvd1V0ME1FOWhrR3dxNjRjSmY1SUFESWRmVkZKRmw2WDNRbE9mUWt6NTZwU1UvZGFxenNZY081MXpaWXd5RllkbmlZWERBZz09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.44/StudyWorks_0.2.44_x64-setup.exe",
       },
     },
   });
