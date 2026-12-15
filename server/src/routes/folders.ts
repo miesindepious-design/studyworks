@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
 import { prisma } from '../lib/prisma.js';
+import { requirePro, requireTier } from '../lib/tier.js';
 
 export const foldersRouter = new Hono();
 foldersRouter.use('/*', requireAuth);
@@ -35,14 +36,12 @@ foldersRouter.get('/:id', async c => {
 });
 
 // ── Create ─────────────────────────────────────────────────────────────────────
-foldersRouter.post('/', zValidator('json', FolderBody), async c => {
+foldersRouter.post('/', requirePro, zValidator('json', FolderBody), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
 
-  // Enforce Pro-only smart folders — tier check (trial-aware)
-  if (body.isSmart && c.get('user').effectiveTier !== 'PRO') {
-    return c.json({ error: 'Smart folders require Pro' }, 403);
-  }
+  // Folders are a Pro feature (Free has the one default folder).
+  // Smart folders are included in Pro and Max.
 
   const folder = await prisma.folder.create({
     data: { ...body, userId: user.id },
@@ -51,7 +50,7 @@ foldersRouter.post('/', zValidator('json', FolderBody), async c => {
 });
 
 // ── Update ─────────────────────────────────────────────────────────────────────
-foldersRouter.put('/:id', zValidator('json', FolderBody.partial()), async c => {
+foldersRouter.put('/:id', requirePro, zValidator('json', FolderBody.partial()), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
 

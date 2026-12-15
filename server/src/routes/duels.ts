@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../lib/session.js';
-import { requirePro } from '../lib/tier.js';
+import { requireMax } from '../lib/tier.js';
 import { eloRound } from '../lib/progressionRules.js';
 import { generateQuestionsFromDocuments, loadLobbyDocuments } from '../lib/questionGen.js';
 
@@ -36,7 +36,7 @@ function publicQuestions(questions: DuelQuestion[], reveal: boolean) {
   return questions.map(q => (reveal ? q : { prompt: q.prompt, options: q.options }));
 }
 
-duelsRouter.post('/', requirePro, zValidator('json', z.object({
+duelsRouter.post('/', requireMax, zValidator('json', z.object({
   source: z.enum(['flashcards', 'topic', 'files']).default('flashcards'),
   topic: z.string().max(120).optional(),
   flashcardIds: z.array(z.string()).optional(),

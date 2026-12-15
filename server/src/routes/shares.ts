@@ -20,7 +20,8 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
-import { requirePro } from '../lib/tier.js';
+import { requirePro, requireTier, computeEffectiveTier } from '../lib/tier.js';
+import { tierAtLeast } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 import { collabManager } from '../lib/collabManager.js';
 import { closeLostAccess } from '../lib/collabAccess.js';
@@ -62,6 +63,16 @@ const CreateBody = z.object({
 sharesRouter.post('/', requirePro, zValidator('json', CreateBody), async c => {
   const user = c.get('user');
   const { folderId, expiresInDays, role } = c.req.valid('json');
+
+  // Editor links make the folder a study group — that is a Max feature.
+  // Viewer links are Pro.
+  if (role === 'editor' && !tierAtLeast(computeEffectiveTier(user), 'MAX')) {
+    return c.json({
+      error: 'Study-group editor links require the Max plan.',
+      requiredTier: 'MAX',
+      upgradeUrl: '/pricing',
+    }, 403);
+  }
 
   // Must own the folder
   const folder = await prisma.folder.findFirst({ where: { id: folderId, userId: user.id } });

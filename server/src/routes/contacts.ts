@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
 import { prisma } from '../lib/prisma.js';
+import { enforceFreeItemLimit } from '../lib/tier.js';
 
 export const contactsRouter = new Hono();
 contactsRouter.use('/*', requireAuth);
@@ -63,6 +64,8 @@ contactsRouter.get('/:id', async c => {
 contactsRouter.post('/', zValidator('json', ContactBody), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
+  const blocked = await enforceFreeItemLimit(c, user.id);
+  if (blocked) return blocked;
   const contact = await prisma.contact.create({
     data: {
       ...body,

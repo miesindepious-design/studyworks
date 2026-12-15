@@ -68,7 +68,7 @@ adminRouter.patch(
   '/users/:id/tier',
   requireAuth,
   requireAdmin,
-  zValidator('json', z.object({ tier: z.enum(['FREE', 'PRO']) })),
+  zValidator('json', z.object({ tier: z.enum(['FREE', 'PRO', 'MAX']) })),
   async c => {
     const { id } = c.req.param();
     const { tier } = c.req.valid('json');
@@ -92,13 +92,14 @@ adminRouter.patch(
 // ── GET /api/admin/stats ──────────────────────────────────────────────────────
 // Quick counts for the dashboard header.
 adminRouter.get('/stats', requireAuth, requireAdmin, async c => {
-  const [total, pro, free] = await Promise.all([
+  const [total, pro, free, max] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { tier: 'PRO' } }),
     prisma.user.count({ where: { tier: 'FREE' } }),
+    prisma.user.count({ where: { tier: 'MAX' } }),
   ]);
 
-  return c.json({ total, pro, free });
+  return c.json({ total, pro, free, max });
 });
 
 // ── GET /api/admin/users/:id ──────────────────────────────────────────────────

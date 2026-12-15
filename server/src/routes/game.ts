@@ -15,7 +15,7 @@ import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../lib/session.js';
-import { requirePro } from '../lib/tier.js';
+import { requireMax } from '../lib/tier.js';
 import { gameManager } from '../lib/gameManager.js';
 import { createLobbyForSession } from '../lib/lobby.js';
 import { findInactiveRoomIds, quizRoomIsActive } from '../lib/roomActivity.js';
@@ -44,7 +44,7 @@ gameRouter.post('/auth-ticket', requireAuth, zValidator('json', z.object({
 
 // Create a room. Host's flashcards (or a topic, or the files the group
 // shared in the lobby) seed it.
-gameRouter.post('/rooms', requireAuth, requirePro, zValidator('json', z.object({
+gameRouter.post('/rooms', requireAuth, requireMax, zValidator('json', z.object({
   source: z.enum(['flashcards', 'topic', 'files']).default('flashcards'),
   topic: z.string().max(120).optional(),
   flashcardIds: z.array(z.string()).optional(),
@@ -461,7 +461,7 @@ gameRouter.get('/leaderboard', requireAuth, async c => {
  * The old room keeps its history; the new one is a fresh live round, so the
  * "one more?" button at the end of a battle actually works.
  */
-gameRouter.post('/rematch', requireAuth, requirePro, zValidator('json', z.object({
+gameRouter.post('/rematch', requireAuth, requireMax, zValidator('json', z.object({
   roomCode: z.string().min(1),
 })), async c => {
   const user = c.get('user');

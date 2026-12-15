@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
 import { enforceFreeItemLimit, requirePro } from '../lib/tier.js';
+import { limitsFor } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 
 export const notesRouter = new Hono();
@@ -82,11 +83,10 @@ notesRouter.post('/', zValidator('json', NoteBody), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
 
-  // Free tier limit (server-side enforcement, trial-aware)
-  if (user.effectiveTier !== 'PRO') {
-    const blocked = await enforceFreeItemLimit(c, user.id);
-    if (blocked) return blocked;
-  }
+  // Free tier limit (server-side enforcement, trial-aware). Pro and Max
+  // are unlimited, so the helper returns null for them.
+  const blocked = await enforceFreeItemLimit(c, user.id);
+  if (blocked) return blocked;
 
   const note = await prisma.note.create({
     data: {
@@ -149,6 +149,19 @@ notesRouter.post('/:id/highlights', zValidator('json', HighlightBody), async c =
   const note = await prisma.note.findFirst({ where: { id: c.req.param('id'), userId: user.id } });
   if (!note) return c.json({ error: 'Not found' }, 404);
 
+  // Free plan: 3 highlights per note. Pro and Max are unlimited.
+  const maxHighlights = limitsFor(user.effectiveTier ?? user.tier).highlightsPerItem;
+  if (maxHighlights !== null) {
+    const existing = Number(await prisma.highlight.count({ where: { noteId: c.req.param('id') } })) || 0;
+    if (existing >= maxHighlights) {
+      return c.json({
+        error: `Free plan: ${maxHighlights} highlights per note. Upgrade to Pro for unlimited.`,
+        upgradeUrl: '/pricing',
+        limit: maxHighlights,
+      }, 403);
+    }
+  }
+
   const highlight = await prisma.highlight.create({
     data: { ...c.req.valid('json'), noteId: c.req.param('id') },
   });
@@ -176,6 +189,27 @@ notesRouter.post('/:id/personal-notes', zValidator('json', PersonalNoteBody), as
   const user = c.get('user');
   const note = await prisma.note.findFirst({ where: { id: c.req.param('id'), userId: user.id } });
   if (!note) return c.json({ error: 'Not found' }, 404);
+
+  // Free plan: 1 personal note per item, 200 characters. Pro/Max unlimited.
+  const limits = limitsFor(user.effectiveTier ?? user.tier);
+  if (limits.personalNotesPerItem !== null) {
+    const body = c.req.valid('json');
+    if (limits.personalNoteChars !== null && body.content.length > limits.personalNoteChars) {
+      return c.json({
+        error: `Free plan: personal notes are limited to ${limits.personalNoteChars} characters. Upgrade to Pro for unlimited.`,
+        upgradeUrl: '/pricing',
+        limit: limits.personalNoteChars,
+      }, 403);
+    }
+    const existing = Number(await prisma.personalNote.count({ where: { noteId: c.req.param('id') } })) || 0;
+    if (existing >= limits.personalNotesPerItem) {
+      return c.json({
+        error: `Free plan: ${limits.personalNotesPerItem} personal note per item. Upgrade to Pro for unlimited.`,
+        upgradeUrl: '/pricing',
+        limit: limits.personalNotesPerItem,
+      }, 403);
+    }
+  }
   const pn = await prisma.personalNote.create({
     data: { ...c.req.valid('json'), noteId: c.req.param('id') },
   });
@@ -210,7 +244,7 @@ const AttachmentBody = z.object({
   size:       z.number().int().positive(),
 });
 
-notesRouter.post('/:id/attachments', zValidator('json', AttachmentBody), async c => {
+notesRouter.post('/:id/attachments', requirePro, zValidator('json', AttachmentBody), async c => {
   const user = c.get('user');
   const note = await prisma.note.findFirst({ where: { id: c.req.param('id'), userId: user.id } });
   if (!note) return c.json({ error: 'Not found' }, 404);

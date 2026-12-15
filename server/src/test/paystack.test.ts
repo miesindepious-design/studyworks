@@ -18,6 +18,13 @@ const ENV_KEYS = [
   'PAYSTACK_PRO_YEARLY_AMOUNT',
   'PAYSTACK_STUDENT_MONTHLY_AMOUNT',
   'PAYSTACK_STUDENT_YEARLY_AMOUNT',
+  'PAYSTACK_MAX_MONTHLY_AMOUNT',
+  'PAYSTACK_MAX_YEARLY_AMOUNT',
+  'PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT',
+  'PAYSTACK_STUDENT_MAX_MONTHLY_AMOUNT',
+  'PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT',
+  'PAYSTACK_STUDENT_MAX_YEARLY_AMOUNT',
+  'PAYSTACK_MAX_STUDENT_YEARLY_AMOUNT',
 ];
 
 describe('naira prices', () => {
@@ -51,6 +58,23 @@ describe('naira prices', () => {
     expect(priceFor('monthly', false)).toBe(4500);
     process.env.PAYSTACK_STUDENT_MONTHLY_AMOUNT = '1500';
     expect(priceFor('monthly', true)).toBe(1500);
+  });
+
+  it('prices Max above Pro, with a student price', () => {
+    for (const k of ENV_KEYS) delete process.env[k];
+    expect(priceFor('monthly', true, 'max')).toBe(4500);
+    expect(priceFor('yearly', true, 'max')).toBe(45000);
+    expect(priceFor('monthly', false, 'max')).toBe(6000);
+    expect(priceFor('yearly', false, 'max')).toBe(60000);
+    expect(priceFor('monthly', true, 'max')).toBeGreaterThan(priceFor('monthly', true, 'pro'));
+    expect(priceFor('monthly', false, 'max')).toBeGreaterThan(priceFor('monthly', false, 'pro'));
+  });
+
+  it('takes the Max amount from the environment too', () => {
+    process.env.PAYSTACK_MAX_MONTHLY_AMOUNT = '7500';
+    expect(priceFor('monthly', false, 'max')).toBe(7500);
+    process.env.PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT = '5000';
+    expect(priceFor('monthly', true, 'max')).toBe(5000);
   });
 
   it('knows when payments are switched on', () => {

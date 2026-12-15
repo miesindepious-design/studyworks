@@ -37,7 +37,7 @@ export async function buildTestApp() {
     id: string;
     email: string;
     name: string | null;
-    tier: 'FREE' | 'PRO';
+    tier: 'FREE' | 'PRO' | 'MAX';
     // Trial fields — default to an already-expired trial so existing tests
     // exercise genuinely-free users. Pass `trialDaysLeft` to simulate an
     // active trial (e.g. login({ ..., trialDaysLeft: 5 })).

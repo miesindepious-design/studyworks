@@ -18,6 +18,7 @@ import { zValidator } from '@hono/zod-validator';
 import type { Context, Next } from 'hono';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../lib/session.js';
+import { requirePro } from '../lib/tier.js';
 import {
   DIGEST_DAYS,
   isEmailConfigured,
@@ -50,7 +51,7 @@ digestRouter.get('/preferences', requireAuth, async c => {
   });
 });
 
-digestRouter.patch('/preferences', requireAuth, zValidator('json', PreferencesBody), async c => {
+digestRouter.patch('/preferences', requireAuth, requirePro, zValidator('json', PreferencesBody), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
   await prisma.user.update({
@@ -65,7 +66,7 @@ digestRouter.patch('/preferences', requireAuth, zValidator('json', PreferencesBo
 
 // ── Sending ────────────────────────────────────────────────────────────────────
 
-digestRouter.post('/send', requireAuth, async c => {
+digestRouter.post('/send', requireAuth, requirePro, async c => {
   const user = c.get('user');
 
   if (!isEmailConfigured()) {

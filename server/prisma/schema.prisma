@@ -137,6 +137,7 @@ model Verification {
 enum Tier {
   FREE
   PRO
+  MAX
 }
 
 // ── AI Settings ───────────────────────────────────────────────────────────────

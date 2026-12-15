@@ -18,12 +18,12 @@ import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
 import { prisma } from '../lib/prisma.js';
 import { computeEffectiveTier } from '../lib/tier.js';
+import { limitsFor } from '../lib/plans.js';
 import { collabManager } from '../lib/collabManager.js';
 
 export const syncRouter = new Hono();
 syncRouter.use('/*', requireAuth);
 
-const FREE_ITEM_LIMIT = 50;
 
 // ── Pull ────────────────────────────────────────────────────────────────────────
 syncRouter.get('/', async c => {
@@ -272,23 +272,24 @@ syncRouter.post('/', zValidator('json', SyncBody), async c => {
     where:  { id: user.id },
     select: { tier: true, trialEndsAt: true },
   });
-  const isPro = computeEffectiveTier({
+  const effectiveTier = computeEffectiveTier({
     tier: dbUser?.tier ?? 'FREE',
     trialEndsAt: dbUser?.trialEndsAt ?? null,
-  }) === 'PRO';
-  if (!isPro) {
+  });
+  const itemLimit = limitsFor(effectiveTier).items;
+  if (itemLimit !== null) {
     const [n, co, fc] = await Promise.all([
       prisma.note.count({ where: { userId: user.id } }),
       prisma.contact.count({ where: { userId: user.id } }),
       prisma.flashcard.count({ where: { userId: user.id } }),
     ]);
     const total = n + co + fc;
-    if (total >= FREE_ITEM_LIMIT) {
+    if (total >= itemLimit) {
       return c.json({
-        error: `Free plan limit: ${FREE_ITEM_LIMIT} items. You have ${total} on the server. Delete some before syncing, or upgrade to Pro.`,
+        error: `Free plan limit: ${itemLimit} items. You have ${total} on the server. Delete some before syncing, or upgrade to Pro.`,
         upgradeUrl: '/pricing',
         currentCount: total,
-        limit: FREE_ITEM_LIMIT,
+        limit: itemLimit,
       }, 403);
     }
   }

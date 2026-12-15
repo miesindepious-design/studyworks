@@ -32,15 +32,26 @@ describe('/api/shares — link roles', () => {
     );
   });
 
-  it('makes an editor link when asked', async () => {
+  it('makes an editor link when asked (Max)', async () => {
     const { request, login } = await buildTestApp();
-    login(owner);
+    login({ ...owner, tier: 'MAX' });
     prismaMock.folder.findFirst.mockResolvedValue({ id: 'f1', userId: 'owner' } as any);
     prismaMock.folderShare.create.mockImplementation(async ({ data }: any) => ({ id: 's1', ...data }));
 
     const res = await request('/api/shares', json({ folderId: 'f1', role: 'editor' }, 'POST'));
     expect(res.status).toBe(201);
     expect((await res.json()).role).toBe('editor');
+  });
+
+  it('keeps editor links to Max — Pro only gets viewer links', async () => {
+    const { request, login } = await buildTestApp();
+    login(owner);
+    prismaMock.folder.findFirst.mockResolvedValue({ id: 'f1', userId: 'owner' } as any);
+
+    const res = await request('/api/shares', json({ folderId: 'f1', role: 'editor' }, 'POST'));
+    expect(res.status).toBe(403);
+    expect((await res.json()).requiredTier).toBe('MAX');
+    expect(prismaMock.folderShare.create).not.toHaveBeenCalled();
   });
 
   it('refuses a role that does not exist', async () => {

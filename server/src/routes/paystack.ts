@@ -12,8 +12,12 @@
  *   3. GET  /verify        → checks the transaction really was paid
  *   4. POST /webhook       → Paystack tells us when a payment lands
  *
- * The tier is set when the payment is verified. The webhook is the safety
+ * The plan is set when the payment is verified. The webhook is the safety
  * net for the case where the student closes the tab before coming back.
+ *
+ * Two paid plans: Pro and Max. Both have a student price and a regular
+ * price, and a monthly or yearly term. The server owns the amounts; the
+ * client only shows what /prices returns.
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
@@ -27,6 +31,8 @@ const PAYSTACK_BASE = 'https://api.paystack.co';
 
 export const paystackRouter = new Hono();
 
+export type PlanKind = 'pro' | 'max';
+
 export function isPaystackConfigured(): boolean {
   return !!process.env.PAYSTACK_SECRET_KEY;
 }
@@ -36,8 +42,22 @@ function paystackSecret(): string {
 }
 
 /** The prices, in naira. The server owns them; the client only shows them. */
-export function priceFor(plan: 'monthly' | 'yearly', student: boolean): number {
+export function priceFor(plan: 'monthly' | 'yearly', student: boolean, tier: PlanKind = 'pro'): number {
   const env = process.env;
+  if (tier === 'max') {
+    if (student) {
+      if (plan === 'monthly') {
+        return Number(
+          env.PAYSTACK_STUDENT_MAX_MONTHLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT ?? 4500,
+        );
+      }
+      return Number(
+        env.PAYSTACK_STUDENT_MAX_YEARLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_YEARLY_AMOUNT ?? 45000,
+      );
+    }
+    if (plan === 'monthly') return Number(env.PAYSTACK_MAX_MONTHLY_AMOUNT ?? 6000);
+    return Number(env.PAYSTACK_MAX_YEARLY_AMOUNT ?? 60000);
+  }
   if (student) {
     if (plan === 'monthly') return Number(env.PAYSTACK_STUDENT_MONTHLY_AMOUNT ?? 2000);
     return Number(env.PAYSTACK_STUDENT_YEARLY_AMOUNT ?? 20000);
@@ -51,15 +71,25 @@ function monthsFor(plan: 'monthly' | 'yearly'): number {
   return plan === 'monthly' ? 1 : 12;
 }
 
+function planKind(value: unknown): PlanKind {
+  return value === 'max' ? 'max' : 'pro';
+}
+
 // ── GET /api/paystack/prices ──────────────────────────────────────────────────
 paystackRouter.get('/prices', c => {
   return c.json({
     currency: 'NGN',
     configured: isPaystackConfigured(),
-    monthly: priceFor('monthly', false),
-    yearly: priceFor('yearly', false),
-    studentMonthly: priceFor('monthly', true),
-    studentYearly: priceFor('yearly', true),
+    // Pro
+    monthly: priceFor('monthly', false, 'pro'),
+    yearly: priceFor('yearly', false, 'pro'),
+    studentMonthly: priceFor('monthly', true, 'pro'),
+    studentYearly: priceFor('yearly', true, 'pro'),
+    // Max
+    maxMonthly: priceFor('monthly', false, 'max'),
+    maxYearly: priceFor('yearly', false, 'max'),
+    maxStudentMonthly: priceFor('monthly', true, 'max'),
+    maxStudentYearly: priceFor('yearly', true, 'max'),
   });
 });
 
@@ -67,22 +97,23 @@ paystackRouter.get('/prices', c => {
 paystackRouter.post('/checkout', requireAuth, zValidator('json', z.object({
   plan:    z.enum(['monthly', 'yearly']),
   student: z.boolean().optional(),
+  tier:    z.enum(['pro', 'max']).default('pro'),
 })), async c => {
   if (!isPaystackConfigured()) {
     return c.json({ error: 'Payments are not configured on this server yet.' }, 503);
   }
 
   const user = c.get('user');
-  const { plan, student } = c.req.valid('json');
+  const { plan, student, tier } = c.req.valid('json');
 
   const dbUser = await prisma.user.findUnique({
     where:  { id: user.id },
     select: { email: true, name: true },
   });
 
-  const amount = priceFor(plan, !!student);
+  const amount = priceFor(plan, !!student, tier);
   // Paystack takes kobo.
-  const reference = `sw_${Date.now()}_${user.id.slice(0, 8)}`.replace(/[^A-Za-z0-9_]/g, '');
+  const reference = `sw_${Date.now()}_${tier}_${user.id.slice(0, 8)}`.replace(/[^A-Za-z0-9_]/g, '');
 
   try {
     const res = await fetch(`${PAYSTACK_BASE}/transaction/initialize`, {
@@ -101,6 +132,7 @@ paystackRouter.post('/checkout', requireAuth, zValidator('json', z.object({
         metadata: {
           userId: user.id,
           plan,
+          tier,
           student: student ? 'yes' : 'no',
           custom_fields: [
             { display_name: 'Name', variable_name: 'name', value: dbUser?.name ?? '' },
@@ -119,6 +151,7 @@ paystackRouter.post('/checkout', requireAuth, zValidator('json', z.object({
       url: data.data.authorization_url,
       reference: data.data.reference,
       amount,
+      tier,
     });
   } catch (e) {
     console.error('[Paystack] initialize error:', e);
@@ -149,6 +182,7 @@ paystackRouter.get('/verify', requireAuth, zValidator('query', z.object({
     const amount = Number(data?.data?.amount ?? 0) / 100;
     const metadata = data?.data?.metadata ?? {};
     const plan = metadata.plan === 'yearly' ? 'yearly' : 'monthly';
+    const tier = planKind(metadata.tier);
 
     if (status !== 'success') {
       return c.json({ ok: false, status: status || 'unknown', amount });
@@ -159,9 +193,9 @@ paystackRouter.get('/verify', requireAuth, zValidator('query', z.object({
       return c.json({ error: 'That payment belongs to another account.' }, 403);
     }
 
-    await grantPro(user.id, plan);
+    await grantPlan(user.id, tier, plan);
 
-    return c.json({ ok: true, status, amount, plan });
+    return c.json({ ok: true, status, amount, plan, tier });
   } catch (e) {
     console.error('[Paystack] verify error:', e);
     return c.json({ error: 'Could not check the payment.' }, 502);
@@ -169,15 +203,15 @@ paystackRouter.get('/verify', requireAuth, zValidator('query', z.object({
 });
 
 /** Give the account the plan it paid for. */
-async function grantPro(userId: string, plan: 'monthly' | 'yearly') {
+async function grantPlan(userId: string, tier: PlanKind, plan: 'monthly' | 'yearly') {
   const months = monthsFor(plan);
   const periodEnd = new Date();
   periodEnd.setMonth(periodEnd.getMonth() + months);
   await prisma.user.update({
     where: { id: userId },
     data: {
-      tier: 'PRO',
-      stripePriceId: `paystack:${plan}`,
+      tier: tier === 'max' ? 'MAX' : 'PRO',
+      stripePriceId: `paystack:${tier}:${plan}`,
       stripeCurrentPeriodEnd: periodEnd,
     },
   });
@@ -213,9 +247,10 @@ paystackRouter.post('/webhook', async c => {
     const data = event.data ?? {};
     const userId = data?.metadata?.userId;
     const plan = data?.metadata?.plan === 'yearly' ? 'yearly' : 'monthly';
+    const tier = planKind(data?.metadata?.tier);
     if (userId) {
       try {
-        await grantPro(userId, plan);
+        await grantPlan(userId, tier, plan);
       } catch (e) {
         console.error('[Paystack webhook] could not grant the plan:', e);
       }

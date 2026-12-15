@@ -16,9 +16,9 @@ export type HonoUser = {
   email: string;
   name: string | null;
   /** Raw billing tier from Stripe/webhooks — NOT trial-aware. */
-  tier: 'FREE' | 'PRO';
+  tier: 'FREE' | 'PRO' | 'MAX';
   /** tier after applying the 7-day trial (PRO while trial is active). */
-  effectiveTier: 'FREE' | 'PRO';
+  effectiveTier: 'FREE' | 'PRO' | 'MAX';
   trialStartsAt: Date | null;
   trialEndsAt: Date | null;
   educationLevel?: string | null;

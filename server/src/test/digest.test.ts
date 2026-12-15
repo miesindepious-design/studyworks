@@ -121,7 +121,7 @@ describe('GET /api/digest/preferences', () => {
 describe('PATCH /api/digest/preferences', () => {
   it('turns the digest on', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'PRO' });
     prismaMock.user.update.mockResolvedValue({} as any);
     const res = await request('/api/digest/preferences', {
       method: 'PATCH',
@@ -137,7 +137,7 @@ describe('PATCH /api/digest/preferences', () => {
 
   it('turns the digest off', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'PRO' });
     prismaMock.user.update.mockResolvedValue({} as any);
     const res = await request('/api/digest/preferences', {
       method: 'PATCH',
@@ -153,12 +153,23 @@ describe('PATCH /api/digest/preferences', () => {
 
   it('rejects an impossible day', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'PRO' });
     const res = await request('/api/digest/preferences', {
       method: 'PATCH',
       body: JSON.stringify({ enabled: true, day: 9 }),
     });
     expect(res.status).toBe(400);
+  });
+
+  it('is a Pro feature', async () => {
+    const { request, login } = await buildTestApp();
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    const res = await request('/api/digest/preferences', {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(res.status).toBe(403);
+    expect((await res.json()).requiredTier).toBe('PRO');
   });
 });
 

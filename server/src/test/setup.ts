@@ -7,6 +7,7 @@
  * that tests can set per-request via a mock cookie.
  */
 import { vi } from 'vitest';
+import { resetRateLimits } from '../lib/rateLimit.js';
 
 // ── Mutable test state per test file ──────────────────────────────────────────
 declare global {
@@ -30,8 +31,8 @@ export const prismaMock = {
   savedSearch:      { findMany: vi.fn(), upsert: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), count: vi.fn() },
   aISettings:       { findUnique: vi.fn(), upsert: vi.fn() },
   user:             { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn(), count: vi.fn(), delete: vi.fn() },
-  highlight:        { findMany: vi.fn(), create: vi.fn(), delete: vi.fn() },
-  personalNote:     { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
+  highlight:        { findMany: vi.fn(), create: vi.fn(), delete: vi.fn(), count: vi.fn() },
+  personalNote:     { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), count: vi.fn() },
   attachment:       { findMany: vi.fn(), create: vi.fn(), delete: vi.fn(), count: vi.fn() },
   supportTicket:    { count: vi.fn() },
   gameRoom:         { count: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
@@ -77,6 +78,7 @@ process.env.FRONTEND_URL = 'http://localhost:5173';
 // Reset between tests
 afterEach(() => {
   vi.clearAllMocks();
+  resetRateLimits();
   globalThis.__testUser = null;
   globalThis.__testSession = null;
 });

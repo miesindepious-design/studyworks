@@ -17,11 +17,13 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
+import { requirePro } from '../lib/tier.js';
 import { prisma } from '../lib/prisma.js';
 
 // ── Authenticated: get my inbound address ─────────────────────────────────────
 export const emailSaveRouter = new Hono();
 emailSaveRouter.use('*', requireAuth);
+emailSaveRouter.use('*', requirePro);
 
 emailSaveRouter.get('/address', async c => {
   const user = c.get('user');

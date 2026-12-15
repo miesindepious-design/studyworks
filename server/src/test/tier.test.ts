@@ -6,69 +6,86 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { buildTestApp, prismaMock } from './helpers.js';
+import { resetRateLimits } from '../lib/rateLimit.js';
 
-describe('Tier enforcement — AI routes', () => {
-  it('blocks free user from POST /api/ai/summary', async () => {
+describe('Plan gates and the AI quota', () => {
+  // Every plan gets AI now: Free 20 actions a month, Pro 1,000, Max 5,000.
+  // /rerank with no candidates is the cheapest thinking route, so it can be
+  // called 21 times in a test without touching a provider.
+  const rerank = (request: any) => request('/api/ai/rerank', {
+    method: 'POST',
+    body: JSON.stringify({ query: 'q', candidates: [] }),
+  });
+
+  it('gives a Free user 20 AI actions a month, then answers 429', async () => {
     const { request, login } = await buildTestApp();
     login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/summary', {
-      method: 'POST',
-      body: JSON.stringify({ title: 't', content: 'c' }),
-    });
-    expect(res.status).toBe(403);
-    const body = await res.json();
-    expect(body.error).toMatch(/Pro/i);
+
+    for (let i = 0; i < 20; i++) {
+      // Clear the per-minute burst bucket so the monthly quota is what runs out.
+      resetRateLimits('ai:');
+      const res = await rerank(request);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('X-AI-Quota-Limit')).toBe('20');
+      expect(res.headers.get('X-AI-Quota-Remaining')).toBe(String(19 - i));
+    }
+
+    const blocked = await rerank(request);
+    expect(blocked.status).toBe(429);
+    const body = await blocked.json();
+    expect(body.code).toBe('ai_quota');
+    expect(body.tier).toBe('FREE');
+    expect(body.limit).toBe(20);
+    expect(body.used).toBe(20);
     expect(body.upgradeUrl).toBe('/pricing');
   });
 
-  it('blocks free user from POST /api/ai/qa', async () => {
-    const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/qa', {
-      method: 'POST',
-      body: JSON.stringify({ query: 'q', contexts: [] }),
-    });
-    expect(res.status).toBe(403);
+  it('sizes the monthly allowance by plan', async () => {
+    const free = await buildTestApp();
+    free.login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    expect((await rerank(free.request)).headers.get('X-AI-Quota-Limit')).toBe('20');
+
+    const pro = await buildTestApp();
+    pro.login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'PRO' });
+    expect((await rerank(pro.request)).headers.get('X-AI-Quota-Limit')).toBe('1000');
+
+    const max = await buildTestApp();
+    max.login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
+    expect((await rerank(max.request)).headers.get('X-AI-Quota-Limit')).toBe('5000');
   });
 
-  it('blocks free user from POST /api/ai/flashcards', async () => {
+  it('treats an active trial as Pro for the allowance', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/flashcards', {
-      method: 'POST',
-      body: JSON.stringify({ title: 't', content: 'c', count: 5 }),
-    });
-    expect(res.status).toBe(403);
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE', trialDaysLeft: 5 });
+    expect((await rerank(request)).headers.get('X-AI-Quota-Limit')).toBe('1000');
   });
 
-  it('blocks free user from POST /api/ai/practice-questions', async () => {
+  it('does not count a BYOK user against the plan quota', async () => {
+    prismaMock.aISettings.findUnique.mockResolvedValue({
+      id: 's1', userId: 'u1', provider: 'gemini', model: 'gemini-4-hydrogen',
+      enabled: true, encryptedApiKey: 'enc:secret',
+    } as any);
     const { request, login } = await buildTestApp();
     login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/practice-questions', {
-      method: 'POST',
-      body: JSON.stringify({ title: 't', content: 'c', count: 4 }),
-    });
-    expect(res.status).toBe(403);
+    for (let i = 0; i < 25; i++) {
+      resetRateLimits('ai:');
+      const res = await rerank(request);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('X-AI-Quota-Limit')).toBeNull();
+    }
   });
 
-  it('blocks free user from POST /api/ai/insights', async () => {
+  it('caps a Free user at 10 AI requests a minute', async () => {
     const { request, login } = await buildTestApp();
     login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/insights', {
-      method: 'POST',
-      body: JSON.stringify({ notes: [], flashcards: [] }),
-    });
-    expect(res.status).toBe(403);
-  });
-
-  it('blocks free user from POST /api/ai/rerank', async () => {
-    const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
-    const res = await request('/api/ai/rerank', {
-      method: 'POST',
-      body: JSON.stringify({ query: 'q', candidates: [] }),
-    });
-    expect(res.status).toBe(403);
+    for (let i = 0; i < 10; i++) {
+      expect((await rerank(request)).status).toBe(200);
+    }
+    const blocked = await rerank(request);
+    expect(blocked.status).toBe(429);
+    const body = await blocked.json();
+    expect(body.code).toBe('rate_limit');
+    expect(body.retryAfterMs).toBeGreaterThan(0);
   });
 
   it('allows GET /api/ai/settings for free users (they may want to set up offline)', async () => {

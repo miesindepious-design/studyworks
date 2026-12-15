@@ -127,7 +127,7 @@ describe('POST /api/ai/document/analyze', () => {
     }
   });
 
-  it('blocks a free user with no key of their own', async () => {
+  it('lets a free user try the server key and charges the monthly allowance', async () => {
     prismaMock.aISettings.findUnique.mockResolvedValue(null as any);
     const { request, login } = await buildTestApp();
     login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
@@ -135,7 +135,10 @@ describe('POST /api/ai/document/analyze', () => {
       method: 'POST',
       body: JSON.stringify({ documents: [{ name: 'a.txt', text: 'text' }] }),
     });
-    expect(res.status).toBe(403);
+    // Free includes 20 AI actions a month: the request gets past the gate.
+    // A 400 here means no provider key in tests, not a plan block.
+    expect(res.status).not.toBe(403);
+    expect(res.headers.get('X-AI-Quota-Limit')).toBe('20');
   });
 
   it('rejects an empty document list', async () => {

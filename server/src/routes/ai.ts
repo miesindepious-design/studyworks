@@ -12,8 +12,9 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
-import { requireAI } from '../lib/tier.js';
-import { rateLimitMiddleware } from '../lib/rateLimit.js';
+import { requireAI, hasOwnAIKey, computeEffectiveTier } from '../lib/tier.js';
+import { tierRateLimitMiddleware, consumeDailyQuota, dailyUsed, monthlyUsed } from '../lib/rateLimit.js';
+import { limitsFor } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
 import { encryptApiKey, decryptApiKey } from '../lib/encryption.js';
 import {
@@ -37,10 +38,10 @@ import {
 
 export const aiRouter = new Hono();
 aiRouter.use('/*', requireAuth);
-// Generous default: 60 calls/min/user. The Pricing page advertises
-// "unlimited AI" but no provider is truly unlimited, and a misbehaving
-// client (or a leaked token) can burn real money.
-aiRouter.use('/*', rateLimitMiddleware(60, 60_000));
+// Per-minute burst limit sized by plan (Free 10, Pro 60, Max 120). The
+// monthly action quota is enforced per-route by `requireAI`; voice budgets
+// are metered in characters/requests inside /tts and /transcribe.
+aiRouter.use('/*', tierRateLimitMiddleware());
 
 /**
  * Turn a provider failure into a response the app can act on.
@@ -96,14 +97,15 @@ const AISettingsBody = z.object({
  * show AI actions or the "connect your key" prompt.
  */
 function settingsResponse(
-  user: { effectiveTier: 'FREE' | 'PRO' },
+  user: { id: string; effectiveTier: 'FREE' | 'PRO' | 'MAX' },
   settings: { provider: string; model: string; enabled: boolean; encryptedApiKey: string | null,
               customSummaryPrompt: string | null; customFlashcardPrompt: string | null; customQAPrompt: string | null } | null,
 ) {
   const fallback = getServerAIFallback();
   const hasOwnKey = !!settings?.encryptedApiKey;
   const serverManaged = !hasOwnKey && !!fallback;
-  const canUseAI = user.effectiveTier === 'PRO' || hasOwnKey || serverManaged;
+  const canUseAI = user.effectiveTier === 'PRO' || user.effectiveTier === 'MAX' || hasOwnKey || serverManaged;
+  const limits = limitsFor(user.effectiveTier);
   return {
     provider:              settings?.provider ?? fallback?.provider ?? 'gemini',
     model:                 settings?.model ?? fallback?.model ?? DEFAULT_GEMINI_MODEL,
@@ -112,6 +114,18 @@ function settingsResponse(
     hasOwnKey,
     serverManaged,
     canUseAI,
+    tier: user.effectiveTier,
+    limits: {
+      aiActionsPerMonth: limits.aiActionsPerMonth,
+      aiPerMinute:       limits.aiPerMinute,
+      ttsCharsPerDay:    limits.ttsCharsPerDay,
+      transcribePerDay:  limits.transcribePerDay,
+    },
+    usage: {
+      aiActionsThisMonth:   monthlyUsed('ai', user.id),
+      ttsCharsToday:        dailyUsed('tts', user.id),
+      transcriptionsToday:  dailyUsed('transcribe', user.id),
+    },
     customSummaryPrompt:   settings?.customSummaryPrompt ?? null,
     customFlashcardPrompt: settings?.customFlashcardPrompt ?? null,
     customQAPrompt:        settings?.customQAPrompt ?? null,
@@ -240,11 +254,29 @@ aiRouter.post('/test', zValidator('json', TestKeyBody), async c => {
 // words the student can act on. The old code built a Google URL out of
 // whatever key it was given, and a non-Google key came back as a bare
 // "Mia 404" — which told nobody anything.
-aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
+aiRouter.post('/transcribe', zValidator('json', z.object({
   audio:    z.string().min(1),
   mimeType: z.string().optional(),
 })), async c => {
   const user = c.get('user');
+
+  // Voice has its own daily budget, separate from the monthly AI actions
+  // (so a spoken answer does not spend the student's thinking allowance).
+  if (!(await hasOwnAIKey(user.id))) {
+    const limits = limitsFor(computeEffectiveTier(user));
+    const quota = consumeDailyQuota('transcribe', user.id, limits.transcribePerDay);
+    if (!quota.allowed) {
+      return c.json({
+        error: `Daily transcription limit reached (${limits.transcribePerDay} on your plan). It resets tomorrow, or upgrade for more.`,
+        code: 'voice_quota',
+        kind: 'transcribe',
+        limit: limits.transcribePerDay,
+        used: dailyUsed('transcribe', user.id),
+        resetAtMs: quota.resetAtMs,
+        upgradeUrl: '/pricing',
+      }, 429);
+    }
+  }
 
   let cfg;
   try { cfg = await loadAIConfig(user.id); }
@@ -294,7 +326,7 @@ aiRouter.post('/transcribe', requireAI, zValidator('json', z.object({
 // One sentence per request. The client asks for the next sentence while the
 // current one is still playing, so she starts talking almost immediately
 // instead of waiting for a whole answer to be rendered.
-aiRouter.post('/tts', requireAI, zValidator('json', z.object({
+aiRouter.post('/tts', zValidator('json', z.object({
   text:  z.string().min(1).max(2_000),
   voice: z.string().max(40).optional(),
 })), async c => {
@@ -318,6 +350,23 @@ aiRouter.post('/tts', requireAI, zValidator('json', z.object({
   }
 
   const { text, voice } = c.req.valid('json');
+
+  // Voice is metered in characters per day, not in monthly AI actions.
+  if (!(await hasOwnAIKey(user.id))) {
+    const limits = limitsFor(computeEffectiveTier(user));
+    const quota = consumeDailyQuota('tts', user.id, limits.ttsCharsPerDay, text.length);
+    if (!quota.allowed) {
+      return c.json({
+        error: `Daily voice limit reached (${limits.ttsCharsPerDay.toLocaleString()} characters on your plan). It resets tomorrow, or upgrade for more.`,
+        code: 'voice_quota',
+        kind: 'tts',
+        limit: limits.ttsCharsPerDay,
+        used: dailyUsed('tts', user.id),
+        resetAtMs: quota.resetAtMs,
+        upgradeUrl: '/pricing',
+      }, 429);
+    }
+  }
 
   try {
     const spoken = await speakWithGemini({ text, apiKey: cfg.apiKey, voice });

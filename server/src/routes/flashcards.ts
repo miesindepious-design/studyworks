@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
 import { prisma } from '../lib/prisma.js';
+import { enforceFreeItemLimit } from '../lib/tier.js';
 
 export const flashcardsRouter = new Hono();
 flashcardsRouter.use('/*', requireAuth);
@@ -68,6 +69,8 @@ flashcardsRouter.get('/:id', async c => {
 flashcardsRouter.post('/', zValidator('json', FlashcardBody), async c => {
   const user = c.get('user');
   const body = c.req.valid('json');
+  const blocked = await enforceFreeItemLimit(c, user.id);
+  if (blocked) return blocked;
   const card = await prisma.flashcard.create({
     data: {
       question:    body.question,

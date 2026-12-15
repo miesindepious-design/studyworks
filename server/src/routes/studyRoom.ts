@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
+import { requireMax } from '../lib/tier.js';
 import { createLobbyForSession } from '../lib/lobby.js';
 
 const CreateBody = z.object({
@@ -49,7 +50,8 @@ async function createDailyRoom(name: string, maxParticipants: number): Promise<{
 export const studyRoomRouter = new Hono();
 studyRoomRouter.use('/*', requireAuth);
 
-studyRoomRouter.post('/', zValidator('json', CreateBody), async c => {
+// Study Room (live voice) is a Max feature.
+studyRoomRouter.post('/', requireMax, zValidator('json', CreateBody), async c => {
   const user = c.get('user');
   const { name, maxParticipants } = await c.req.valid('json');
 
