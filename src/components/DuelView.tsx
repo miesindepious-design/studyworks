@@ -18,15 +18,20 @@ import {
 import { useProgression } from '../game/ProgressionContext';
 
 import { IconDuel } from '../components/icons';
+import { tierAtLeast } from '../config/plans';
 export interface DuelViewProps {
   onToast?: (message: string, type: 'success' | 'error' | 'info') => void;
   /** Fired when a duel is finished, so the app can award XP. */
   onDuelComplete?: (won: boolean) => void;
   /** A duel code that arrived from a shared link. */
   initialCode?: string | null;
+  /** The student's plan; creating a duel is a Max feature. */
+  tier?: string;
+  setCurrentView?: (view: string) => void;
 }
 
-export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelViewProps) {
+export default function DuelView({ onToast, onDuelComplete, initialCode, tier, setCurrentView }: DuelViewProps) {
+  const canCreate = !tier || tierAtLeast(tier, 'max');
   const { award } = useProgression();
   const [duels, setDuels] = useState<DuelSummary[]>([]);
   const [active, setActive] = useState<DuelDetail | null>(null);
@@ -72,6 +77,11 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
   };
 
   const create = async () => {
+    if (!canCreate) {
+      onToast?.('Duels are a Max feature!', 'info');
+      setCurrentView?.('pricing');
+      return;
+    }
     setLoading(true);
     try {
       const res = await createDuel({
@@ -306,10 +316,16 @@ export default function DuelView({ onToast, onDuelComplete, initialCode }: DuelV
             <option key={n} value={n}>{n} questions</option>
           ))}
         </select>
-        <button className="btn btn-primary btn-sm" onClick={create} disabled={loading}>
+        <button className="btn btn-primary btn-sm" onClick={create} disabled={loading || !canCreate}>
           Create duel
         </button>
+        {!canCreate && <span className="sw-chip accent">Max</span>}
       </div>
+      {!canCreate && (
+        <p className="text-xs text-muted" style={{ marginBottom: '0.9rem' }}>
+          Upgrade to Max to create duels. You can still play a duel someone shares with you.
+        </p>
+      )}
 
       {!duels.length && (
         <div className="sw-empty">

@@ -4,7 +4,7 @@ export interface AdminUser {
   id:                     string;
   email:                  string;
   name:                   string | null;
-  tier:                   'FREE' | 'PRO';
+  tier:                   'FREE' | 'PRO' | 'MAX';
   emailVerified:          boolean;
   createdAt:              string;
   stripeSubscriptionId:   string | null;
@@ -16,6 +16,8 @@ export interface AdminStats {
   total: number;
   pro:   number;
   free:  number;
+
+  max?: number;
 }
 
 export function getAdminStats(): Promise<AdminStats> {
@@ -27,7 +29,7 @@ export function getAdminUsers(search?: string): Promise<{ users: AdminUser[] }> 
   return apiFetch<{ users: AdminUser[] }>(`/api/admin/users${qs}`);
 }
 
-export function setUserTier(userId: string, tier: 'FREE' | 'PRO'): Promise<{ user: AdminUser }> {
+export function setUserTier(userId: string, tier: 'FREE' | 'PRO' | 'MAX'): Promise<{ user: AdminUser }> {
   return apiPatch<{ user: AdminUser }>(`/api/admin/users/${userId}/tier`, { tier });
 }
 

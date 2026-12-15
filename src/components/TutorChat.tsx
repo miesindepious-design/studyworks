@@ -17,6 +17,7 @@ import { extractTextFromFile } from '../utils/extractText';
 import { speakText } from '../utils/speak';
 import { newThreadId, threadTitle, type ChatThread } from '../db/tutorChats';
 import { useTutorChats } from '../hooks/useTutorChats';
+import { tierAtLeast } from '../config/plans';
 
 interface Props {
   tier: string;
@@ -133,7 +134,7 @@ export default function TutorChat({
   // A stopped or replaced conversation must not accept a late response.
   const generationRef = useRef(0);
   const mountedRef = useRef(true);
-  const unlocked = aiUnlocked ?? tier === 'pro';
+  const unlocked = aiUnlocked ?? tierAtLeast(tier, 'pro');
   const hasConversation = messages.length > 0;
 
   useEffect(() => {

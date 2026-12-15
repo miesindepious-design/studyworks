@@ -19,10 +19,16 @@ export interface CheckoutResponse {
 export interface NairaPrices {
   currency: 'NGN';
   configured: boolean;
+  // Pro
   monthly: number;
   yearly: number;
   studentMonthly: number;
   studentYearly: number;
+  // Max
+  maxMonthly: number;
+  maxYearly: number;
+  maxStudentMonthly: number;
+  maxStudentYearly: number;
 }
 
 /** The prices, in naira. */
@@ -34,8 +40,12 @@ export async function getPrices(): Promise<NairaPrices> {
  * Start a payment and return the hosted page to send the student to.
  * The student pays there, by card, bank transfer or USSD.
  */
-export async function createPaystackCheckout(plan: 'monthly' | 'yearly', student = false): Promise<string> {
-  const res = await apiPost<CheckoutResponse & { reference?: string }>('/api/paystack/checkout', { plan, student });
+export async function createPaystackCheckout(
+  plan: 'monthly' | 'yearly',
+  student = false,
+  tier: 'pro' | 'max' = 'pro',
+): Promise<string> {
+  const res = await apiPost<CheckoutResponse & { reference?: string }>('/api/paystack/checkout', { plan, student, tier });
   if (!res.url) throw new Error('The payment provider did not return a checkout URL');
   return res.url;
 }

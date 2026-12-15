@@ -3,6 +3,7 @@ import './App.css';
 import './compat.css';
 import './design.css';
 import { productProfile } from './config/product';
+import { TIER_LABEL, normalizeTier, tierAtLeast } from './config/plans';
 import { resolveVoiceServerUrl } from './config/voice';
 import AppShell from './components/AppShell';
 import Dashboard from './components/Dashboard';
@@ -73,7 +74,6 @@ import type { PendingTutorDocument } from './types';
 import UpdateNotifier from './components/UpdateNotifier';
 
 type Theme = 'light' | 'dark' | 'system';
-type Tier  = 'free' | 'pro';
 
 const THEME_CYCLE: Theme[]               = ['system', 'light', 'dark'];
 const THEME_ICON:  Record<Theme, IconComponent> = { system: IconMonitor, light: IconSun, dark: IconMoon };
@@ -474,7 +474,7 @@ export default function App() {
   }, []);
 
 
-  const tier        = (db.tier as Tier) || 'free';
+  const tier        = normalizeTier(db.tier);
 
   // ── Lobby referral ─────────────────────────────────────────────────────────
   // The lobby screen tells us what kind of session a code points at; these
@@ -523,8 +523,8 @@ export default function App() {
 
   /** Turn the selected shared files into a live quiz battle. */
   const startQuizFromFiles = useCallback(async (lobbyCode: string, files: RoomFileInfo[]) => {
-    if (tier !== 'pro') {
-      addToast('Quiz battles are a Pro feature!', 'info');
+    if (!tierAtLeast(tier, 'max')) {
+      addToast('Quiz battles are a Max feature!', 'info');
       setCurrentView('pricing');
       return;
     }
@@ -773,7 +773,7 @@ export default function App() {
 
   // ── Import / Export ───────────────────────────────────────────────────────
   const handleImportFile = (file: File) => {
-    if (tier !== 'pro' && trialDaysLeft <= 0) { addToast('Import is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!tierAtLeast(tier, 'pro')) { addToast('Import is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     const reader = new FileReader();
     reader.onload = async () => {
       try {
@@ -798,7 +798,7 @@ export default function App() {
 
   // ── Export / Import ───────────────────────────────────────────────────────
   const exportData = () => {
-    if (tier !== 'pro') { addToast('Export is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    // JSON export is a Free basic (your data is yours); PDF export is Pro.
     downloadJSON(buildExportPayload({
       notes:             notesUR.state,
       contacts:          contactsUR.state,
@@ -823,7 +823,7 @@ export default function App() {
       setCurrentView('recall');
       return;
     }
-    if (tier !== 'pro' && trialDaysLeft <= 0) {
+    if (!tierAtLeast(tier, 'pro')) {
       addToast('Spaced repetition is a Pro feature!', 'info');
       setCurrentView('pricing');
       return;
@@ -1091,7 +1091,7 @@ export default function App() {
         onOpenPricing={() => setCurrentView('pricing')}
         onSignOut={handleSignOut}
         profileUser={session.user}
-        tierLabel={tier === 'pro' ? 'Pro plan' : 'Free plan'}
+        tierLabel={`${TIER_LABEL[tier]} plan`}
         onProfileSaved={(u) => session.setUser(u)}
         addToast={addToast}
         isAdmin={isAdmin}
@@ -1121,7 +1121,7 @@ export default function App() {
               <button type="button" className="sw-deck-btn sw-deck-icon" onClick={exportData} title="Export JSON">
                 <IconDownload size={14} />
               </button>
-              {tier === 'pro' && (
+              {tierAtLeast(tier, 'pro') && (
                 <label className="sw-deck-btn sw-deck-icon" style={{ cursor: 'pointer' }} title="Import data (JSON export file)">
                   <input type="file" accept=".json" onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -1278,7 +1278,7 @@ export default function App() {
           )}          {currentView === 'tutor' && (
             <TutorChat
               tier={tier}
-              aiUnlocked={tier === 'pro' || ai.hasOwnKey}
+              aiUnlocked={ai.isReady || ai.hasOwnKey}
               setCurrentView={navigateTo}
               addToast={addToast}
               pendingQuestion={pendingVoiceQuestion}
@@ -1298,7 +1298,7 @@ export default function App() {
           {currentView === 'noteMaker' && (
             <TutorView
               tier={tier}
-              aiUnlocked={tier === 'pro' || ai.hasOwnKey}
+              aiUnlocked={ai.isReady || ai.hasOwnKey}
               setCurrentView={navigateTo}
               addToast={addToast}
               notes={notesUR.state}
@@ -1405,6 +1405,8 @@ export default function App() {
             <DuelView
               onToast={addToast}
               initialCode={pendingDuelCode}
+              tier={tier}
+              setCurrentView={navigateTo}
             />
           )}
           {currentView === 'admin' && (

@@ -56,18 +56,20 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
   };
 
   const handleToggleTier = async (user: AdminUser) => {
-    const next = user.tier === 'PRO' ? 'FREE' : 'PRO';
+    // Cycle FREE → PRO → MAX → FREE.
+    const next = user.tier === 'FREE' ? 'PRO' : user.tier === 'PRO' ? 'MAX' : 'FREE';
     setUpdating(user.id);
     try {
       const res = await setUserTier(user.id, next);
+      const prevTier = user.tier;
       setUsers(prev => prev.map(u => u.id === user.id ? { ...u, tier: res.user.tier } : u));
       setStats(prev => {
         if (!prev) return prev;
-        return {
-          ...prev,
-          pro:  next === 'PRO' ? prev.pro + 1 : prev.pro - 1,
-          free: next === 'FREE' ? prev.free + 1 : prev.free - 1,
-        };
+        const nextStats = { ...prev, max: (prev as any).max ?? 0 };
+        const key = (t: string) => t.toLowerCase() as 'free' | 'pro' | 'max';
+        nextStats[key(prevTier)] = Math.max(0, nextStats[key(prevTier)] - 1);
+        nextStats[key(next)] = nextStats[key(next)] + 1;
+        return nextStats;
       });
       addToast(`${user.email} → ${next}`, 'success');
     } catch (err: any) {
@@ -121,6 +123,7 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
           total: prev.total - 1,
           pro:   target.user.tier === 'PRO' ? prev.pro - 1 : prev.pro,
           free:  target.user.tier === 'FREE' ? prev.free - 1 : prev.free,
+          max:   target.user.tier === 'MAX' ? ((prev as any).max ?? 0) - 1 : ((prev as any).max ?? 0),
         };
       });
 
@@ -154,6 +157,7 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
       <div className="sw-grid sw-grid-3" style={{ marginBottom: '1.5rem' }}>
         {[
           { label: 'Total Users',  value: stats?.total, color: 'var(--sw-accent)' },
+          { label: 'Max Users',    value: (stats as any)?.max ?? 0, color: 'var(--sw-accent)' },
           { label: 'Pro Users',    value: stats?.pro,   color: 'var(--sw-success)' },
           { label: 'Free Users',   value: stats?.free,  color: 'var(--sw-text-3)' },
         ].map(card => (
@@ -236,10 +240,10 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
                         borderRadius: '9999px',
                         fontSize: '0.75rem',
                         fontWeight: 700,
-                        background: user.tier === 'PRO' ? 'var(--accent-soft, rgba(99,102,241,0.12))' : 'var(--surface-2)',
-                        color: user.tier === 'PRO' ? 'var(--accent)' : 'var(--text-muted)',
+                        background: user.tier !== 'FREE' ? 'var(--accent-soft, rgba(99,102,241,0.12))' : 'var(--surface-2)',
+                        color: user.tier !== 'FREE' ? 'var(--accent)' : 'var(--text-muted)',
                       }}>
-                        {user.tier === 'PRO' ? 'PRO' : 'FREE'}
+                        {user.tier}
                       </span>
                     </td>
 
@@ -261,16 +265,18 @@ export default function AdminDashboard({ adminEmail, addToast }: Props) {
                     <td style={{ padding: '0.65rem 0.75rem' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
                         <button
-                          className={`btn btn-sm ${user.tier === 'PRO' ? 'btn-secondary' : 'btn-primary'}`}
+                          className={`btn btn-sm ${user.tier !== 'FREE' ? 'btn-secondary' : 'btn-primary'}`}
                           disabled={updating === user.id}
                           onClick={() => handleToggleTier(user)}
                           style={{ minWidth: '100px' }}
                         >
                           {updating === user.id
                             ? 'Saving…'
-                            : user.tier === 'PRO'
-                              ? '↓ Downgrade'
-                              : '↑ Upgrade to Pro'}
+                            : user.tier === 'FREE'
+                              ? '↑ Upgrade to Pro'
+                              : user.tier === 'PRO'
+                                ? '↑ Upgrade to Max'
+                                : '↓ Downgrade'}
                         </button>
                         <button
                           className="btn btn-sm btn-danger"

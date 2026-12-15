@@ -32,8 +32,7 @@ import GradesCard from './GradesCard';
 import StudyPlanSummary from './StudyPlanSummary';
 import type { PlanItem } from '../utils/reviewPlan';
 import { useProgression } from '../game/ProgressionContext';
-
-type Tier = 'free' | 'pro';
+import { TIER_LABEL, normalizeTier, type Tier } from '../config/plans';
 
 interface DashboardProps {
   userName?: string;
@@ -656,7 +655,7 @@ export default function Dashboard({
     if (!aiReady) tips.push({ icon: IconBot, title: 'Connect an AI provider', body: 'Summaries, Q&A and card generation need a key.', action: () => setCurrentView('settings') });
     if (streak.currentStreak === 0 && streak.totalReviews > 0) tips.push({ icon: IconFlame, title: 'Start your streak again', body: 'One review today restarts the count.', action: () => setCurrentView('flashcards') });
     if (streak.currentStreak >= 7 && streak.currentStreak < 30) tips.push({ icon: IconTrophy, title: 'Keep your streak going', body: 'You are 2 days from the 30-day mark.', action: () => setCurrentView('flashcards') });
-    if (tier === 'free') tips.push({ icon: IconGem, title: 'Pro removes the item cap', body: 'It also turns on the AI features.', action: () => setCurrentView('pricing') });
+    if (tier === 'free') tips.push({ icon: IconGem, title: 'Pro removes the item cap', body: 'Unlimited items, files and more AI.', action: () => setCurrentView('pricing') });
     if (tips.length === 0) {
       tips.push({ icon: IconBrain, title: 'Review again tomorrow', body: 'The gap between reviews is what builds memory.' });
       tips.push({ icon: IconClock, title: 'Set a revisit reminder', body: 'A date on a note brings it back later.' });
@@ -705,7 +704,7 @@ export default function Dashboard({
           {trialDaysLeft > 0 && (
             <span className="sw-chip accent">Trial · {trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'}</span>
           )}
-          <span className="sw-chip">{tier === 'pro' ? 'Pro plan' : 'Free plan'}</span>
+          <span className="sw-chip">{TIER_LABEL[normalizeTier(tier)]} plan</span>
           <span className="sw-chip">{totalItems} items</span>
           <span className="sw-streak-pill">
             {streak.currentStreak}-day study streak
@@ -1297,12 +1296,14 @@ export default function Dashboard({
                 <p className="sw-promo-title">
                   {trialDaysLeft > 0
                     ? `You have ${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your Pro trial`
-                    : 'Pro plan active'}
+                    : tier === 'max' ? 'Max plan active' : 'Pro plan active'}
                 </p>
                 <p className="sw-promo-sub">
                   {trialDaysLeft > 0
                     ? 'Every feature is available while your trial runs.'
-                    : 'Unlimited items, AI insights and spaced repetition.'}
+                    : tier === 'max'
+                      ? 'Study groups, live rooms and the highest AI limits are on.'
+                      : 'Unlimited items, AI insights and spaced repetition.'}
                 </p>
               </div>
               <div className="sw-promo-actions">

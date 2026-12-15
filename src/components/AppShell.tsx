@@ -14,6 +14,7 @@ import { ACCENT_THEMES } from '../config/accents';
 import { IconBell, IconChevronRight, IconCrown, IconDashboard, IconLogout, IconMenu, IconSearch, IconShield } from './icons';
 import ProfilePopover from './ProfilePopover';
 import type { AuthUser } from '../api/auth';
+import { TIER_LABEL, normalizeTier, type Tier } from '../config/plans';
 
 interface AppShellProps {
   currentView: View;
@@ -22,7 +23,7 @@ interface AppShellProps {
   userName: string;
   userEmail?: string;
   userSub?: string;
-  tier: 'free' | 'pro';
+  tier: Tier;
   trialDaysLeft: number;
   totalItems: number;
   notesCount: number;
@@ -70,6 +71,7 @@ export default function AppShell(props: AppShellProps) {
   };
 
   const initials = (userName || 'A').trim().charAt(0).toUpperCase();
+  const tierName = TIER_LABEL[normalizeTier(tier)];
 
   return (
     <div className={`sw-shell${highlightView ? ' tour-open' : ''}`}>
@@ -140,19 +142,21 @@ export default function AppShell(props: AppShellProps) {
             <div className="sw-pro-card-top">
               <span className="sw-pro-card-icon"><IconCrown size={12} strokeWidth={2} /></span>
               <span className="sw-pro-card-tier">
-                {tier === 'pro' ? 'Pro plan' : trialDaysLeft > 0 ? `Pro trial · ${trialDaysLeft}d left` : 'Free plan'}
+                {tier !== 'free' ? `${tierName} plan` : trialDaysLeft > 0 ? `Pro trial · ${trialDaysLeft}d left` : 'Free plan'}
               </span>
               <span className="sw-pro-card-pip" aria-hidden="true" />
             </div>
             <p className="sw-pro-card-copy">
-              {tier === 'pro'
-                ? 'You are on the Pro plan.'
-                : trialDaysLeft > 0
-                  ? `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your free Pro trial.`
-                  : 'Upgrade for unlimited items and AI study tools.'}
+              {tier === 'max'
+                ? 'You are on the Max plan — study groups and the highest AI limits are on.'
+                : tier === 'pro'
+                  ? 'You are on the Pro plan.'
+                  : trialDaysLeft > 0
+                    ? `${trialDaysLeft} day${trialDaysLeft === 1 ? '' : 's'} left on your free Pro trial.`
+                    : 'Upgrade for unlimited items and AI study tools.'}
             </p>
             <button type="button" className="sw-pro-card-link" onClick={onOpenPricing}>
-              {tier === 'pro' ? 'Manage subscription' : 'See plans'} <IconChevronRight size={11} strokeWidth={2.2} />
+              {tier !== 'free' ? 'Manage subscription' : 'See plans'} <IconChevronRight size={11} strokeWidth={2.2} />
             </button>
           </div>
 
@@ -263,7 +267,7 @@ export default function AppShell(props: AppShellProps) {
               {profileOpen && profileUser && (
                 <ProfilePopover
                   user={profileUser}
-                  tierLabel={tierLabel || (tier === 'pro' ? 'Pro plan' : 'Free plan')}
+                  tierLabel={tierLabel || `${tierName} plan`}
                   onClose={() => setProfileOpen(false)}
                   onSignOut={() => { setProfileOpen(false); onSignOut(); }}
                   onSaved={u => {

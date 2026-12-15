@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { TIER_LABEL, normalizeTier, tierAtLeast } from '../config/plans';
 import type { UseNotificationsResult } from '../hooks/useNotifications';
 import type { Note, Contact, Flashcard, Folder, PracticeQuestion, SavedSearch } from '../types';
 import { ACCENT_THEMES } from '../config/accents';
@@ -258,6 +259,10 @@ export default function SettingsView({
   };
 
   const handleExportPDF = () => {
+    if (!tierAtLeast(tier, 'pro')) {
+      onAddToast('PDF export is a Pro feature! JSON export is free.', 'info');
+      return;
+    }
     const ok = openPrintableExport(exportBundle(), tier);
     if (!ok) onAddToast('Pop-up blocked. Please allow pop-ups for PDF export.', 'error');
   };
@@ -436,7 +441,7 @@ export default function SettingsView({
                 </p>
                 <div className="sw-id-tags" style={{ marginTop: '0.875rem' }}>
                   <span className="tag"><IconCap size={15} />{profileSummary}</span>
-                  <span className="tag"><IconStar size={15} /> {tier === 'pro' ? 'Pro plan' : 'Free plan'}</span>
+                  <span className="tag"><IconStar size={15} /> {TIER_LABEL[normalizeTier(tier)]} plan</span>
                   <span className="tag"><IconBook size={15} />{totalItems} items</span>
                 </div>
               </div>
@@ -1445,7 +1450,7 @@ export default function SettingsView({
                 </div>
 
                 {/* Custom prompts accordion */}
-                {tier === 'pro' && (
+                {tierAtLeast(tier, 'pro') && (
                   <div style={{ marginTop: '1rem' }}>
                     <button
                       className="btn btn-ghost btn-sm"
@@ -1557,7 +1562,7 @@ export default function SettingsView({
                   </div>
                   <div className="sw-stat-tile">
                     <div className="sw-stat-tile-label">Plan</div>
-                    <div className="sw-stat-tile-value">{tier === 'pro' ? 'Pro' : 'Free'}</div>
+                    <div className="sw-stat-tile-value">{TIER_LABEL[normalizeTier(tier)]}</div>
                   </div>
                   <div className="sw-stat-tile">
                     <div className="sw-stat-tile-label">Items stored</div>

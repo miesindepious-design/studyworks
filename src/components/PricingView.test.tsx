@@ -12,6 +12,10 @@ vi.mock('../api/billing', () => ({
     yearly: 2900000,
     studentMonthly: 200000,
     studentYearly: 1000000,
+    maxMonthly: 600000,
+    maxYearly: 6000000,
+    maxStudentMonthly: 450000,
+    maxStudentYearly: 4500000,
   }),
   createPaystackCheckout: vi.fn(),
   verifyPaystackPayment: vi.fn(),
@@ -78,6 +82,50 @@ describe('the pricing audience switch', () => {
     const labels = Array.from(container.querySelectorAll('button')).map(b => b.getAttribute('aria-label'));
     expect(labels).toContain('Student pricing');
     expect(labels).toContain('Regular pricing');
+    await act(async () => root.unmount());
+  });
+});
+
+describe('the Free / Pro / Max plans', () => {
+  beforeEach(() => { document.body.innerHTML = ''; });
+
+  it('shows all three plans with their own price and no roadmap', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(PricingView, {
+        currentTier: 'free',
+        onCheckoutResult: vi.fn(), addToast: vi.fn(),
+      }));
+    });
+    await act(async () => { await Promise.resolve(); });
+
+    const text = container.textContent ?? '';
+    expect(text).toContain('Free');
+    expect(text).toContain('Pro');
+    expect(text).toContain('Max');
+    // Student monthly: Pro ₦2,000, Max ₦4,500.
+    expect(text).toContain('₦2,000');
+    expect(text).toContain('₦4,500');
+    // The roadmap and the coming-soon list are gone.
+    expect(text.toLowerCase()).not.toContain('coming soon');
+    expect(text.toLowerCase()).not.toContain('roadmap');
+    await act(async () => root.unmount());
+  });
+
+  it('tells a Max user that Pro is included in their plan', async () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(PricingView, {
+        currentTier: 'max',
+        onCheckoutResult: vi.fn(), addToast: vi.fn(),
+      }));
+    });
+    await act(async () => { await Promise.resolve(); });
+    expect(container.textContent).toContain('Included in Max');
     await act(async () => root.unmount());
   });
 });

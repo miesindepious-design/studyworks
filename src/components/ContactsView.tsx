@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Contact, Folder, StudyGroup } from '../types';
 
 import { IconAlert, IconBook, IconBulb, IconCheck, IconClock, IconDevice, IconFolder, IconGift, IconMail, IconPencil, IconPeople, IconSearch, IconTag, IconTrash } from '../components/icons';
-type Tier = 'free' | 'pro';
+import { limitsFor, tierAtLeast, type Tier } from '../config/plans';
 
 interface ContactsViewProps {
   contacts: Contact[];
@@ -42,6 +42,10 @@ function strengthColor(s: 'weak' | 'moderate' | 'strong') {
 }
 
 export default function ContactsView({ contacts, setContacts, addToast, tier, setCurrentView, totalItems, folders, setFolders }: ContactsViewProps) {
+  const isPro = tierAtLeast(tier, 'pro');
+  const itemLimit = limitsFor(tier).items;
+  const atItemLimit = itemLimit !== null && totalItems >= itemLimit;
+  const nearItemLimit = itemLimit !== null && totalItems >= itemLimit - 10;
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
@@ -106,7 +110,7 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
   const clearForm = () => { setName(''); setRole(''); setEmail(''); setPhone(''); setNotes(''); setNextReminder(''); setLastContacted(''); setTags(''); setBirthday(''); setRelationshipStrength('moderate'); };
 
   const addFolder = () => {
-    if (tier !== 'pro') { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (newFolderName.trim()) { setFolders([...folders, { id: Date.now().toString(), name: newFolderName.trim(), createdAt: new Date() }]); setNewFolderName(''); addToast('Folder added!', 'success'); }
   };
 
@@ -128,7 +132,7 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
       } : c));
       setEditingContact(null); setFormOpen(false); clearForm(); addToast('Contact updated!', 'success');
     } else {
-      if (tier === 'free' && totalItems >= 50) { addToast('50 item limit reached. Upgrade to Pro.', 'info'); setCurrentView('pricing'); return; }
+      if (atItemLimit) { addToast(`${itemLimit} item limit reached. Upgrade to Pro.`, 'info'); setCurrentView('pricing'); return; }
       setContacts([{
         id: Date.now().toString(), name, role,
         email: email || undefined,
@@ -234,10 +238,10 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
         </button>
       </div>
 
-      {tier === 'free' && totalItems >= 40 && (
+      {nearItemLimit && (
         <div className="limit-warning">
           <span style={{ fontSize: '1.25rem' }}><IconAlert size={16} /></span>
-          <p>Approaching your 50 item limit!</p>
+          <p>Approaching your {itemLimit} item limit!</p>
           <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
         </div>
       )}
@@ -246,7 +250,7 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
         <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
           <div className="card-header">
             <span className="card-title">{editingContact ? 'Edit Person' : 'New Person'}</span>
-            {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
+            {itemLimit !== null && <span className="tag accent">{totalItems}/{itemLimit} items</span>}
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             <div className="sw-two-col">
@@ -261,7 +265,7 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
               <select className="select" value={selectedFolder} onChange={e => setSelectedFolder(e.target.value)}>
                 {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
-              {tier === 'pro' && (
+              {isPro && (
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <input type="text" className="input" placeholder="New folder name" value={newFolderName} onChange={e => setNewFolderName(e.target.value)} />
                   <button type="button" className="btn btn-secondary btn-sm" onClick={addFolder}>+ Folder</button>
@@ -295,7 +299,7 @@ export default function ContactsView({ contacts, setContacts, addToast, tier, se
             </div>
             <input type="text" className="input" placeholder="Tags (comma separated)" value={tags} onChange={e => setTags(e.target.value)} />
             <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button type="submit" className="btn btn-primary" disabled={!editingContact && tier === 'free' && totalItems >= 50}>{!editingContact && tier === 'free' && totalItems >= 50 ? 'Upgrade to Add More' : editingContact ? 'Update Contact' : 'Save Contact'}</button>
+              <button type="submit" className="btn btn-primary" disabled={!editingContact && atItemLimit}>{!editingContact && atItemLimit ? 'Upgrade to Add More' : editingContact ? 'Update Contact' : 'Save Contact'}</button>
               {editingContact && <button type="button" className="btn btn-secondary" onClick={cancelEdit}>Cancel</button>}
             </div>
           </form>

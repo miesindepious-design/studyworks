@@ -16,7 +16,7 @@ import { canOfferCardFix, applyCardFix } from '../utils/cardFix';
 import { saveSession, getRecentSessions, computeAggregate } from '../db/flashcardStats';
 import type { SessionStat } from '../types';
 
-type Tier = 'free' | 'pro';
+import { limitsFor, tierAtLeast, type Tier } from '../config/plans';
 type StudyMode = 'browse' | 'review' | 'practice-review' | 'intensive';
 
 interface FlashcardsViewProps {
@@ -75,6 +75,10 @@ export default function FlashcardsView({
   totalItems, folders, setFolders, practiceQuestions, setPracticeQuestions,
   pendingItem, onPendingItemHandled,
 }: FlashcardsViewProps) {
+  const isPro = tierAtLeast(tier, 'pro');
+  const itemLimit = limitsFor(tier).items;
+  const atItemLimit = itemLimit !== null && totalItems >= itemLimit;
+  const nearItemLimit = itemLimit !== null && totalItems >= itemLimit - 10;
 
   // ── Form state ────────────────────────────────────────────────────────────
   const { award, syncStats } = useProgression();
@@ -309,7 +313,7 @@ export default function FlashcardsView({
   };
 
   const startReview = () => {
-    if (tier !== 'pro') { addToast('Spaced repetition is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Spaced repetition is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (!flashcards.length) { addToast('Add some flashcards first!', 'info'); return; }
     setReviewIndex(0); setReviewFlipped(false);
     setSessionStats({ again: 0, hard: 0, good: 0, easy: 0 });
@@ -388,7 +392,7 @@ export default function FlashcardsView({
   };
 
   const startPracticeReview = () => {
-    if (tier !== 'pro') { addToast('Practice review is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Practice review is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (duePracticeQuestions.length === 0) { addToast('No practice questions due for review.', 'info'); return; }
     setShowPractice(false);
     setStudyMode('practice-review');
@@ -410,7 +414,7 @@ export default function FlashcardsView({
   };
 
   const startIntensive = () => {
-    if (tier !== 'pro') { addToast('Intensive study is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Intensive study is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (filteredCards.length === 0) { addToast('No cards match the current filters.', 'info'); return; }
     // Cap at 50 cards per session so a 5000-card library doesn't take
     // forever. The user can re-enter intensive to do the next 50.
@@ -538,7 +542,7 @@ export default function FlashcardsView({
       setEditingCard(null); setFormOpen(false);
       addToast('Flashcard updated!', 'success');
     } else {
-      if (tier === 'free' && totalItems >= 50) { addToast('50 item limit reached.', 'info'); setCurrentView('pricing'); return; }
+      if (atItemLimit) { addToast(`${itemLimit} item limit reached.`, 'info'); setCurrentView('pricing'); return; }
       setFlashcards([{
         id: Date.now().toString(),
         question,
@@ -624,7 +628,7 @@ export default function FlashcardsView({
   };
 
   const addFolder = () => {
-    if (tier !== 'pro') { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (newFolderName.trim()) { setFolders([...folders, { id: Date.now().toString(), name: newFolderName.trim(), createdAt: new Date() }]); setNewFolderName(''); addToast('Folder added!', 'success'); }
   };
 
@@ -669,31 +673,33 @@ export default function FlashcardsView({
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            className="btn btn-secondary"
-            onClick={() => setShowImport(v => !v)}
-            title="Bring cards in from Quizlet, Notion or Google Docs"
-          >
-            {showImport ? 'Close import' : 'Import cards'}
-          </button>
-          {tier === 'pro' && practiceQuestions.length > 0 && (
+          {isPro && (
+            <button
+              className="btn btn-secondary"
+              onClick={() => setShowImport(v => !v)}
+              title="Bring cards in from Quizlet, Notion or Google Docs"
+            >
+              {showImport ? 'Close import' : 'Import cards'}
+            </button>
+          )}
+          {isPro && practiceQuestions.length > 0 && (
             <button className="btn btn-secondary" onClick={() => { setShowPractice(o => !o); setStudyMode('browse'); }}>
               {showPractice ? 'Hide Practice' : 'Practice Qs'}
             </button>
           )}
-          {tier === 'pro' && flashcards.length > 0 && studyMode === 'browse' && (
+          {isPro && flashcards.length > 0 && studyMode === 'browse' && (
             <button className="btn btn-secondary" data-copilot="start-review" onClick={startReview}>
              <IconBrain size={15} /> Spaced Review
               {dueCards.length > 0 && <span className="badge badge-danger" style={{ marginLeft: 4 }}>{dueCards.length}</span>}
             </button>
           )}
-          {tier === 'pro' && practiceQuestions.length > 0 && studyMode === 'browse' && (
+          {isPro && practiceQuestions.length > 0 && studyMode === 'browse' && (
             <button className="btn btn-secondary" onClick={startPracticeReview}>
              <IconQuestion size={15} /> Practice Review
               {duePracticeQuestions.length > 0 && <span className="badge badge-danger" style={{ marginLeft: 4 }}>{duePracticeQuestions.length}</span>}
             </button>
           )}
-          {tier === 'pro' && studyMode === 'browse' && filteredCards.length > 0 && (
+          {isPro && studyMode === 'browse' && filteredCards.length > 0 && (
             <button className="btn btn-secondary" onClick={startIntensive}>
               <IconTarget size={15} />Intensive
             </button>
@@ -788,10 +794,10 @@ export default function FlashcardsView({
       )}
 
       {/* Limit warning */}
-      {tier === 'free' && totalItems >= 40 && (
+      {nearItemLimit && (
         <div className="limit-warning">
           <span style={{ fontSize: '1.25rem' }}><IconAlert size={16} /></span>
-          <p>Approaching your 50 item limit!</p>
+          <p>Approaching your {itemLimit} item limit!</p>
           <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
         </div>
       )}
@@ -814,14 +820,14 @@ export default function FlashcardsView({
         <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
           <div className="card-header">
             <span className="card-title">{editingCard ? 'Edit Flashcard' : 'New Flashcard'}</span>
-            {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
+            {itemLimit !== null && <span className="tag accent">{totalItems}/{itemLimit} items</span>}
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             <div className="sw-two-col">
               <select className="select" value={selectedFolder} onChange={e => setSelectedFolder(e.target.value)}>
                 {folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
               </select>
-              {tier === 'pro' && (
+              {isPro && (
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <input type="text" className="input" placeholder="New folder name" value={newFolderName} onChange={e => setNewFolderName(e.target.value)} />
                   <button type="button" className="btn btn-secondary btn-sm" onClick={addFolder}>+ Folder</button>
@@ -857,8 +863,8 @@ export default function FlashcardsView({
               </p>
             )}
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button type="submit" className="btn btn-primary" disabled={!editingCard && tier === 'free' && totalItems >= 50}>
-                {!editingCard && tier === 'free' && totalItems >= 50 ? 'Upgrade to Add More' : editingCard ? 'Update' : 'Add Flashcard'}
+              <button type="submit" className="btn btn-primary" disabled={!editingCard && atItemLimit}>
+                {!editingCard && atItemLimit ? 'Upgrade to Add More' : editingCard ? 'Update' : 'Add Flashcard'}
               </button>
               {editingCard && <button type="button" className="btn btn-secondary" onClick={cancelEdit}>Cancel</button>}
             </div>
@@ -867,7 +873,7 @@ export default function FlashcardsView({
       )}
 
       {/* Spaced Review */}
-      {studyMode === 'review' && tier === 'pro' && (
+      {studyMode === 'review' && isPro && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ fontWeight: 700 }}><IconBrain size={15} />Review Session</h3>
@@ -937,7 +943,7 @@ export default function FlashcardsView({
       )}
 
       {/* Practice Review — SRS-driven review of due practice questions */}
-      {studyMode === 'practice-review' && tier === 'pro' && currentPracticeQuestion && (
+      {studyMode === 'practice-review' && isPro && currentPracticeQuestion && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ fontWeight: 700 }}><IconQuestion size={15} /> Practice Review</h3>
@@ -1027,7 +1033,7 @@ export default function FlashcardsView({
       )}
 
       {/* Intensive study mode — shuffle + re-queue Until-Mastered */}
-      {studyMode === 'intensive' && tier === 'pro' && currentIntensiveCard && (
+      {studyMode === 'intensive' && isPro && currentIntensiveCard && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ fontWeight: 700 }}><IconTarget size={15} />Intensive</h3>
@@ -1088,7 +1094,7 @@ export default function FlashcardsView({
       )}
 
       {/* Practice Questions */}
-      {showPractice && tier === 'pro' && practiceQuestions.length > 0 && studyMode === 'browse' && (
+      {showPractice && isPro && practiceQuestions.length > 0 && studyMode === 'browse' && (
         <div className="animate-in" style={{ maxWidth: '580px', margin: '0 auto', marginBottom: '2rem' }}>
           <div className="card-header" style={{ marginBottom: '0.75rem' }}>
             <span className="card-title"><IconQuestion size={15} />Practice Questions</span>

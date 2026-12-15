@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { TIER_LABEL, normalizeTier, tierAtLeast } from '../config/plans';
 import { createPortal } from 'react-dom';
 import { serverTutor, serverAnalyzeDocuments, saveUserProfile } from '../api/ai';
 import type { KeyPoint, DocumentAnalysis, TutorDocument, TutorSource } from '../api/ai';
@@ -282,7 +283,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
   // Quiz turns already saved as flashcards, so the button does not offer twice.
   const [savedFlashcardTurns, setSavedFlashcardTurns] = useState<string[]>([]);
   // A user who connected their own AI Studio key gets the Tutor on any plan.
-  const unlocked = aiUnlocked ?? tier === 'pro';
+  const unlocked = aiUnlocked ?? tierAtLeast(tier, 'pro');
   const [level, setLevel] = useState<string | null>(null);
   const [savingLevel, setSavingLevel] = useState(false);
   const [topic, setTopic] = useState('');
@@ -1559,7 +1560,7 @@ export default function TutorView({ tier, aiUnlocked, setCurrentView, addToast, 
             a PDF or a slide deck.
           </p>
         </div>
-        <span className="tag">{tier === 'pro' ? 'Pro' : unlocked ? 'Your key' : 'Free'}</span>
+        <span className="tag">{tierAtLeast(tier, 'pro') ? TIER_LABEL[normalizeTier(tier)] : unlocked ? 'Your key' : 'Free'}</span>
       </div>
 
       <div className="sw-tutor-layout">

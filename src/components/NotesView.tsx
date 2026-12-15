@@ -25,7 +25,7 @@ import ConfirmModal from './ConfirmModal';
 import NoteExportMenu from './NoteExportMenu';
 
 import { IconAlert, IconBookmark, IconBot, IconBrain, IconCards, IconChart, IconCheck, IconCheckSquare, IconClock, IconClose, IconFile, IconFocus, IconFolder, IconGrid, IconImage, IconInbox, IconLink, IconMusic, IconNotes, IconPaperclip, IconPen, IconPencil, IconPlus, IconPrinter, IconQuestion, IconSearch, IconSparkles, IconSpinner, IconTrash, IconUpload } from '../components/icons';
-type Tier = 'free' | 'pro';
+import { limitsFor, tierAtLeast, type Tier } from '../config/plans';
 type SortBy = 'newest' | 'oldest' | 'title';
 type FilterType = 'all' | 'note' | 'article' | 'idea' | 'project';
 
@@ -85,6 +85,14 @@ export default function NotesView({
   authenticated = false,
 }: NotesViewProps) {
   const { award } = useProgression();
+  const isPro = tierAtLeast(tier, 'pro');
+  const limits = limitsFor(tier);
+  const itemLimit = limits.items;
+  const atItemLimit = itemLimit !== null && totalItems >= itemLimit;
+  const nearItemLimit = itemLimit !== null && totalItems >= itemLimit - 10;
+  const highlightLimit = limits.highlightsPerItem;
+  const personalNoteLimit = limits.personalNotesPerItem;
+  const personalNoteChars = limits.personalNoteChars;
   const [title, setTitle] = useState('');
   // Segmented tabs: the classic notes library vs the uploaded-document library.
   const [tab, setTab] = useState<'notes' | 'documents'>('notes');
@@ -134,7 +142,7 @@ export default function NotesView({
   // AI access: Pro/trial users, plus anyone who connected their own AI Studio
   // key during onboarding (BYOK — they pay their own provider, so the free
   // plan's monthly AI caps do not apply to them).
-  const aiUnlocked = tier === 'pro' || ai.hasOwnKey;
+  const aiUnlocked = ai.isReady || ai.hasOwnKey;
   const [personalNoteInput, setPersonalNoteInput] = useState('');
   const [editingPersonalNote, setEditingPersonalNote] = useState<PersonalNote | null>(null);
 
@@ -262,7 +270,7 @@ export default function NotesView({
       award('note_edited');
       maybeSaveVersion(editingNote.id, title, content, tagList);
     } else {
-      if (tier === 'free' && totalItems >= 50) { addToast("50 item limit reached. Upgrade to Pro.", 'info'); setCurrentView('pricing'); return; }
+      if (atItemLimit) { addToast(`${itemLimit} item limit reached. Upgrade to Pro.`, 'info'); setCurrentView('pricing'); return; }
       const newNote = { id: Date.now().toString(), title, content, type, tags: tagList, folderId: selectedFolder, createdAt: new Date(), updatedAt: new Date(), files: [], highlights: [], personalNotes: [] };
       setNotes([newNote, ...notes]);
       addToast('Note added!', 'success'); setFormOpen(false);
@@ -277,9 +285,10 @@ export default function NotesView({
   // Save from URL (Phase 2): unfurl the URL server-side, then create a note
   // pre-filled with the page's title, description, and a link back to source.
   const handleSaveUrl = async () => {
+    if (!isPro) { addToast('Save from URL is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     const raw = urlInput.trim();
     if (!raw) return;
-    if (tier === 'free' && totalItems >= 50) { addToast('50 item limit reached. Upgrade to Pro.', 'info'); setCurrentView('pricing'); return; }
+    if (atItemLimit) { addToast(`${itemLimit} item limit reached. Upgrade to Pro.`, 'info'); setCurrentView('pricing'); return; }
     const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
     setUrlLoading(true);
     try {
@@ -354,7 +363,7 @@ export default function NotesView({
   };
 
   const handleFileUpload = async (noteId: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    if (tier !== 'pro') { addToast('File uploads are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('File uploads are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     const file = e.target.files?.[0]; if (!file) return;
     e.target.value = '';
     if (!['application/pdf','application/vnd.openxmlformats-officedocument.presentationml.presentation','image/jpeg','image/png','image/gif','image/webp','audio/mpeg','audio/wav','audio/ogg'].includes(file.type)) { addToast('Only PDF, PPTX, image, and audio files are supported.', 'error'); return; }
@@ -403,7 +412,7 @@ export default function NotesView({
   // extracts text and surfaces the same "Generate flashcards?" modal as the
   // in-note attach flow — so one click goes file → cards offer.
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (tier !== 'pro') { addToast('File imports are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('File imports are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -468,7 +477,7 @@ export default function NotesView({
   const addHighlight = (noteId: string) => {
     const sel = window.getSelection(); if (!sel || sel.isCollapsed) { addToast('Select some text first.', 'info'); return; }
     const text = sel.toString().trim(); if (!text) return;
-    if (tier === 'free') { const note = notes.find(n => n.id === noteId); if ((note?.highlights?.length || 0) >= 3) { addToast('Free plan: 3 highlights max. Upgrade to Pro.', 'info'); setCurrentView('pricing'); return; } }
+    if (highlightLimit !== null) { const note = notes.find(n => n.id === noteId); if ((note?.highlights?.length || 0) >= highlightLimit) { addToast(`Free plan: ${highlightLimit} highlights max. Upgrade to Pro.`, 'info'); setCurrentView('pricing'); return; } }
     const note = notes.find(n => n.id === noteId); if (!note) return;
     updateNote(noteId, { highlights: [...(note.highlights || []), { id: Date.now().toString(), text, color: highlightColor, createdAt: new Date() }] });
     sel.removeAllRanges(); addToast('Highlight saved!', 'success');
@@ -482,7 +491,7 @@ export default function NotesView({
   const makeCardsFromHighlights = (note: Note) => {
     const highlights = note.highlights ?? [];
     if (highlights.length === 0) { addToast('Highlight something first, then make cards from it.', 'info'); return; }
-    if (tier !== 'pro' && totalItems >= 50) { addToast('50 item limit reached.', 'info'); setCurrentView('pricing'); return; }
+    if (atItemLimit) { addToast(`${itemLimit} item limit reached.`, 'info'); setCurrentView('pricing'); return; }
 
     const drafts = highlightsToCards(note.title, highlights, highlightCardMode);
     if (drafts.length === 0) { addToast('Those highlights are too short to make cards from.', 'info'); return; }
@@ -495,9 +504,9 @@ export default function NotesView({
   const savePersonalNote = (noteId: string) => {
     if (!personalNoteInput.trim()) return;
     const parent = notes.find(n => n.id === noteId); if (!parent) return;
-    if (tier === 'free' && !editingPersonalNote) {
-      if ((parent.personalNotes || []).length >= 1) { addToast('Free plan: 1 personal note max.', 'info'); setCurrentView('pricing'); return; }
-      if (personalNoteInput.length > 200) { addToast('Free plan: 200 chars max.', 'info'); return; }
+    if (personalNoteLimit !== null && !editingPersonalNote) {
+      if ((parent.personalNotes || []).length >= personalNoteLimit) { addToast(`Free plan: ${personalNoteLimit} personal note max.`, 'info'); setCurrentView('pricing'); return; }
+      if (personalNoteChars !== null && personalNoteInput.length > personalNoteChars) { addToast(`Free plan: ${personalNoteChars} chars max.`, 'info'); return; }
     }
     if (editingPersonalNote) {
       updateNote(noteId, { personalNotes: (parent.personalNotes || []).map(pn => pn.id === editingPersonalNote.id ? { ...pn, content: personalNoteInput, updatedAt: new Date() } : pn) });
@@ -511,14 +520,14 @@ export default function NotesView({
   const deletePersonalNote = (noteId: string, pnId: string) => { const note = notes.find(n => n.id === noteId); if (!note) return; updateNote(noteId, { personalNotes: (note.personalNotes || []).filter(pn => pn.id !== pnId) }); };
 
   const saveSearch = () => {
-    if (tier !== 'pro') { addToast('Saved searches are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Saved searches are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (!search.trim() || !savedSearchName.trim()) { addToast('Enter both a query and a name.', 'info'); return; }
     setSavedSearches([...savedSearches, { id: Date.now().toString(), name: savedSearchName.trim(), query: search.trim(), createdAt: new Date() }]);
     setSavedSearchName(''); addToast('Search saved!', 'success');
   };
 
   const addFolder = () => {
-    if (tier !== 'pro') { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isPro) { addToast('Folders are a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     if (newFolderName.trim()) {
       setFolders([...folders, {
         id: Date.now().toString(),
@@ -647,6 +656,7 @@ export default function NotesView({
 
   const runSemanticSearch = async () => {
     if (!search.trim() || !ai.isReady) return;
+    if (!isPro) { addToast('Semantic search is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
     setIsSemanticSearching(true);
     try {
       const results = await ai.semanticSearch(search, notes);
@@ -702,7 +712,7 @@ export default function NotesView({
 
   // Related: scored by wikilinks + tag Jaccard + same folder.
   // Top 3, excluding the current note.
-  const relatedNotes = (note: Note) => tier !== 'pro' ? [] : findRelated(note, notes, 3);
+  const relatedNotes = (note: Note) => !isPro ? [] : findRelated(note, notes, 3);
   // Backlinks: notes that explicitly link to this one via [[Title]] syntax.
   const backlinks = (note: Note) => findBacklinks(note, notes);
   const formatBytes = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b/1024).toFixed(1)} KB` : `${(b/1048576).toFixed(1)} MB`;
@@ -743,16 +753,16 @@ export default function NotesView({
                 <IconBot size={15} />AI off
               </span>
           }
-          {tier === 'pro' && savedSearches.length > 0 && (
+          {isPro && savedSearches.length > 0 && (
             <button className="btn btn-secondary" onClick={() => setShowSavedSearches(o => !o)}><IconBookmark size={15} /> Saved Searches</button>
           )}
-          {tier === 'pro' && (
+          {isPro && (
             <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : 'Ask Mia'}</button>
           )}
-          {tier === 'pro' && filteredNotes.length > 0 && (
+          {isPro && filteredNotes.length > 0 && (
             <button className="btn btn-secondary" title="Export visible notes as PDF" onClick={async () => { try { await exportNotesToPDF(filteredNotes); addToast('PDF downloaded.', 'success'); } catch (err: any) { addToast(`PDF export failed: ${err.message}`, 'error'); } }}><IconPrinter size={15} /> PDF</button>
           )}
-          <button className="btn btn-secondary" onClick={() => setShowUrlSave(o => !o)}>{showUrlSave ? 'Close URL' : 'Save from URL'}</button>
+          {isPro && <button className="btn btn-secondary" onClick={() => setShowUrlSave(o => !o)}>{showUrlSave ? 'Close URL' : 'Save from URL'}</button>}
           <button className="btn btn-primary" onClick={() => importInputRef.current?.click()} title="Import a PDF or PPTX and turn it into flashcards"><IconInbox size={15} />Import</button>
           <button className="btn btn-secondary" onClick={() => setFocusMode(f => !f)} title={focusMode ? 'Exit focus mode' : 'Enter focus mode — distraction-free editing'}>{focusMode ? 'Exit Focus' : 'Focus Mode'}</button>
           <input ref={importInputRef} type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={handleImport} style={{ display: 'none' }} />
@@ -854,7 +864,7 @@ export default function NotesView({
               <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
                 <div className="card-header">
                   <span className="card-title">{editingNote ? 'Edit Note' : 'New Note'}</span>
-                  {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
+                  {itemLimit !== null && <span className="tag accent">{totalItems}/{itemLimit} items</span>}
                 </div>
                 <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
                   <div className="sw-two-col">
@@ -867,7 +877,7 @@ export default function NotesView({
                     <select className="select" value={selectedFolder} onChange={e => setSelectedFolder(e.target.value)}>
                       {folders.map(f => (<option key={f.id} value={f.id}>{f.isSmart ? 'Smart · ' : ''}{f.name}</option>))}
                     </select>
-                    {tier === 'pro' && (
+                    {isPro && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
                         <div style={{ display: 'flex', gap: '0.5rem' }}>
                           <input type="text" className="input" placeholder="New folder name" value={newFolderName} onChange={e => setNewFolderName(e.target.value)} />
@@ -951,15 +961,15 @@ export default function NotesView({
       {pageHeader}
 
 
-      {tier === 'free' && totalItems >= 40 && (
+      {nearItemLimit && (
             <div className="limit-warning">
           <span style={{ fontSize: '1.25rem' }}><IconAlert size={16} /></span>
-          <p>Approaching your 50 item limit! Upgrade to Pro for unlimited storage.</p>
+          <p>Approaching your {itemLimit} item limit! Upgrade to Pro for unlimited storage.</p>
           <button className="btn btn-secondary btn-sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
         </div>
       )}
 
-      {showSavedSearches && tier === 'pro' && (
+      {showSavedSearches && isPro && (
         <div className="card animate-in" style={{ marginBottom: '1.25rem' }}>
           <div className="card-header"><span className="card-title"><IconBookmark size={15} />Saved Searches</span></div>
           {savedSearches.length === 0 ? <p className="text-sm text-muted">No saved searches yet.</p> : (
@@ -981,7 +991,7 @@ export default function NotesView({
         </div>
       )}
 
-      {showQa && tier === 'pro' && (
+      {showQa && isPro && (
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">
             <span className="card-title"><IconBot size={15} />Smart Q&amp;A</span>
@@ -1051,7 +1061,7 @@ export default function NotesView({
         <div className="card animate-in" style={{ marginBottom: '1.75rem' }}>
           <div className="card-header">
             <span className="card-title">{editingNote ? <IconPencil size={15} /> : <IconPlus size={15} />}</span>
-            {tier === 'free' && <span className="tag accent">{totalItems}/50 items</span>}
+            {itemLimit !== null && <span className="tag accent">{totalItems}/{itemLimit} items</span>}
           </div>
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
             <div className="sw-two-col">
@@ -1073,7 +1083,7 @@ export default function NotesView({
                  <IconSparkles size={15} /> Auto-filter: {previewSmartFilter(activeFolder.smartFilter)}
                 </p>
               )}
-              {tier === 'pro' && (
+              {isPro && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem' }}>
                   <div style={{ display: 'flex', gap: '0.5rem' }}>
                     <input type="text" className="input" placeholder="New folder name" value={newFolderName} onChange={e => setNewFolderName(e.target.value)} />
@@ -1160,7 +1170,7 @@ export default function NotesView({
               )}
             </div>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <button type="submit" className="btn btn-primary" disabled={!editingNote && tier === 'free' && totalItems >= 50}>{!editingNote && tier === 'free' && totalItems >= 50 ? 'Upgrade to Add More' : editingNote ? 'Update' : 'Save'}</button>
+              <button type="submit" className="btn btn-primary" disabled={!editingNote && atItemLimit}>{!editingNote && atItemLimit ? 'Upgrade to Add More' : editingNote ? 'Update' : 'Save'}</button>
               {editingNote && <button type="button" className="btn btn-secondary" onClick={cancelEdit}>Cancel</button>}
             </div>
           </form>
@@ -1226,7 +1236,7 @@ export default function NotesView({
         {tagFilter && (
           <button className="btn btn-ghost btn-sm" onClick={() => setTagFilter('')} title="Clear tag filter">Tag</button>
         )}
-        {ai.isReady && search.trim() && (
+        {isPro && ai.isReady && search.trim() && (
           <button
             className="btn btn-secondary btn-sm"
             onClick={runSemanticSearch}
@@ -1254,7 +1264,7 @@ export default function NotesView({
         )}
       </div>
 
-      {tier === 'pro' && search.trim() && (
+      {isPro && search.trim() && (
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
           <input type="text" className="input" placeholder="Name this search…" value={savedSearchName} onChange={e => setSavedSearchName(e.target.value)} style={{ maxWidth: '220px' }} />
           <button className="btn btn-secondary btn-sm" onClick={saveSearch}><IconBookmark size={15} />Save</button>
@@ -1362,7 +1372,7 @@ export default function NotesView({
                     >
                       {isGenerating === note.id ? <IconSpinner size={15} /> : <IconSparkles size={15} />}
                     </button>
-                    {tier === 'pro' && (
+                    {isPro && (
                       <button
                         className="btn btn-ghost btn-xs"
                         onClick={() => generateFlashcards(note, undefined, true)}
@@ -1372,7 +1382,7 @@ export default function NotesView({
                         {isGenerating === note.id ? <IconSpinner size={15} /> : <IconNotes size={15} />}
                       </button>
                     )}
-                    {tier === 'pro' && (
+                    {isPro && (
                       <button
                         className="btn btn-ghost btn-xs"
                         onClick={() => generatePracticeQuestions(note)}
@@ -1502,7 +1512,7 @@ export default function NotesView({
                   </div>
                   {/* Highlights */}
                   <div>
-                    <p className="section-title"><IconPen size={15} />Highlights {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>({(note.highlights || []).length}/3 free)</span>}</p>
+                    <p className="section-title"><IconPen size={15} />Highlights {highlightLimit !== null && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>({(note.highlights || []).length}/{highlightLimit} free)</span>}</p>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
                       <span className="text-sm text-muted">Color:</span>
                       {HIGHLIGHT_COLORS.map(c => <button key={c} onClick={() => setHighlightColor(c)} style={{ width: '22px', height: '22px', borderRadius: '50%', background: c, border: highlightColor === c ? '2px solid var(--accent)' : '2px solid transparent', cursor: 'pointer' }} />)}
@@ -1537,9 +1547,9 @@ export default function NotesView({
                   <div className="divider" style={{ margin: 0 }} />
                   {/* Personal Notes */}
                   <div>
-                    <p className="section-title"><IconNotes size={15} />Personal notes {tier === 'free' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(1 note, 200 chars on Free)</span>}</p>
+                    <p className="section-title"><IconNotes size={15} />Personal notes {personalNoteLimit !== null && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>({personalNoteLimit} note{personalNoteLimit === 1 ? '' : 's'}, {personalNoteChars} chars on Free)</span>}</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                      {tier === 'pro' ? (
+                      {isPro ? (
                         <RichTextEditor
                           value={personalNoteInput}
                           onChange={setPersonalNoteInput}
@@ -1547,7 +1557,7 @@ export default function NotesView({
                           minHeight="80px"
                         />
                       ) : (
-                        <textarea className="textarea" rows={2} placeholder="Personal note (max 200 chars)…" value={personalNoteInput} onChange={e => setPersonalNoteInput(e.target.value)} maxLength={200} />
+                        <textarea className="textarea" rows={2} placeholder="Personal note (max 200 chars)…" value={personalNoteInput} onChange={e => setPersonalNoteInput(e.target.value)} maxLength={personalNoteChars ?? undefined} />
                       )}
                       <div style={{ display: 'flex', gap: '0.5rem' }}>
                         <button className="btn btn-primary btn-sm" onClick={() => savePersonalNote(note.id)}>{editingPersonalNote ? 'Update' : 'Save'}</button>
@@ -1561,17 +1571,17 @@ export default function NotesView({
                   <div className="divider" style={{ margin: 0 }} />
                   {/* Attachments */}
                   <div>
-                    <p className="section-title"><IconPaperclip size={15} />Attachments {tier !== 'pro' && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(Pro only)</span>}</p>
-                    {tier === 'pro' && <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}><label style={{ cursor: 'pointer' }}><span className="btn btn-secondary btn-sm"><IconUpload size={15} />Upload File</span><input type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={e => handleFileUpload(note.id, e)} style={{ display: 'none' }} /></label><span className="text-xs text-muted">PDF, PPTX, images, audio · max 50MB</span></div>}
+                    <p className="section-title"><IconPaperclip size={15} />Attachments {!isPro && <span className="text-xs text-muted" style={{ fontWeight: 400 }}>(Pro only)</span>}</p>
+                    {isPro && <div style={{ marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.75rem' }}><label style={{ cursor: 'pointer' }}><span className="btn btn-secondary btn-sm"><IconUpload size={15} />Upload File</span><input type="file" accept=".pdf,.pptx,image/*,audio/*" onChange={e => handleFileUpload(note.id, e)} style={{ display: 'none' }} /></label><span className="text-xs text-muted">PDF, PPTX, images, audio · max 50MB</span></div>}
                     {(note.files || []).length > 0
                       ? <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>{note.files!.map(f => <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', background: 'var(--surface-1)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}><span>{f.type === 'pdf' ? <IconFile size={15} /> : f.type === 'pptx' ? <IconGrid size={15} /> : f.type === 'image' ? <IconImage size={15} /> : <IconMusic size={15} />}</span><div style={{ flex: 1, minWidth: 0 }}><p className="text-sm truncate" style={{ fontWeight: 600 }}>{f.name}</p><p className="text-xs text-muted">{formatBytes(f.size)}</p></div>{f.type === 'image' && <img src={f.url} alt={f.name} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: 'var(--radius)' }} />}{f.type === 'audio' && <audio controls src={f.url} style={{ height: '32px', maxWidth: '160px' }} />}{f.type === 'pdf' && <a href={f.url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-xs">View</a>}<button className="btn btn-danger btn-xs" onClick={() => deleteAttachment(note.id, f.id)} aria-label={`Remove ${f.name}`} title={`Remove ${f.name}`}><IconTrash size={14} /></button></div>)}</div>
-                      : <p className="text-sm text-muted">{tier === 'pro' ? 'No attachments yet.' : 'Upgrade to Pro to attach PDFs, images, and audio.'}</p>}
+                      : <p className="text-sm text-muted">{isPro ? 'No attachments yet.' : 'Upgrade to Pro to attach PDFs, images, and audio.'}</p>}
                   </div>
                 </div>
               )}
 
               {/* Related notes — wikilinks + tag Jaccard + same folder */}
-              {!bulkMode && tier === 'pro' && relatedNotes(note).length > 0 && (
+              {!bulkMode && isPro && relatedNotes(note).length > 0 && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}><IconLink size={15} />Related</p>
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>{relatedNotes(note).map(rn => <span key={rn.id} className="tag primary" style={{ cursor: 'pointer' }} onClick={() => startEdit(rn)} title={`Open: ${rn.title}`}>{rn.title}</span>)}</div>
@@ -1579,7 +1589,7 @@ export default function NotesView({
               )}
 
               {/* Backlinks — notes that explicitly link TO this one */}
-              {!bulkMode && tier === 'pro' && backlinks(note).length > 0 && (
+              {!bulkMode && isPro && backlinks(note).length > 0 && (
                 <div style={{ marginTop: '0.5rem' }}>
                   <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}>↩️ Backlinks:</p>
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>{backlinks(note).map(bn => <span key={bn.id} className="tag" style={{ cursor: 'pointer', background: 'var(--accent-soft)', color: 'var(--accent)', fontWeight: 600 }} onClick={() => startEdit(bn)} title={`From: ${bn.title}`}>{bn.title}</span>)}</div>

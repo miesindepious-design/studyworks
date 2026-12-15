@@ -13,6 +13,7 @@ import {
   listTickets, createTicket, type SupportTicket,
 } from '../api/phase2';
 import { IconChat, IconFolder, IconLink, IconMail } from '../components/icons';
+import { tierAtLeast } from '../config/plans';
 interface Props {
   folders: Folder[];
   tier: string;
@@ -22,7 +23,8 @@ interface Props {
 }
 
 export default function Phase2Tools({ folders, tier, onAddToast, filtered = false }: Props) {
-  const isPro = tier === 'pro';
+  const isPro = tierAtLeast(tier, 'pro');
+  const isMax = tierAtLeast(tier, 'max');
 
   // ── Folder sharing ──────────────────────────────────────────────────────────
   const [shares, setShares] = useState<FolderShare[]>([]);
@@ -41,7 +43,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
 
   useEffect(() => {
     if (isPro) listShares().then(setShares).catch(() => {});
-    getInboundAddress().then(setInbound).catch(() => {});
+    if (isPro) getInboundAddress().then(setInbound).catch(() => {});
     listTickets().then(setTickets).catch(() => {});
   }, [isPro]);
 
@@ -49,6 +51,10 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
 
   const handleCreateShare = async () => {
     if (!shareFolder) { onAddToast('Pick a folder to share.', 'info'); return; }
+    if (shareRole === 'editor' && !isMax) {
+      onAddToast('Study-group editor links need the Max plan.', 'info');
+      return;
+    }
     setCreating(true);
     try {
       const share = await createShare(shareFolder, undefined, shareRole);
@@ -130,7 +136,7 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
                 aria-label="What the link lets people do"
               >
                 <option value="viewer">Viewer</option>
-                <option value="editor">Editor</option>
+                <option value="editor" disabled={!isMax}>Editor{isMax ? '' : ' (Max)'}</option>
               </select>
               <button className="btn btn-primary" onClick={handleCreateShare} disabled={creating || !shareFolder}>{creating ? 'Creating…' : 'Create link'}</button>
             </div>
@@ -161,8 +167,13 @@ export default function Phase2Tools({ folders, tier, onAddToast, filtered = fals
       {/* ── Email-to-save ── */}
       {panel(60, (
       <div className="card">
-        <div className="card-header"><span className="card-title"><IconMail size={15} />Save by Email</span></div>
-        {inbound?.enabled && inbound.address ? (
+        <div className="card-header">
+          <span className="card-title"><IconMail size={15} />Save by Email</span>
+          {!isPro && <span className="tag accent text-xs">Pro</span>}
+        </div>
+        {!isPro ? (
+          <p className="text-sm text-muted">Upgrade to Pro to get your personal email-to-save address.</p>
+        ) : inbound?.enabled && inbound.address ? (
           <>
             <p className="text-sm text-muted" style={{ marginBottom: '0.75rem' }}>Email anything to this address and it becomes a note automatically:</p>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>

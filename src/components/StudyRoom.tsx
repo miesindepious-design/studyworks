@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tierAtLeast } from '../config/plans';
 import { createStudyRoom } from '../api/studyRoom';
 import { closeLobby, getLobby, joinLobby, leaveLobby, type LobbyParticipantInfo } from '../api/lobby';
 import type { RoomFileInfo } from '../api/roomFiles';
@@ -205,8 +206,8 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
 
   // ── Room actions ──────────────────────────────────────────────────────────
   const createRoom = useCallback(async () => {
-    if (tier !== 'pro') {
-      addToast('Study Rooms are a Pro feature!', 'info');
+    if (!tierAtLeast(tier, 'max')) {
+      addToast('Study Rooms are a Max feature!', 'info');
       setCurrentView('pricing');
       return;
     }
@@ -597,8 +598,8 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
           <h2 className="sw-hero-title">Study Room</h2>
           <p className="sw-hero-sub">Create a private room to study with friends. Talk via voice chat, run a Pomodoro timer together, and take shared notes.</p>
         </div>
-        {tier !== 'pro' && (
-          <span className="sw-chip accent">Pro</span>
+        {!tierAtLeast(tier, 'max') && (
+          <span className="sw-chip accent">Max</span>
         )}
       </div>
 
@@ -626,9 +627,9 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
           {phase === 'creating' ? 'Creating…' : 'Create room'}
         </button>
 
-        {tier !== 'pro' && (
+        {!tierAtLeast(tier, 'max') && (
           <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>
-            Upgrade to Pro to create study rooms with friends.
+            Upgrade to Max to create study rooms with friends.
           </p>
         )}
         {phase === 'error' && (

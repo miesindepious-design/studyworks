@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { tierAtLeast } from '../config/plans';
 import { GameSocket, ServerMessage } from '../lib/wsClient';
 import {
   createGameRoom, getGameRoom, getGameTicket, startGameRoom, listMyGameRooms,
@@ -290,7 +291,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
   }, [userId, db, addToast, refreshMyRooms, pendingDouble, question]);
 
   const handleCreate = async () => {
-    if (tier !== 'pro') { addToast('Multiplayer quiz is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!tierAtLeast(tier, 'max')) { addToast('Quiz Battle is a Max feature!', 'info'); setCurrentView('pricing'); return; }
     setCreating(true);
     try {
       const { code, lobbyCode } = await createGameRoom({ source: 'flashcards', perQuestionSec });
@@ -471,7 +472,7 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             <h2 className="sw-hero-title">Quiz Battle</h2>
             <p className="sw-hero-sub">Host a room with your flashcards, share the code, and play live. Use power-ups, build streaks for bonus XP, and climb the leaderboard.</p>
           </div>
-          {tier !== 'pro' && <span className="sw-chip accent">Pro</span>}
+          {!tierAtLeast(tier, 'max') && <span className="sw-chip accent">Max</span>}
         </div>
 
         <div className="grid sw-two-col" style={{ gap: '1rem' }}>
@@ -480,10 +481,10 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             <label className="text-muted text-xs">Seconds per question</label>
             <input className="input" type="number" min={5} max={60} value={perQuestionSec}
               onChange={e => setPerQuestionSec(Number(e.target.value))} style={{ margin: '0.35rem 0 1rem' }} />
-            <button className="btn btn-primary" onClick={handleCreate} disabled={creating || tier !== 'pro'}>
+            <button className="btn btn-primary" onClick={handleCreate} disabled={creating || !tierAtLeast(tier, 'max')}>
               {creating ? 'Creating…' : 'Create room'}
             </button>
-            {tier !== 'pro' && <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>Upgrade to Pro to host live quiz games with friends.</p>}
+            {!tierAtLeast(tier, 'max') && <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>Upgrade to Max to host live quiz games with friends.</p>}
           </div>
 
           <div className="card" style={{ padding: '1.25rem' }}>
