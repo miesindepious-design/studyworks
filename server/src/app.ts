@@ -106,13 +106,13 @@ app.route('/api/admin', adminRouter);
 // The updater in tauri.conf.json points here.
 app.get('/api/releases/latest', c => {
   return c.json({
-    version: '0.2.44',
-    notes: "Three plans, each honest about what it includes. Free keeps the basics you need to study: 50 items, manual flashcards, Recall Notes, the study plan, timer, grades, citations and a small allowance for Mia. Pro lifts the limits and adds imports and uploads, spaced repetition, AI flashcards and Q&A, semantic search, weekly insights, Save from YouTube and the web, and PDF export. Max adds study groups, voice rooms, quiz battles and duels. Prices are on the Pricing page, in naira, with a student discount. The roadmap and the coming-soon list are gone: every line on a plan is a feature you can use today.",
-    pub_date: "2026-12-15T16:15:24.360Z",
+    version: '0.2.45',
+    notes: "Study Room and Quiz Battle are now open to everyone. Free can open 3 Study Rooms a day and Pro 20, with Max unlimited; joining a friend's room is always free. Quiz Battle rooms, rematches and lobbies are free on every plan, and only Duels stay on Max. The most advanced AI tools moved to Max: Smart Q&A, semantic search and related notes, weekly insights, custom AI prompts and the AI leech fixer. The pricing page shows the new plans.",
+    pub_date: "2026-12-15T16:38:29.315Z",
     platforms: {
       'windows-x86_64': {
-        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzRINGpvaER3bDZTcjhTeW4xVmJ0T0g2OWo1OHMzYktZdFVsdHVBejFtZ1dTK3NXWTdqNmp3VW5pbks1dHkvN0pmeW9IZ3lmSXZuMFc1dDRSVTJvNEFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUxMzE4CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDRfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NApoRzRJaUdlMUhHYVIrMUgvd1V0ME1FOWhrR3dxNjRjSmY1SUFESWRmVkZKRmw2WDNRbE9mUWt6NTZwU1UvZGFxenNZY081MXpaWXd5RllkbmlZWERBZz09Cg==",
-        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.44/StudyWorks_0.2.44_x64-setup.exe",
+        signature: "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzdmMUsveWdrNElRY2tMYXMyVkF6bW4vRVdDZm5lTitpamFOaVExbkFqR2liZHRLZkM2bmw2eWRSclJqbkNUK3lqaGRMV3h2T3VwTFAreE1rRU1FbFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUyNzAyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NQpjV08xOUthdWE5eVZ6ZjR2WTZuK0RocmJLVmUyTXZYUFRQeTAyV0hQaDlXejE3cUdqVEwwUVp4ZzdFMFY4eGxWNUk0R0s5QVlkYStOT0NLY2paU0RCdz09Cg==",
+        url: "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.45/StudyWorks_0.2.45_x64-setup.exe",
       },
     },
   });
