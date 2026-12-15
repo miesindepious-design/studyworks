@@ -2,7 +2,9 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
-import { requireMax } from '../lib/tier.js';
+import { computeEffectiveTier } from '../lib/tier.js';
+import { limitsFor } from '../lib/plans.js';
+import { consumeDailyQuota, dailyUsed } from '../lib/rateLimit.js';
 import { createLobbyForSession } from '../lib/lobby.js';
 
 const CreateBody = z.object({
@@ -50,8 +52,36 @@ async function createDailyRoom(name: string, maxParticipants: number): Promise<{
 export const studyRoomRouter = new Hono();
 studyRoomRouter.use('/*', requireAuth);
 
-// Study Room (live voice) is a Max feature.
-studyRoomRouter.post('/', requireMax, zValidator('json', CreateBody), async c => {
+/**
+ * Study Room (live voice) is open to every plan — Free gets a daily cap so a
+ * free account cannot host room after room, while Pro and Max host more.
+ * Joining somebody else's room is never counted.
+ */
+const studyRoomQuota = async (c: any, next: any) => {
+  const user = c.get('user');
+  const tier = computeEffectiveTier(user);
+  const limit = limitsFor(tier).studyRoomsPerDay;
+  if (limit === null) return next();
+
+  const quota = consumeDailyQuota('studyroom', user.id, limit);
+  c.header('X-StudyRoom-Quota-Limit', String(limit));
+  c.header('X-StudyRoom-Quota-Remaining', String(quota.remaining));
+  if (!quota.allowed) {
+    const plan = tier === 'FREE' ? 'Free' : 'Pro';
+    return c.json({
+      error: `You have used all ${limit} Study Rooms on the ${plan} plan today. Joining a friend's room is always free.`,
+      code: 'study_room_quota',
+      tier,
+      limit,
+      used: dailyUsed('studyroom', user.id),
+      resetAtMs: quota.resetAtMs,
+      upgradeUrl: '/pricing',
+    }, 429);
+  }
+  await next();
+};
+
+studyRoomRouter.post('/', studyRoomQuota, zValidator('json', CreateBody), async c => {
   const user = c.get('user');
   const { name, maxParticipants } = await c.req.valid('json');
 

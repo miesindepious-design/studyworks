@@ -270,9 +270,20 @@ export default function SettingsView({
   const handleSaveAI = async () => {
     setSavingAI(true);
     try {
+      // Custom prompts are a Max feature. For everyone else they are dropped
+      // here as well as on the server, so an old saved prompt cannot linger.
+      const isMax = tierAtLeast(tier, 'max');
+      const prompts = isMax ? {
+        customSummaryPrompt:   aiConfig.customSummaryPrompt,
+        customFlashcardPrompt: aiConfig.customFlashcardPrompt,
+        customQAPrompt:        aiConfig.customQAPrompt,
+      } : {
+        customSummaryPrompt: undefined, customFlashcardPrompt: undefined, customQAPrompt: undefined,
+      };
+
       // Save to local IDB so the client-side fallback path still works
       // for users who opt out of cloud AI.
-      await saveAIConfig(aiConfig);
+      await saveAIConfig({ ...aiConfig, ...prompts });
 
       // Save to the server for EVERY user — since the BYOK flow, any
       // authenticated user may store their own key encrypted server-side.
@@ -285,9 +296,9 @@ export default function SettingsView({
           model:                aiConfig.model,
           enabled:              aiConfig.enabled,
           apiKey,
-          customSummaryPrompt:   aiConfig.customSummaryPrompt,
-          customFlashcardPrompt: aiConfig.customFlashcardPrompt,
-          customQAPrompt:        aiConfig.customQAPrompt,
+          customSummaryPrompt:   prompts.customSummaryPrompt,
+          customFlashcardPrompt: prompts.customFlashcardPrompt,
+          customQAPrompt:        prompts.customQAPrompt,
         });
         setServerManaged(result.serverManaged);
         setServerHasApiKey(result.hasApiKey);
@@ -1449,8 +1460,8 @@ export default function SettingsView({
                   />
                 </div>
 
-                {/* Custom prompts accordion */}
-                {tierAtLeast(tier, 'pro') && (
+                {/* Custom prompts accordion — Max feature */}
+                {tierAtLeast(tier, 'max') ? (
                   <div style={{ marginTop: '1rem' }}>
                     <button
                       className="btn btn-ghost btn-sm"
@@ -1488,6 +1499,10 @@ export default function SettingsView({
                       </div>
                     )}
                   </div>
+                ) : (
+                  <p className="text-xs text-muted" style={{ marginTop: '1rem' }}>
+                    Custom AI prompts are a Max feature.
+                  </p>
                 )}
 
                 {/* Save actions sit at the foot of the card, so they line up

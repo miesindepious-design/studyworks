@@ -523,11 +523,6 @@ export default function App() {
 
   /** Turn the selected shared files into a live quiz battle. */
   const startQuizFromFiles = useCallback(async (lobbyCode: string, files: RoomFileInfo[]) => {
-    if (!tierAtLeast(tier, 'max')) {
-      addToast('Quiz battles are a Max feature!', 'info');
-      setCurrentView('pricing');
-      return;
-    }
     try {
       const res = await createGameRoom({
         source: 'files',
@@ -617,6 +612,7 @@ export default function App() {
   }, [session.status]);
 
   const handleGenerateInsights = useCallback(async () => {
+    if (!tierAtLeast(tier, 'max')) { addToast('Weekly insights are a Max feature!', 'info'); setCurrentView('pricing'); return; }
     if (!ai.isReady) { addToast('Configure AI in Settings first.', 'info'); return; }
     setInsightsLoading(true);
     try {
@@ -628,7 +624,7 @@ export default function App() {
     } finally {
       setInsightsLoading(false);
     }
-  }, [ai, notesUR.state, flashcardsUR.state, addToast]);
+  }, [ai, notesUR.state, flashcardsUR.state, addToast, tier]);
 
   useReminderScheduler({
     notes:    notesUR.state,

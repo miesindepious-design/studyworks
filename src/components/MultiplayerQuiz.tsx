@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { tierAtLeast } from '../config/plans';
 import { GameSocket, ServerMessage } from '../lib/wsClient';
 import {
   createGameRoom, getGameRoom, getGameTicket, startGameRoom, listMyGameRooms,
@@ -62,7 +61,7 @@ const REACTION_ICON: Record<string, IconComponent> = Object.fromEntries(
   REACTIONS.map(r => [r.key, r.icon]),
 );
 
-export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrentView, addToast, initialRoomCode, onRoomConsumed, onCreatedLobby, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
+export default function MultiplayerQuiz({ db, userId, userName, setCurrentView, addToast, initialRoomCode, onRoomConsumed, onCreatedLobby, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
   const [phase, setPhase] = useState<Phase>('lobby');
   const [myRooms, setMyRooms] = useState<Array<{ code: string; status: string; source: string; host: string; questionCount: number }>>([]);
   /** How many of my rooms are over — the ones "clear" would take. */
@@ -291,7 +290,6 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
   }, [userId, db, addToast, refreshMyRooms, pendingDouble, question]);
 
   const handleCreate = async () => {
-    if (!tierAtLeast(tier, 'max')) { addToast('Quiz Battle is a Max feature!', 'info'); setCurrentView('pricing'); return; }
     setCreating(true);
     try {
       const { code, lobbyCode } = await createGameRoom({ source: 'flashcards', perQuestionSec });
@@ -472,7 +470,6 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             <h2 className="sw-hero-title">Quiz Battle</h2>
             <p className="sw-hero-sub">Host a room with your flashcards, share the code, and play live. Use power-ups, build streaks for bonus XP, and climb the leaderboard.</p>
           </div>
-          {!tierAtLeast(tier, 'max') && <span className="sw-chip accent">Max</span>}
         </div>
 
         <div className="grid sw-two-col" style={{ gap: '1rem' }}>
@@ -481,10 +478,9 @@ export default function MultiplayerQuiz({ db, userId, userName, tier, setCurrent
             <label className="text-muted text-xs">Seconds per question</label>
             <input className="input" type="number" min={5} max={60} value={perQuestionSec}
               onChange={e => setPerQuestionSec(Number(e.target.value))} style={{ margin: '0.35rem 0 1rem' }} />
-            <button className="btn btn-primary" onClick={handleCreate} disabled={creating || !tierAtLeast(tier, 'max')}>
+            <button className="btn btn-primary" onClick={handleCreate} disabled={creating}>
               {creating ? 'Creating…' : 'Create room'}
             </button>
-            {!tierAtLeast(tier, 'max') && <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>Upgrade to Max to host live quiz games with friends.</p>}
           </div>
 
           <div className="card" style={{ padding: '1.25rem' }}>

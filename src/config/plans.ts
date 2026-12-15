@@ -46,6 +46,8 @@ export interface PlanLimits {
   ttsCharsPerDay: number;
   /** Server-side voice transcriptions per day. */
   transcribePerDay: number;
+  /** New Study Rooms a student can open per day. `null` = unlimited. */
+  studyRoomsPerDay: number | null;
 }
 
 export const PLAN_LIMITS: Record<Tier, PlanLimits> = {
@@ -59,6 +61,7 @@ export const PLAN_LIMITS: Record<Tier, PlanLimits> = {
     aiPerMinute: 10,
     ttsCharsPerDay: 5_000,
     transcribePerDay: 10,
+    studyRoomsPerDay: 3,
   },
   pro: {
     items: null,
@@ -70,6 +73,7 @@ export const PLAN_LIMITS: Record<Tier, PlanLimits> = {
     aiPerMinute: 60,
     ttsCharsPerDay: 60_000,
     transcribePerDay: 200,
+    studyRoomsPerDay: 20,
   },
   max: {
     items: null,
@@ -81,6 +85,7 @@ export const PLAN_LIMITS: Record<Tier, PlanLimits> = {
     aiPerMinute: 120,
     ttsCharsPerDay: 200_000,
     transcribePerDay: 600,
+    studyRoomsPerDay: null,
   },
 };
 
@@ -117,10 +122,12 @@ export const PLAN_FEATURES: Record<Tier, string[]> = {
     '50 items total (notes + contacts + flashcards)',
     '1 personal note per item (200 chars)',
     '3 highlights per item',
-    'Manual flashcards & Recall Notes',
+    'Manual flashcards, cloze cards & Recall Notes',
     'Study Plan, Timer, Grades & Citations',
     '20 AI actions / month — Mia tutor, summaries, cards & Q&A',
     '5,000 spoken characters / day',
+    'Study Room — live voice chat (3 rooms / day)',
+    'Quiz Battle — live multiplayer quizzes',
     'JSON export & cloud sync across devices',
     'Community support',
   ],
@@ -130,25 +137,24 @@ export const PLAN_FEATURES: Record<Tier, string[]> = {
     'File uploads — PDF, PPTX, images, audio (50 MB)',
     'Spaced repetition (SM-2), practice review & intensive study',
     'Auto-generate flashcards & practice questions',
-    'Smart Q&A, semantic search & related notes',
-    'Weekly AI insights & custom AI prompts',
-    'Mnemonics, cloze cards & AI leech fixer',
     'Note maker — turn documents into notes & cards',
     'Save from URL — YouTube, X/Twitter, articles',
     'Browser extension & email-to-save',
     'Folder sharing (viewer links)',
     'Import & export — JSON, PDF, Anki',
-    'Citations in APA, MLA, Harvard, Chicago & IEEE',
     'Weekly email digest',
     '1,000 AI actions / month · 60,000 spoken characters / day',
+    '20 Study Rooms / day',
     'Email support within 48 hours',
   ],
   max: [
     'Study Groups — edit shared folders together',
-    'Study Room — live voice rooms, shared timer & files',
-    'Quiz Battle — live multiplayer quizzes',
     'Duels — head-to-head challenges',
-    'Host lobbies for your study group',
+    'Smart Q&A across all your notes',
+    'Semantic search & related notes',
+    'Weekly AI insights & custom AI prompts',
+    'AI leech fixer & AI mnemonics/cloze generation',
+    'Unlimited Study Rooms',
     '5,000 AI actions / month',
     '200,000 spoken characters / day',
     '600 voice transcriptions / day',

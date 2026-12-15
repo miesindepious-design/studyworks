@@ -92,16 +92,16 @@ describe('gates — folders and email-to-save are Pro', () => {
   });
 });
 
-describe('gates — study groups, rooms and duels are Max', () => {
-  it('blocks Pro from creating a quiz room', async () => {
+describe('gates — Quiz Battle and Study Rooms are free, Duels are Max', () => {
+  it('lets a Free user reach the quiz room handler', async () => {
     const { request, login } = await buildTestApp();
-    login(user('PRO'));
+    login(user('FREE'));
     const res = await request('/api/game/rooms', {
       method: 'POST',
       body: JSON.stringify({ source: 'topic', topic: 'Cells' }),
     });
-    expect(res.status).toBe(403);
-    expect((await res.json()).requiredTier).toBe('MAX');
+    // Past the gate: validation or a 201, never a plan block.
+    expect(res.status).not.toBe(403);
   });
 
   it('blocks Pro from creating a duel', async () => {
@@ -122,8 +122,88 @@ describe('gates — study groups, rooms and duels are Max', () => {
       method: 'POST',
       body: JSON.stringify({ source: 'topic', topic: 'Cells' }),
     });
-    // Past the gate: validation or a 201, never a plan block.
     expect(res.status).not.toBe(403);
+  });
+});
+
+describe('study rooms — Free gets a daily allowance', () => {
+  const open = (request: any) => request('/api/study-room', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'Physics' }),
+  });
+
+  it('lets a Free user open 3 rooms a day, then answers 429', async () => {
+    const { request, login } = await buildTestApp();
+    login(user('FREE'));
+    for (let i = 0; i < 3; i++) {
+      const res = await open(request);
+      expect(res.status).toBe(201);
+      expect(res.headers.get('X-StudyRoom-Quota-Limit')).toBe('3');
+      expect(res.headers.get('X-StudyRoom-Quota-Remaining')).toBe(String(2 - i));
+    }
+    const blocked = await open(request);
+    expect(blocked.status).toBe(429);
+    const body = await blocked.json();
+    expect(body.code).toBe('study_room_quota');
+    expect(body.limit).toBe(3);
+    expect(body.used).toBe(3);
+    expect(body.upgradeUrl).toBe('/pricing');
+  });
+
+  it('sizes the allowance by plan', async () => {
+    const pro = await buildTestApp();
+    pro.login(user('PRO'));
+    expect((await open(pro.request)).headers.get('X-StudyRoom-Quota-Limit')).toBe('20');
+
+    const max = await buildTestApp();
+    max.login(user('MAX'));
+    const res = await open(max.request);
+    expect(res.status).toBe(201);
+    expect(res.headers.get('X-StudyRoom-Quota-Limit')).toBeNull();
+  });
+
+  it('treats an active trial as Pro', async () => {
+    const { request, login } = await buildTestApp();
+    login({ ...user('FREE'), trialDaysLeft: 5 });
+    expect((await open(request)).headers.get('X-StudyRoom-Quota-Limit')).toBe('20');
+  });
+});
+
+describe('custom AI prompts are Max', () => {
+  const save = (request: any, extra: Record<string, unknown>) => request('/api/ai/settings', {
+    method: 'PUT',
+    body: JSON.stringify({
+      provider: 'gemini', model: 'gemini-4-hydrogen', enabled: true, ...extra,
+    }),
+  });
+
+  it('does not store custom prompts for Pro', async () => {
+    const { request, login } = await buildTestApp();
+    login(user('PRO'));
+    prismaMock.aISettings.findUnique.mockResolvedValueOnce(null);
+    prismaMock.aISettings.upsert.mockImplementation((args: any) => Promise.resolve({
+      id: 's1', userId: 'u1', ...args.create,
+    } as any));
+    const res = await save(request, { customSummaryPrompt: 'ONLY FOR MAX' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.customSummaryPrompt).toBeNull();
+    const call = prismaMock.aISettings.upsert.mock.calls[0][0];
+    expect(call.create.customSummaryPrompt).toBeNull();
+    expect(call.update.customSummaryPrompt).toBeNull();
+  });
+
+  it('stores custom prompts for Max', async () => {
+    const { request, login } = await buildTestApp();
+    login(user('MAX'));
+    prismaMock.aISettings.findUnique.mockResolvedValueOnce(null);
+    prismaMock.aISettings.upsert.mockImplementation((args: any) => Promise.resolve({
+      id: 's1', userId: 'u1', ...args.create,
+    } as any));
+    const res = await save(request, { customSummaryPrompt: 'ONLY FOR MAX' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.customSummaryPrompt).toBe('ONLY FOR MAX');
   });
 });
 

@@ -12,7 +12,7 @@ import type { Context } from 'hono';
 import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { requireAuth } from '../lib/session.js';
-import { requireAI, hasOwnAIKey, computeEffectiveTier } from '../lib/tier.js';
+import { requireAI, requireMax, hasOwnAIKey, computeEffectiveTier } from '../lib/tier.js';
 import { tierRateLimitMiddleware, consumeDailyQuota, dailyUsed, monthlyUsed } from '../lib/rateLimit.js';
 import { limitsFor } from '../lib/plans.js';
 import { prisma } from '../lib/prisma.js';
@@ -106,6 +106,9 @@ function settingsResponse(
   const serverManaged = !hasOwnKey && !!fallback;
   const canUseAI = user.effectiveTier === 'PRO' || user.effectiveTier === 'MAX' || hasOwnKey || serverManaged;
   const limits = limitsFor(user.effectiveTier);
+  // Custom AI prompts are a Max feature: a Free or Pro account never sees
+  // stored prompts, even if an older save left some behind.
+  const isMax = user.effectiveTier === 'MAX';
   return {
     provider:              settings?.provider ?? fallback?.provider ?? 'gemini',
     model:                 settings?.model ?? fallback?.model ?? DEFAULT_GEMINI_MODEL,
@@ -126,9 +129,9 @@ function settingsResponse(
       ttsCharsToday:        dailyUsed('tts', user.id),
       transcriptionsToday:  dailyUsed('transcribe', user.id),
     },
-    customSummaryPrompt:   settings?.customSummaryPrompt ?? null,
-    customFlashcardPrompt: settings?.customFlashcardPrompt ?? null,
-    customQAPrompt:        settings?.customQAPrompt ?? null,
+    customSummaryPrompt:   isMax ? (settings?.customSummaryPrompt ?? null) : null,
+    customFlashcardPrompt: isMax ? (settings?.customFlashcardPrompt ?? null) : null,
+    customQAPrompt:        isMax ? (settings?.customQAPrompt ?? null) : null,
   };
 }
 
@@ -148,6 +151,12 @@ aiRouter.put('/settings', zValidator('json', AISettingsBody), async c => {
   const body = c.req.valid('json');
 
   const current = await prisma.aISettings.findUnique({ where: { userId: user.id } });
+  // Custom prompts are Max-only. A Free or Pro save clears them instead of
+  // storing something the account is not entitled to use.
+  const isMax = computeEffectiveTier(user) === 'MAX';
+  const customSummaryPrompt   = isMax ? (body.customSummaryPrompt ?? null) : null;
+  const customFlashcardPrompt = isMax ? (body.customFlashcardPrompt ?? null) : null;
+  const customQAPrompt        = isMax ? (body.customQAPrompt ?? null) : null;
 
   // Encrypt new key if provided; keep existing if not.
   // (An empty string means "I didn't type anything" — keep what's stored.)
@@ -164,18 +173,18 @@ aiRouter.put('/settings', zValidator('json', AISettingsBody), async c => {
       model:                 body.model,
       enabled:               body.enabled,
       encryptedApiKey,
-      customSummaryPrompt:   body.customSummaryPrompt  ?? null,
-      customFlashcardPrompt: body.customFlashcardPrompt ?? null,
-      customQAPrompt:        body.customQAPrompt        ?? null,
+      customSummaryPrompt,
+      customFlashcardPrompt,
+      customQAPrompt,
     },
     update: {
       provider:              body.provider,
       model:                 body.model,
       enabled:               body.enabled,
       encryptedApiKey,
-      customSummaryPrompt:   body.customSummaryPrompt  ?? null,
-      customFlashcardPrompt: body.customFlashcardPrompt ?? null,
-      customQAPrompt:        body.customQAPrompt        ?? null,
+      customSummaryPrompt,
+      customFlashcardPrompt,
+      customQAPrompt,
     },
   });
 
@@ -497,7 +506,7 @@ Title: ${title}\n\nContent:\n${content}`,
 });
 
 // ── POST /api/ai/qa ───────────────────────────────────────────────────────────
-aiRouter.post('/qa', requireAI, zValidator('json', z.object({
+aiRouter.post('/qa', requireMax, requireAI, zValidator('json', z.object({
   query:    z.string().min(1),
   contexts: z.array(z.object({
     title:   z.string(),
@@ -541,7 +550,7 @@ aiRouter.post('/qa', requireAI, zValidator('json', z.object({
 });
 
 // ── POST /api/ai/rerank ───────────────────────────────────────────────────────
-aiRouter.post('/rerank', requireAI, zValidator('json', z.object({
+aiRouter.post('/rerank', requireMax, requireAI, zValidator('json', z.object({
   query:      z.string().min(1),
   candidates: z.array(z.object({
     id:      z.string(),
@@ -586,7 +595,7 @@ Results:\n${list}`,
 });
 
 // ── POST /api/ai/insights ─────────────────────────────────────────────────────
-aiRouter.post('/insights', requireAI, zValidator('json', z.object({
+aiRouter.post('/insights', requireMax, requireAI, zValidator('json', z.object({
   notes: z.array(z.object({
     title:     z.string(),
     content:   z.string(),
@@ -1518,7 +1527,7 @@ aiRouter.put('/profile', zValidator('json', ProfileBody), async c => {
 // A card the student keeps failing gets a memory hook: a short, weird story
 // or rhyme that encodes the answer. Deliberately simple to generate so the
 // model does not wander into essays.
-aiRouter.post('/mnemonic', requireAI, zValidator('json', z.object({
+aiRouter.post('/mnemonic', requireMax, requireAI, zValidator('json', z.object({
   question: z.string().min(1).max(500),
   answer:   z.string().min(1).max(500),
   topic:    z.string().max(120).optional(),
@@ -1565,7 +1574,7 @@ Return JSON: { "mnemonic": "..." }`,
 // ── POST /api/ai/cloze ────────────────────────────────────────────────────────
 // Turn a passage into cloze-deletion cards: the answer is hidden inside the
 // sentence, which is a much stronger memory exercise than question/answer.
-aiRouter.post('/cloze', requireAI, zValidator('json', z.object({
+aiRouter.post('/cloze', requireMax, requireAI, zValidator('json', z.object({
   title:   z.string().max(300).default(''),
   content: z.string().min(20).max(20000),
   count:   z.number().int().min(1).max(20).default(5),
@@ -1628,7 +1637,7 @@ const FixCardBody = z.object({
   leechCount: z.number().int().min(0).max(10_000).optional(),
 });
 
-aiRouter.post('/fix-card', requireAI, zValidator('json', FixCardBody), async c => {
+aiRouter.post('/fix-card', requireMax, requireAI, zValidator('json', FixCardBody), async c => {
   const user = c.get('user');
   const { question, answer, topic, leechCount } = c.req.valid('json');
 

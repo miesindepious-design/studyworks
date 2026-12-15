@@ -32,7 +32,7 @@ import GradesCard from './GradesCard';
 import StudyPlanSummary from './StudyPlanSummary';
 import type { PlanItem } from '../utils/reviewPlan';
 import { useProgression } from '../game/ProgressionContext';
-import { TIER_LABEL, normalizeTier, type Tier } from '../config/plans';
+import { TIER_LABEL, normalizeTier, tierAtLeast, type Tier } from '../config/plans';
 
 interface DashboardProps {
   userName?: string;
@@ -242,6 +242,9 @@ export default function Dashboard({
   aiProvider, onGenerateInsights, weeklyInsights, insightsLoading, addToast,
   authenticated = false, onStartReview,
 }: DashboardProps) {
+  // Weekly insights are a Max feature; the rest of the card (the study chart)
+  // stays visible to everyone.
+  const isMax = tierAtLeast(tier, 'max');
   const { award: progressionAward } = useProgression();
   const greeting = (() => {
     const h = new Date().getHours();
@@ -1410,7 +1413,7 @@ export default function Dashboard({
             <div className="sw-panel">
               <div className="sw-panel-head">
                 <div className="sw-panel-title">Weekly Insights</div>
-                {aiReady && (
+                {aiReady && isMax && (
                   <button
                     type="button"
                     className="sw-btn ghost sm"
@@ -1467,7 +1470,13 @@ export default function Dashboard({
                       );
                     })}
                   </div>
-                  {weeklyInsights && (
+                  {!isMax && (
+                    <p className="text-xs text-muted" style={{ marginTop: 12 }}>
+                      Weekly insights are a Max feature.{' '}
+                      <button type="button" className="sw-btn ghost sm" onClick={() => setCurrentView('pricing')}>Upgrade</button>
+                    </p>
+                  )}
+                  {isMax && weeklyInsights && (
                     <p className="sw-tip-body" style={{ marginTop: 12 }}>{weeklyInsights.summary}</p>
                   )}
                 </>

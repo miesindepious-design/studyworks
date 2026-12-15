@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { tierAtLeast } from '../config/plans';
+import { limitsFor } from '../config/plans';
 import { createStudyRoom } from '../api/studyRoom';
 import { closeLobby, getLobby, joinLobby, leaveLobby, type LobbyParticipantInfo } from '../api/lobby';
 import type { RoomFileInfo } from '../api/roomFiles';
@@ -40,7 +40,9 @@ interface Participant {
   status: 'me' | 'connected' | 'muted' | 'deafened';
 }
 
-export default function StudyRoom({ userId, userName, tier, setCurrentView, addToast, signalingUrl, joinRoom, onRoomConsumed, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
+export default function StudyRoom({ userId, userName, tier, addToast, signalingUrl, joinRoom, onRoomConsumed, onStudyWithTutor, onQuizFiles, onDuelFiles }: Props) {
+  // Free can host a few rooms a day; the server enforces the same number.
+  const roomLimit = limitsFor(tier).studyRoomsPerDay;
   const [phase, setPhase]               = useState<StudyPhase>('idle');
   const [roomName, setRoomName]         = useState('');
   const [room, setRoom]                 = useState<{ id: string; name: string; url: string | null; provider: string; maxParticipants: number } | null>(null);
@@ -206,11 +208,6 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
 
   // ── Room actions ──────────────────────────────────────────────────────────
   const createRoom = useCallback(async () => {
-    if (!tierAtLeast(tier, 'max')) {
-      addToast('Study Rooms are a Max feature!', 'info');
-      setCurrentView('pricing');
-      return;
-    }
     setPhase('creating');
     try {
       const res = await createStudyRoom({ name: roomName || undefined, maxParticipants: 6 });
@@ -229,10 +226,14 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
         hadPeople ? 'info' : 'success',
       );
     } catch (e: any) {
-      setPhase('error');
-      addToast(e?.message || 'Could not create room', 'error');
+      // A Free student who has used today's rooms gets a 429 from the server
+      // with the plan's allowance in the message. That is not an error state:
+      // they can still join somebody else's room.
+      const quota = (e?.body as { code?: string } | undefined)?.code === 'study_room_quota';
+      setPhase(quota ? 'idle' : 'error');
+      addToast(e?.message || 'Could not create room', quota ? 'info' : 'error');
     }
-  }, [roomName, tier, addToast, setCurrentView, initParticipants]);
+  }, [roomName, addToast, initParticipants]);
 
   const joinIfReady = () => {
     if (!room?.url) {
@@ -598,9 +599,6 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
           <h2 className="sw-hero-title">Study Room</h2>
           <p className="sw-hero-sub">Create a private room to study with friends. Talk via voice chat, run a Pomodoro timer together, and take shared notes.</p>
         </div>
-        {!tierAtLeast(tier, 'max') && (
-          <span className="sw-chip accent">Max</span>
-        )}
       </div>
 
       <div className="card" style={{ padding: '1.25rem' }}>
@@ -627,9 +625,9 @@ export default function StudyRoom({ userId, userName, tier, setCurrentView, addT
           {phase === 'creating' ? 'Creating…' : 'Create room'}
         </button>
 
-        {!tierAtLeast(tier, 'max') && (
+        {roomLimit !== null && (
           <p className="text-xs text-muted" style={{ marginTop: '0.75rem' }}>
-            Upgrade to Max to create study rooms with friends.
+            Your plan includes {roomLimit} new study rooms a day. Joining a friend's room is always free.
           </p>
         )}
         {phase === 'error' && (

@@ -57,9 +57,20 @@ describe('POST /api/ai/fix-card', () => {
     prismaMock.aISettings.findUnique.mockResolvedValue(OWN_KEY_SETTINGS as any);
   });
 
+  it('is a Max feature — Pro is refused', async () => {
+    const { request, login } = await buildTestApp();
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'PRO' });
+    const res = await request('/api/ai/fix-card', {
+      method: 'POST',
+      body: JSON.stringify(LEECH_REQUEST),
+    });
+    expect(res.status).toBe(403);
+    expect((await res.json()).requiredTier).toBe('MAX');
+  });
+
   it('returns the proposed rewrite', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
 
     const fetchMock = vi.fn().mockResolvedValue(geminiReply(FIX_JSON));
     const restore = withFetch(fetchMock);
@@ -80,7 +91,7 @@ describe('POST /api/ai/fix-card', () => {
 
   it('unwraps a reply fenced in a code block', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
 
     const fenced = '```json\n' + FIX_JSON + '\n```';
     const fetchMock = vi.fn().mockResolvedValue(geminiReply(fenced));
@@ -100,7 +111,7 @@ describe('POST /api/ai/fix-card', () => {
 
   it('rejects a reply that is not a usable card', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
 
     const fetchMock = vi.fn().mockResolvedValue(geminiReply('Sorry, I cannot help with that.'));
     const restore = withFetch(fetchMock);
@@ -119,7 +130,7 @@ describe('POST /api/ai/fix-card', () => {
 
   it('rejects a rewrite that lost the answer entirely', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
 
     const fetchMock = vi.fn().mockResolvedValue(geminiReply(JSON.stringify({ question: 'A fine question' })));
     const restore = withFetch(fetchMock);
@@ -136,7 +147,7 @@ describe('POST /api/ai/fix-card', () => {
 
   it('sends the wording, subject and leech count to the provider', async () => {
     const { request, login } = await buildTestApp();
-    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'FREE' });
+    login({ id: 'u1', email: 'a@b.com', name: 'A', tier: 'MAX' });
 
     const fetchMock = vi.fn().mockResolvedValue(geminiReply(FIX_JSON));
     const restore = withFetch(fetchMock);

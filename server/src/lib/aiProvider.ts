@@ -14,6 +14,7 @@ import { prisma } from './prisma.js';
 import { decryptApiKey } from './encryption.js';
 import { buildGenerationConfig, DEFAULT_GEMINI_MODEL, type ThinkingLevel } from './gemini.js';
 import { getServerKeyPool, type FailureKind } from './aiKeyPool.js';
+import { computeEffectiveTier } from './tier.js';
 
 export const SYSTEM_BASE = `You are Mia, the study assistant inside StudyWorks, a learning app.
 Be concise, accurate, and focused. Never add disclaimers or meta-commentary.
@@ -100,15 +101,22 @@ export function getServerAIFallback() {
 // ── Helper: load and decrypt user AI config ───────────────────────────────────
 export async function loadAIConfig(userId: string) {
   const settings = await prisma.aISettings.findUnique({ where: { userId } });
+  // Custom prompts are a Max feature. Anyone else's stored prompts are
+  // ignored here so a downgraded account cannot keep using them.
+  const tierRow = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { tier: true, trialEndsAt: true },
+  });
+  const isMax = tierRow ? computeEffectiveTier({ tier: tierRow.tier as any, trialEndsAt: tierRow.trialEndsAt }) === 'MAX' : false;
   if (settings && settings.enabled && settings.encryptedApiKey) {
     const apiKey = decryptApiKey(settings.encryptedApiKey);
     return {
       ...settings,
       apiKey,
       serverManaged: false as const,
-      customSummaryPrompt:   settings.customSummaryPrompt   ?? null,
-      customFlashcardPrompt: settings.customFlashcardPrompt ?? null,
-      customQAPrompt:        settings.customQAPrompt        ?? null,
+      customSummaryPrompt:   isMax ? (settings.customSummaryPrompt   ?? null) : null,
+      customFlashcardPrompt: isMax ? (settings.customFlashcardPrompt ?? null) : null,
+      customQAPrompt:        isMax ? (settings.customQAPrompt        ?? null) : null,
     };
   }
 
@@ -121,9 +129,9 @@ export async function loadAIConfig(userId: string) {
   // exist so the prompts stay consistent across key sources.
   return {
     ...fallback,
-    customSummaryPrompt:   settings?.customSummaryPrompt   ?? null,
-    customFlashcardPrompt: settings?.customFlashcardPrompt ?? null,
-    customQAPrompt:        settings?.customQAPrompt        ?? null,
+    customSummaryPrompt:   isMax ? (settings?.customSummaryPrompt   ?? null) : null,
+    customFlashcardPrompt: isMax ? (settings?.customFlashcardPrompt ?? null) : null,
+    customQAPrompt:        isMax ? (settings?.customQAPrompt        ?? null) : null,
   };
 }
 

@@ -37,6 +37,8 @@ export interface PlanLimits {
   ttsCharsPerDay: number;
   /** Server-side transcriptions per day. */
   transcribePerDay: number;
+  /** New Study Rooms a student can open per day. `null` = unlimited. */
+  studyRoomsPerDay: number | null;
 }
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
@@ -49,6 +51,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     aiPerMinute: 10,
     ttsCharsPerDay: 5_000,
     transcribePerDay: 10,
+    studyRoomsPerDay: 3,
   },
   PRO: {
     items: null,
@@ -59,6 +62,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     aiPerMinute: 60,
     ttsCharsPerDay: 60_000,
     transcribePerDay: 200,
+    studyRoomsPerDay: 20,
   },
   MAX: {
     items: null,
@@ -69,6 +73,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     aiPerMinute: 120,
     ttsCharsPerDay: 200_000,
     transcribePerDay: 600,
+    studyRoomsPerDay: null,
   },
 };
 

@@ -17,7 +17,6 @@ import { z } from 'zod';
 import { zValidator } from '@hono/zod-validator';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../lib/session.js';
-import { requireMax } from '../lib/tier.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import {
   isLobbyExpired, normalizeLobbyCode, createLobbyForSession,
@@ -386,8 +385,8 @@ lobbyRouter.post('/:code/reopen', async c => {
 // The quiz and study-room routes mint their own lobby automatically; this
 // endpoint exists so a client can spin up a lobby for a session that was
 // created elsewhere.
-// Hosting a lobby (study group or quiz) is a Max feature. Joining one is not.
-lobbyRouter.post('/', requireMax, zValidator('json', z.object({
+// Hosting a lobby (study group or quiz) is open to every plan.
+lobbyRouter.post('/', zValidator('json', z.object({
   kind: z.enum(['quiz', 'study']),
   title: z.string().min(1).max(80).optional(),
   targetCode: z.string().max(64).optional(),

@@ -76,6 +76,7 @@ export default function FlashcardsView({
   pendingItem, onPendingItemHandled,
 }: FlashcardsViewProps) {
   const isPro = tierAtLeast(tier, 'pro');
+  const isMax = tierAtLeast(tier, 'max');
   const itemLimit = limitsFor(tier).items;
   const atItemLimit = itemLimit !== null && totalItems >= itemLimit;
   const nearItemLimit = itemLimit !== null && totalItems >= itemLimit - 10;
@@ -574,6 +575,7 @@ export default function FlashcardsView({
   const fixingCard = fixCardId ? flashcards.find(c => c.id === fixCardId) ?? null : null;
 
   const openFix = async (c: Flashcard) => {
+    if (!isMax) { addToast('The AI leech fixer is a Max feature!', 'info'); setCurrentView('pricing'); return; }
     setFixCardId(c.id);
     setFixError(null);
     setFixProposal(null);

@@ -86,6 +86,7 @@ export default function NotesView({
 }: NotesViewProps) {
   const { award } = useProgression();
   const isPro = tierAtLeast(tier, 'pro');
+  const isMax = tierAtLeast(tier, 'max');
   const limits = limitsFor(tier);
   const itemLimit = limits.items;
   const atItemLimit = itemLimit !== null && totalItems >= itemLimit;
@@ -629,6 +630,7 @@ export default function NotesView({
 
   const handleQa = async () => {
     if (!qaQuery.trim()) return;
+    if (!isMax) { addToast('Smart Q&A is a Max feature!', 'info'); setCurrentView('pricing'); return; }
     if (!aiUnlocked && qaQueriesThisMonth >= 100) {
       addToast('100 Q&A query limit reached. Upgrade to Pro.', 'info');
       setCurrentView('pricing'); return;
@@ -656,7 +658,7 @@ export default function NotesView({
 
   const runSemanticSearch = async () => {
     if (!search.trim() || !ai.isReady) return;
-    if (!isPro) { addToast('Semantic search is a Pro feature!', 'info'); setCurrentView('pricing'); return; }
+    if (!isMax) { addToast('Semantic search is a Max feature!', 'info'); setCurrentView('pricing'); return; }
     setIsSemanticSearching(true);
     try {
       const results = await ai.semanticSearch(search, notes);
@@ -712,7 +714,7 @@ export default function NotesView({
 
   // Related: scored by wikilinks + tag Jaccard + same folder.
   // Top 3, excluding the current note.
-  const relatedNotes = (note: Note) => !isPro ? [] : findRelated(note, notes, 3);
+  const relatedNotes = (note: Note) => !isMax ? [] : findRelated(note, notes, 3);
   // Backlinks: notes that explicitly link to this one via [[Title]] syntax.
   const backlinks = (note: Note) => findBacklinks(note, notes);
   const formatBytes = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b/1024).toFixed(1)} KB` : `${(b/1048576).toFixed(1)} MB`;
@@ -756,7 +758,7 @@ export default function NotesView({
           {isPro && savedSearches.length > 0 && (
             <button className="btn btn-secondary" onClick={() => setShowSavedSearches(o => !o)}><IconBookmark size={15} /> Saved Searches</button>
           )}
-          {isPro && (
+          {isMax && (
             <button className="btn btn-secondary" onClick={() => setShowQa(o => !o)}>{showQa ? 'Hide Q&A' : 'Ask Mia'}</button>
           )}
           {isPro && filteredNotes.length > 0 && (
@@ -991,7 +993,7 @@ export default function NotesView({
         </div>
       )}
 
-      {showQa && isPro && (
+      {showQa && isMax && (
         <div className="card animate-in" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">
             <span className="card-title"><IconBot size={15} />Smart Q&amp;A</span>
@@ -1236,7 +1238,7 @@ export default function NotesView({
         {tagFilter && (
           <button className="btn btn-ghost btn-sm" onClick={() => setTagFilter('')} title="Clear tag filter">Tag</button>
         )}
-        {isPro && ai.isReady && search.trim() && (
+        {isMax && ai.isReady && search.trim() && (
           <button
             className="btn btn-secondary btn-sm"
             onClick={runSemanticSearch}
@@ -1581,7 +1583,7 @@ export default function NotesView({
               )}
 
               {/* Related notes — wikilinks + tag Jaccard + same folder */}
-              {!bulkMode && isPro && relatedNotes(note).length > 0 && (
+              {!bulkMode && isMax && relatedNotes(note).length > 0 && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}><IconLink size={15} />Related</p>
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>{relatedNotes(note).map(rn => <span key={rn.id} className="tag primary" style={{ cursor: 'pointer' }} onClick={() => startEdit(rn)} title={`Open: ${rn.title}`}>{rn.title}</span>)}</div>
@@ -1589,7 +1591,7 @@ export default function NotesView({
               )}
 
               {/* Backlinks — notes that explicitly link TO this one */}
-              {!bulkMode && isPro && backlinks(note).length > 0 && (
+              {!bulkMode && isMax && backlinks(note).length > 0 && (
                 <div style={{ marginTop: '0.5rem' }}>
                   <p className="text-xs text-muted" style={{ fontWeight: 700, marginBottom: '0.375rem' }}>↩️ Backlinks:</p>
                   <div style={{ display: 'flex', gap: '0.375rem', flexWrap: 'wrap' }}>{backlinks(note).map(bn => <span key={bn.id} className="tag" style={{ cursor: 'pointer', background: 'var(--accent-soft)', color: 'var(--accent)', fontWeight: 600 }} onClick={() => startEdit(bn)} title={`From: ${bn.title}`}>{bn.title}</span>)}</div>
