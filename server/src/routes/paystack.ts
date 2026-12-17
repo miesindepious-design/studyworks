@@ -48,21 +48,21 @@ export function priceFor(plan: 'monthly' | 'yearly', student: boolean, tier: Pla
     if (student) {
       if (plan === 'monthly') {
         return Number(
-          env.PAYSTACK_STUDENT_MAX_MONTHLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT ?? 4500,
+          env.PAYSTACK_STUDENT_MAX_MONTHLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_MONTHLY_AMOUNT ?? 2500,
         );
       }
       return Number(
-        env.PAYSTACK_STUDENT_MAX_YEARLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_YEARLY_AMOUNT ?? 45000,
+        env.PAYSTACK_STUDENT_MAX_YEARLY_AMOUNT ?? env.PAYSTACK_MAX_STUDENT_YEARLY_AMOUNT ?? 25000,
       );
     }
-    if (plan === 'monthly') return Number(env.PAYSTACK_MAX_MONTHLY_AMOUNT ?? 6000);
-    return Number(env.PAYSTACK_MAX_YEARLY_AMOUNT ?? 60000);
+    if (plan === 'monthly') return Number(env.PAYSTACK_MAX_MONTHLY_AMOUNT ?? 4000);
+    return Number(env.PAYSTACK_MAX_YEARLY_AMOUNT ?? 40000);
   }
   if (student) {
-    if (plan === 'monthly') return Number(env.PAYSTACK_STUDENT_MONTHLY_AMOUNT ?? 2000);
-    return Number(env.PAYSTACK_STUDENT_YEARLY_AMOUNT ?? 20000);
+    if (plan === 'monthly') return Number(env.PAYSTACK_STUDENT_MONTHLY_AMOUNT ?? 1500);
+    return Number(env.PAYSTACK_STUDENT_YEARLY_AMOUNT ?? 15000);
   }
-  if (plan === 'monthly') return Number(env.PAYSTACK_PRO_MONTHLY_AMOUNT ?? 3000);
+  if (plan === 'monthly') return Number(env.PAYSTACK_PRO_MONTHLY_AMOUNT ?? 2500);
   return Number(env.PAYSTACK_PRO_YEARLY_AMOUNT ?? 25000);
 }
 

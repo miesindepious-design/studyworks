@@ -44,8 +44,10 @@ describe('naira prices', () => {
   it('defaults to naira amounts', () => {
     delete process.env.PAYSTACK_PRO_MONTHLY_AMOUNT;
     delete process.env.PAYSTACK_PRO_YEARLY_AMOUNT;
-    expect(priceFor('monthly', false)).toBe(3000);
+    expect(priceFor('monthly', false)).toBe(2500);
     expect(priceFor('yearly', false)).toBe(25000);
+    expect(priceFor('monthly', true)).toBe(1500);
+    expect(priceFor('yearly', true)).toBe(15000);
   });
 
   it('charges students less', () => {
@@ -62,10 +64,10 @@ describe('naira prices', () => {
 
   it('prices Max above Pro, with a student price', () => {
     for (const k of ENV_KEYS) delete process.env[k];
-    expect(priceFor('monthly', true, 'max')).toBe(4500);
-    expect(priceFor('yearly', true, 'max')).toBe(45000);
-    expect(priceFor('monthly', false, 'max')).toBe(6000);
-    expect(priceFor('yearly', false, 'max')).toBe(60000);
+    expect(priceFor('monthly', true, 'max')).toBe(2500);
+    expect(priceFor('yearly', true, 'max')).toBe(25000);
+    expect(priceFor('monthly', false, 'max')).toBe(4000);
+    expect(priceFor('yearly', false, 'max')).toBe(40000);
     expect(priceFor('monthly', true, 'max')).toBeGreaterThan(priceFor('monthly', true, 'pro'));
     expect(priceFor('monthly', false, 'max')).toBeGreaterThan(priceFor('monthly', false, 'pro'));
   });

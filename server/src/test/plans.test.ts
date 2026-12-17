@@ -49,10 +49,10 @@ describe('the price list', () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.currency).toBe('NGN');
-    expect(body.monthly).toBe(3000);
-    expect(body.studentMonthly).toBe(2000);
-    expect(body.maxMonthly).toBe(6000);
-    expect(body.maxStudentMonthly).toBe(4500);
+    expect(body.monthly).toBe(2500);
+    expect(body.studentMonthly).toBe(1500);
+    expect(body.maxMonthly).toBe(4000);
+    expect(body.maxStudentMonthly).toBe(2500);
     expect(body.maxYearly).toBeGreaterThan(body.yearly);
     expect(body.maxStudentYearly).toBeGreaterThan(body.studentYearly);
   });
