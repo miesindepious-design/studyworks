@@ -8,14 +8,14 @@ import PricingView from './PricingView';
 vi.mock('../api/billing', () => ({
   getPrices: vi.fn().mockResolvedValue({
     configured: true,
-    monthly: 500000,
-    yearly: 2900000,
-    studentMonthly: 200000,
-    studentYearly: 1000000,
-    maxMonthly: 600000,
-    maxYearly: 6000000,
-    maxStudentMonthly: 450000,
-    maxStudentYearly: 4500000,
+    monthly: 250000,
+    yearly: 2000000,
+    studentMonthly: 150000,
+    studentYearly: 1500000,
+    maxMonthly: 400000,
+    maxYearly: 4000000,
+    maxStudentMonthly: 250000,
+    maxStudentYearly: 2500000,
   }),
   createPaystackCheckout: vi.fn(),
   verifyPaystackPayment: vi.fn(),
@@ -36,13 +36,13 @@ describe('the yearly discount', () => {
       }));
     });
     await act(async () => { await Promise.resolve(); });
-    // Student: ₦2,000/mo or ₦10,000/yr → 58% saved. Regular: ₦5,000/mo
-    // or ₦29,000/yr → 52% saved. The hardcoded 52% cannot describe both.
-    expect(container.textContent).toContain('Yearly −58%');
+    // Student: ₦1,500/mo or ₦15,000/yr → 17% saved. Regular: ₦2,500/mo
+    // or ₦20,000/yr → 33% saved. The discount is computed per audience.
+    expect(container.textContent).toContain('Yearly −17%');
     const regular = container.querySelector('button[aria-label="Regular pricing"]') as HTMLButtonElement;
     await act(async () => { regular.click(); });
-    expect(container.textContent).toContain('Yearly −52%');
-    expect(container.textContent).not.toContain('Yearly −58%');
+    expect(container.textContent).toContain('Yearly −33%');
+    expect(container.textContent).not.toContain('Yearly −17%');
     await act(async () => root.unmount());
   });
 });
@@ -105,9 +105,9 @@ describe('the Free / Pro / Max plans', () => {
     expect(text).toContain('Free');
     expect(text).toContain('Pro');
     expect(text).toContain('Max');
-    // Student monthly: Pro ₦2,000, Max ₦4,500.
-    expect(text).toContain('₦2,000');
-    expect(text).toContain('₦4,500');
+    // Student monthly: Pro ₦1,500, Max ₦2,500.
+    expect(text).toContain('₦1,500');
+    expect(text).toContain('₦2,500');
     // The roadmap and the coming-soon list are gone.
     expect(text.toLowerCase()).not.toContain('coming soon');
     expect(text.toLowerCase()).not.toContain('roadmap');

@@ -1,14 +1,19 @@
 /**
  * UpdateNotifier — checks for a new version on startup (desktop app only)
- * and shows a dismissible banner when one is found.
+ * and offers it in a small corner card.
  *
  * The Tauri `invoke('check_for_updates')` call is only available inside the
  * desktop build — in the browser `window.__TAURI__` is undefined so the
  * component returns null silently.
+ *
+ * The card docks to the bottom-right corner so it never covers the work in
+ * the middle of the screen. "Later" remembers the version, so the same
+ * release does not ask again on every launch; the next release will.
  */
 import { useEffect, useState } from 'react';
 
 import { IconCheck, IconClose, IconDownload, IconRocket } from '../components/icons';
+
 type State =
   | { phase: 'idle' }
   | { phase: 'checking' }
@@ -17,6 +22,16 @@ type State =
   | { phase: 'installing' }
   | { phase: 'done' }
   | { phase: 'error'; message: string };
+
+const DISMISS_KEY = 'studyworks:updateDismissedVersion';
+
+function readDismissedVersion(): string | null {
+  try { return localStorage.getItem(DISMISS_KEY); } catch { return null; }
+}
+
+function rememberDismissedVersion(version: string) {
+  try { localStorage.setItem(DISMISS_KEY, version); } catch { /* private mode */ }
+}
 
 export default function UpdateNotifier() {
   const [state, setState] = useState<State>({ phase: 'idle' });
@@ -35,7 +50,13 @@ export default function UpdateNotifier() {
         const result = JSON.parse(raw) as { status: string; version?: string; notes?: string };
 
         if (result.status === 'available') {
-          setState({ phase: 'available', version: result.version ?? '', notes: result.notes ?? '' });
+          const version = result.version ?? '';
+          // Already said "Later" to this exact version — stay out of the way.
+          if (version && readDismissedVersion() === version) {
+            setState({ phase: 'up_to_date' });
+            return;
+          }
+          setState({ phase: 'available', version, notes: result.notes ?? '' });
         } else {
           setState({ phase: 'up_to_date' });
         }
@@ -50,38 +71,81 @@ export default function UpdateNotifier() {
     return () => clearTimeout(t);
   }, []);
 
+  const dismiss = (version?: string) => {
+    if (version) rememberDismissedVersion(version);
+    setDismissed(true);
+  };
+
   if (dismissed) return null;
   if (state.phase !== 'available' && state.phase !== 'installing' && state.phase !== 'done') return null;
 
   if (state.phase === 'done') {
     return (
-      <div style={bannerStyle('#22c55e')}>
-        <span><IconCheck size={15} />Update installed — restart StudyWorks to use the new version.</span>
-        <button style={closeStyle} onClick={() => setDismissed(true)} aria-label="Dismiss update notification" title="Dismiss update notification"><IconClose size={16} /></button>
-      </div>
+      <aside className="update-card is-done" role="status" aria-live="polite">
+        <div className="update-card-head">
+          <span className="update-card-icon" aria-hidden="true"><IconCheck size={16} /></span>
+          <div className="update-card-titles">
+            <span className="update-card-eyebrow">Up to date</span>
+            <span className="update-card-title">Update installed</span>
+          </div>
+          <button
+            type="button"
+            className="update-card-close"
+            onClick={() => dismiss()}
+            aria-label="Dismiss update notification"
+            title="Dismiss"
+          ><IconClose size={14} /></button>
+        </div>
+        <p className="update-card-notes">Restart StudyWorks to use the new version.</p>
+      </aside>
     );
   }
 
   if (state.phase === 'installing') {
     return (
-      <div style={bannerStyle('var(--accent)')}>
-        <span><IconDownload size={15} />Installing update…</span>
-      </div>
+      <aside className="update-card is-installing" role="status" aria-live="polite">
+        <div className="update-card-head">
+          <span className="update-card-icon" aria-hidden="true"><IconDownload size={16} /></span>
+          <div className="update-card-titles">
+            <span className="update-card-eyebrow">Updating</span>
+            <span className="update-card-title">Installing update…</span>
+          </div>
+        </div>
+        <div className="update-progress" role="progressbar" aria-label="Installing update"><span /></div>
+        <p className="update-card-notes">This only takes a moment — keep working, we will tell you when to restart.</p>
+      </aside>
     );
   }
 
   // phase === 'available'
   const { version, notes } = state as { phase: 'available'; version: string; notes: string };
   return (
-    <div style={bannerStyle('var(--accent)')}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-        <span style={{ fontWeight: 600 }}><IconRocket size={15} />StudyWorks {version} is available</span>
-        {notes && <span style={{ fontSize: '0.78rem', opacity: 0.85 }}>{notes}</span>}
-        {installError && <span style={{ fontSize: '0.78rem', fontWeight: 600 }}>{installError}</span>}
-      </div>
-      <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
+    <aside className="update-card" role="status" aria-live="polite">
+      <div className="update-card-head">
+        <span className="update-card-icon" aria-hidden="true"><IconRocket size={16} /></span>
+        <div className="update-card-titles">
+          <span className="update-card-eyebrow">Software update</span>
+          <span className="update-card-title">StudyWorks {version} is available</span>
+        </div>
         <button
-          style={{ ...closeStyle, background: 'white', color: 'var(--accent)', padding: '0.25rem 0.75rem', borderRadius: 6, fontWeight: 600, border: 'none', cursor: 'pointer' }}
+          type="button"
+          className="update-card-close"
+          onClick={() => dismiss(version)}
+          aria-label="Dismiss update notification"
+          title="Later"
+        ><IconClose size={14} /></button>
+      </div>
+
+      {notes && <p className="update-card-notes" title={notes}>{notes}</p>}
+      {installError && <p className="update-card-error" role="alert">{installError}</p>}
+
+      <div className="update-card-actions">
+        <button type="button" className="update-card-later" onClick={() => dismiss(version)}>
+          Later
+        </button>
+        <button
+          type="button"
+          className="update-card-install"
           onClick={async () => {
             setInstallError(null);
             setState({ phase: 'installing' });
@@ -99,43 +163,9 @@ export default function UpdateNotifier() {
             }
           }}
         >
-          Install now
+          <IconDownload size={14} /> Install now
         </button>
-        <button style={closeStyle} onClick={() => setDismissed(true)} aria-label="Dismiss update notification" title="Dismiss update notification"><IconClose size={16} /></button>
       </div>
-    </div>
+    </aside>
   );
 }
-
-function bannerStyle(bg: string): React.CSSProperties {
-  return {
-    position:       'fixed',
-    bottom:         '1rem',
-    right:          '1rem',
-    left:           '1rem',
-    maxWidth:       '480px',
-    margin:         '0 auto',
-    background:     bg,
-    color:          'white',
-    padding:        '0.75rem 1rem',
-    borderRadius:   '0.5rem',
-    boxShadow:      '0 4px 16px rgba(0,0,0,0.25)',
-    display:        'flex',
-    alignItems:     'center',
-    justifyContent: 'space-between',
-    gap:            '1rem',
-    zIndex:         9999,
-    fontSize:       '0.88rem',
-    lineHeight:     1.4,
-  };
-}
-
-const closeStyle: React.CSSProperties = {
-  background: 'none',
-  border:     'none',
-  color:      'white',
-  cursor:     'pointer',
-  fontSize:   '1rem',
-  padding:    '0.1rem 0.3rem',
-  flexShrink: 0,
-};

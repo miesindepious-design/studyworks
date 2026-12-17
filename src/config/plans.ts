@@ -106,8 +106,8 @@ export function hasItemCap(tier: string | null | undefined): boolean {
 export const DEFAULT_PRICES: Record<PaidTier, {
   studentMonthly: number; studentYearly: number; monthly: number; yearly: number;
 }> = {
-  pro: { studentMonthly: 2_000, studentYearly: 20_000, monthly: 3_000, yearly: 25_000 },
-  max: { studentMonthly: 4_500, studentYearly: 45_000, monthly: 6_000, yearly: 60_000 },
+  pro: { studentMonthly: 1_500, studentYearly: 15_000, monthly: 2_500, yearly: 25_000 },
+  max: { studentMonthly: 2_500, studentYearly: 25_000, monthly: 4_000, yearly: 40_000 },
 };
 
 /**
