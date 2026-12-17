@@ -21,7 +21,7 @@ import { findInactiveRoomIds, quizRoomIsActive } from '../lib/roomActivity.js';
 import { SYSTEM_BASE, loadAIConfig, callProvider } from '../lib/aiProvider.js';
 import { generateQuestionsFromDocuments, loadLobbyDocuments, parseQuestions } from '../lib/questionGen.js';
 import { copyLobbyFiles } from '../lib/roomFiles.js';
-import { studentProfileBits, studentPromptContext, studentAudience } from '../lib/studentProfile.js';
+import { studentProfileBits, studentAudience, studentContextFor } from '../lib/studentProfile.js';
 import { eloRound } from '../lib/progressionRules.js';
 
 export const gameRouter = new Hono();
@@ -95,7 +95,7 @@ gameRouter.post('/rooms', requireAuth, zValidator('json', z.object({
       const cfg = await loadAIConfig(user.id);
       const profileBits = studentProfileBits(user);
       const audience = profileBits.length > 0 ? studentAudience(profileBits) : 'a general student';
-      const studentCtx = studentPromptContext(profileBits);
+      const studentCtx = studentContextFor(user);
       // As many questions as one generation can reasonably produce.
       const questionCount = 20;
       const raw = await callProvider({

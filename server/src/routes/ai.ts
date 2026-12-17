@@ -27,8 +27,9 @@ import {
   type KeyPoint,
 } from '../lib/keyPoints.js';
 import {
-  studentProfileBits, studentPromptContext, studentSpeakingContext,
-  studentAudience, levelAudience,
+  studentProfileBits, studentSpeakingContext,
+  studentAudience, levelAudience, studentContextFor, studyHabitsContext,
+  isStudentProfileComplete,
 } from '../lib/studentProfile.js';
 import { APP_CONTEXT } from '../lib/featureMap.js';
 import {
@@ -444,7 +445,7 @@ aiRouter.post('/flashcards', requireAI, zValidator('json', z.object({
   const prompt = basePrompt.replace('{{count}}', String(count));
 
   // Education-level awareness — cards match the student's exact class/year.
-  const studentCtx = studentPromptContext(studentProfileBits(user));
+  const studentCtx = studentContextFor(user);
 
   try {
     const raw = await callProvider({
@@ -942,7 +943,7 @@ aiRouter.post('/tutor', requireAI, zValidator('json', TutorRequestBody), async c
   const audience = profileBits.length > 0
     ? studentAudience(profileBits)
     : levelAudience(effectiveLevel);
-  const studentContext = studentPromptContext(profileBits);
+  const studentContext = studentContextFor(user);
 
   const modeInstructions: Record<TutorMode, string> = {
     chat: `You are in a conversation with the student, not writing a document. Talk with them.
@@ -1202,7 +1203,7 @@ aiRouter.post('/ambient', requireAI, zValidator('json', AmbientBody), async c =>
   // The room copilot answers the same student the tutor teaches, so it is
   // held to the same level: a "Computer Science student in Year 2" is told
   // things in the vocabulary and at the depth their course uses.
-  const studentCtx = studentSpeakingContext(profileBits);
+  const studentCtx = studentSpeakingContext(profileBits) + studyHabitsContext(user);
 
   // The material matters more here than anywhere else: "what does this mean"
   // is unanswerable without knowing what "this" is.
@@ -1367,7 +1368,7 @@ Rules:
 - Never invent content that is not in the material. If the material is incomplete, say so in the overview.
 - Never use LaTeX, "$", or symbol soup.
 
-Student level: ${audience}.`;
+Student level: ${audience}.${studyHabitsContext(user)}`;
 
   try {
     const raw = await callProvider({
@@ -1448,17 +1449,63 @@ function parseDocumentAnalysis(raw: string): {
 }
 
 const ProfileBody = z.object({
-  educationLevel: z.string().optional().nullable(),
+  educationLevel: z.string().trim().max(40).optional().nullable(),
   schoolStage:    z.enum(['primary', 'secondary', 'university']).optional().nullable(),
-  schoolClass:    z.string().max(60).optional().nullable(),
-  universityYear: z.string().max(60).optional().nullable(),
-  department:     z.string().max(80).optional().nullable(),
+  schoolClass:    z.string().trim().max(60).optional().nullable(),
+  universityYear: z.string().trim().max(60).optional().nullable(),
+  department:     z.string().trim().max(80).optional().nullable(),
+  // Onboarding answers — learning details only, never contact or identity data.
+  subjects: z.array(z.string().trim().max(40)).max(12).optional(),
+  studyGoal: z.enum(['exams', 'understand', 'catch-up', 'get-ahead', 'assignments']).optional().nullable(),
+  dailyStudyMinutes: z.number().int().min(5).max(600).optional().nullable(),
+  preferredStudyMethods: z.array(z.enum(['flashcards', 'practice', 'notes', 'tutor', 'quizzes'])).max(5).optional(),
+  targetExamDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD').optional().nullable(),
+  onboarding: z.boolean().optional(),
 });
 
+/** Trim, drop blanks and remove duplicates while keeping the first spelling. */
+function cleanProfileList(values: string[], max: number): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of values) {
+    const v = raw.trim().replace(/\s+/g, ' ');
+    if (!v) continue;
+    const key = v.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function missingProfileFields(p: {
+  schoolStage?: string | null;
+  schoolClass?: string | null;
+  universityYear?: string | null;
+  department?: string | null;
+  subjects?: string[] | null;
+  studyGoal?: string | null;
+  dailyStudyMinutes?: number | null;
+  preferredStudyMethods?: string[] | null;
+}): string[] {
+  const missing: string[] = [];
+  if (!p.schoolStage) missing.push('schoolStage');
+  if ((p.schoolStage === 'primary' || p.schoolStage === 'secondary') && !p.schoolClass) missing.push('schoolClass');
+  if (p.schoolStage === 'university') {
+    if (!p.universityYear) missing.push('universityYear');
+    if (!p.department) missing.push('department');
+  }
+  if (!p.subjects || p.subjects.length === 0) missing.push('subjects');
+  if (!p.studyGoal) missing.push('studyGoal');
+  if (typeof p.dailyStudyMinutes !== 'number' || p.dailyStudyMinutes < 5) missing.push('dailyStudyMinutes');
+  if (!p.preferredStudyMethods || p.preferredStudyMethods.length === 0) missing.push('preferredStudyMethods');
+  return missing;
+}
+
 // ── GET /api/ai/profile ──────────────────────────────────────────────────────
-// The Settings page needs the saved student credentials to render the
-// profile card. The session middleware already carries every field, so this
-// is a straight read — no extra database round-trip.
+// The onboarding gate and Settings both read this. The session middleware
+// already carries every field, so this is a straight read.
 aiRouter.get('/profile', async c => {
   const user = c.get('user');
   return c.json({
@@ -1470,7 +1517,14 @@ aiRouter.get('/profile', async c => {
       schoolClass:    user.schoolClass    ?? null,
       universityYear: user.universityYear ?? null,
       department:     user.department     ?? null,
+      subjects:               user.subjects ?? [],
+      studyGoal:              user.studyGoal ?? null,
+      dailyStudyMinutes:      user.dailyStudyMinutes ?? null,
+      preferredStudyMethods:  user.preferredStudyMethods ?? [],
+      targetExamDate:         user.targetExamDate ?? null,
+      onboardingCompletedAt:  user.onboardingCompletedAt ?? null,
     },
+    needsOnboarding: !isStudentProfileComplete(user),
   });
 });
 
@@ -1479,12 +1533,7 @@ aiRouter.put('/profile', zValidator('json', ProfileBody), async c => {
   const body = c.req.valid('json');
 
   // Keep the generic educationLevel in sync so the tutor dropdown stays
-  // consistent with the structured profile captured at signup.
-  //
-  // An explicitly supplied educationLevel always wins — the Settings page
-  // lets a student say "Graduate" or "PhD", which the stage alone can't
-  // express. When no level is sent (the signup flow), it is derived from
-  // the stage as before.
+  // consistent with the structured profile captured at onboarding.
   const derivedFromStage =
     body.schoolStage === 'primary'   ? 'high-school' :
     body.schoolStage === 'secondary' ? 'high-school' :
@@ -1495,20 +1544,71 @@ aiRouter.put('/profile', zValidator('json', ProfileBody), async c => {
       ? body.educationLevel
       : null;
 
-  const derivedLevel = explicitLevel ?? derivedFromStage;
+  const nextStage = body.schoolStage !== undefined ? body.schoolStage : (user.schoolStage ?? null);
+  let nextClass = body.schoolClass !== undefined ? body.schoolClass : (user.schoolClass ?? null);
+  let nextYear  = body.universityYear !== undefined ? body.universityYear : (user.universityYear ?? null);
+  let nextDept  = body.department !== undefined ? body.department : (user.department ?? null);
+  if (body.schoolStage !== undefined) {
+    // Answers that belong to another stage are cleared, not carried over.
+    if (nextStage !== 'university') { nextYear = null; nextDept = null; }
+    if (nextStage !== 'primary' && nextStage !== 'secondary') { nextClass = null; }
+  }
+
+  const nextSubjects = body.subjects !== undefined ? cleanProfileList(body.subjects, 8) : (user.subjects ?? []);
+  const nextMethods = body.preferredStudyMethods !== undefined
+    ? cleanProfileList(body.preferredStudyMethods, 5)
+    : (user.preferredStudyMethods ?? []);
+  const nextGoal = body.studyGoal !== undefined ? body.studyGoal : (user.studyGoal ?? null);
+  const nextMinutes = body.dailyStudyMinutes !== undefined ? body.dailyStudyMinutes : (user.dailyStudyMinutes ?? null);
+  const nextExamDate = body.targetExamDate !== undefined ? body.targetExamDate : (user.targetExamDate ?? null);
+
+  const merged = {
+    schoolStage: nextStage,
+    schoolClass: nextClass,
+    universityYear: nextYear,
+    department: nextDept,
+    subjects: nextSubjects,
+    studyGoal: nextGoal,
+    dailyStudyMinutes: nextMinutes,
+    preferredStudyMethods: nextMethods,
+    targetExamDate: nextExamDate,
+  };
+
+  if (body.onboarding && !isStudentProfileComplete(merged)) {
+    return c.json({
+      error: 'Please answer every required question so StudyWorks can personalise your study.',
+      code: 'profile_incomplete',
+      missing: missingProfileFields(merged),
+    }, 400);
+  }
+
+  const data: Record<string, unknown> = {};
+  // Only touch educationLevel when a level or stage was actually supplied —
+  // an onboarding update that sends the profile fields alone must not wipe it.
+  if (explicitLevel || body.schoolStage !== undefined) {
+    data.educationLevel = explicitLevel ?? derivedFromStage;
+  }
+  const profileTouched =
+    body.schoolStage !== undefined || body.schoolClass !== undefined ||
+    body.universityYear !== undefined || body.department !== undefined;
+  if (profileTouched) {
+    data.schoolStage = nextStage;
+    data.schoolClass = nextClass;
+    data.universityYear = nextYear;
+    data.department = nextDept;
+  }
+  if (body.subjects !== undefined) data.subjects = nextSubjects;
+  if (body.studyGoal !== undefined) data.studyGoal = nextGoal;
+  if (body.dailyStudyMinutes !== undefined) data.dailyStudyMinutes = nextMinutes;
+  if (body.preferredStudyMethods !== undefined) data.preferredStudyMethods = nextMethods;
+  if (body.targetExamDate !== undefined) data.targetExamDate = nextExamDate || null;
+  if (isStudentProfileComplete(merged) && !user.onboardingCompletedAt) {
+    data.onboardingCompletedAt = new Date();
+  }
 
   const updated = await prisma.user.update({
     where: { id: user.id },
-    data: {
-      educationLevel: derivedLevel,
-      // Only overwrite profile fields that were actually sent — the tutor's
-      // level dropdown PUTs educationLevel alone and must not wipe the
-      // student profile captured at signup.
-      ...(body.schoolStage    !== undefined ? { schoolStage:    body.schoolStage }    : {}),
-      ...(body.schoolClass    !== undefined ? { schoolClass:    body.schoolClass }    : {}),
-      ...(body.universityYear !== undefined ? { universityYear: body.universityYear } : {}),
-      ...(body.department     !== undefined ? { department:     body.department }     : {}),
-    },
+    data,
     select: {
       id: true,
       email: true,
@@ -1517,10 +1617,16 @@ aiRouter.put('/profile', zValidator('json', ProfileBody), async c => {
       schoolClass: true,
       universityYear: true,
       department: true,
+      subjects: true,
+      studyGoal: true,
+      dailyStudyMinutes: true,
+      preferredStudyMethods: true,
+      targetExamDate: true,
+      onboardingCompletedAt: true,
     },
   });
 
-  return c.json({ user: updated });
+  return c.json({ user: updated, needsOnboarding: !isStudentProfileComplete(updated) });
 });
 
 // ── POST /api/ai/mnemonic ─────────────────────────────────────────────────────
@@ -1539,7 +1645,7 @@ aiRouter.post('/mnemonic', requireMax, requireAI, zValidator('json', z.object({
   try { cfg = await loadAIConfig(user.id); }
   catch (e) { return c.json({ error: (e as Error).message }, 400); }
 
-  const studentCtx = studentPromptContext(studentProfileBits(user));
+  const studentCtx = studentContextFor(user);
 
   try {
     const raw = await callProvider({
@@ -1586,7 +1692,7 @@ aiRouter.post('/cloze', requireMax, requireAI, zValidator('json', z.object({
   try { cfg = await loadAIConfig(user.id); }
   catch (e) { return c.json({ error: (e as Error).message }, 400); }
 
-  const studentCtx = studentPromptContext(studentProfileBits(user));
+  const studentCtx = studentContextFor(user);
 
   try {
     const raw = await callProvider({
@@ -1645,7 +1751,7 @@ aiRouter.post('/fix-card', requireMax, requireAI, zValidator('json', FixCardBody
   try { cfg = await loadAIConfig(user.id); }
   catch (e) { return c.json({ error: (e as Error).message }, 400); }
 
-  const studentCtx = studentPromptContext(studentProfileBits(user));
+  const studentCtx = studentContextFor(user);
 
   try {
     const raw = await callProvider({

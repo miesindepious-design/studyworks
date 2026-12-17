@@ -34,6 +34,16 @@ model User {
 
   // AI Tutor: education level for adaptive lesson complexity
   educationLevel String? // "high-school" | "college-freshman" | "college-sophomore" | "college-junior" | "college-senior" | "university" | "graduate" | "phd"
+
+  // Onboarding profile — what the student is studying and how, used to
+  // personalise Mia, cards, plans and quizzes. Learning details only: no
+  // phone, address, school name or age is ever asked for.
+  subjects               String[] @default([]) // subjects / courses currently studied
+  studyGoal              String? // "exams" | "understand" | "catch-up" | "get-ahead" | "assignments"
+  dailyStudyMinutes      Int? // self-reported study time per day
+  preferredStudyMethods String[] @default([]) // "flashcards" | "practice" | "notes" | "tutor" | "quizzes"
+  targetExamDate         String? // optional "YYYY-MM-DD"
+  onboardingCompletedAt  DateTime?
   stripeCustomerId       String? @unique
   stripeSubscriptionId   String? @unique
   stripePriceId          String?

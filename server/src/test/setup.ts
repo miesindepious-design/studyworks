@@ -12,7 +12,7 @@ import { resetRateLimits } from '../lib/rateLimit.js';
 // ── Mutable test state per test file ──────────────────────────────────────────
 declare global {
   // eslint-disable-next-line no-var
-  var __testUser: { id: string; email: string; name: string | null; tier: 'FREE' | 'PRO' } | null;
+  var __testUser: { id: string; email: string; name: string | null; tier: 'FREE' | 'PRO' | 'MAX' } | null;
   // eslint-disable-next-line no-var
   var __testSession: { id: string; userId: string; expiresAt: Date } | null;
 }

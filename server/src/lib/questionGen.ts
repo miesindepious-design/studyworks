@@ -12,7 +12,7 @@
  */
 
 import { SYSTEM_BASE, loadAIConfig, callProvider } from './aiProvider.js';
-import { studentProfileBits, studentPromptContext, studentAudience } from './studentProfile.js';
+import { studentProfileBits, studentAudience, studentContextFor } from './studentProfile.js';
 import { prisma } from './prisma.js';
 
 export interface GeneratedQuestion {
@@ -72,7 +72,7 @@ export async function generateQuestionsFromDocuments(opts: {
   const cfg = await loadAIConfig(opts.userId);
   const profileBits = studentProfileBits(opts.user);
   const audience = profileBits.length > 0 ? studentAudience(profileBits) : 'a general student';
-  const studentCtx = studentPromptContext(profileBits);
+  const studentCtx = studentContextFor(opts.user);
 
   // Keep the request under control — several chapters still fit comfortably.
   const budget = 120_000;

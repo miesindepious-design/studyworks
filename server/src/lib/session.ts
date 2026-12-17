@@ -10,6 +10,7 @@ import type { Context, Next } from 'hono';
 import { auth } from './auth.js';
 import { prisma } from './prisma.js';
 import { computeEffectiveTier, ensureTrial } from './tier.js';
+import { isStudentProfileComplete } from './studentProfile.js';
 
 export type HonoUser = {
   id: string;
@@ -26,6 +27,14 @@ export type HonoUser = {
   schoolClass?: string | null;
   universityYear?: string | null;
   department?: string | null;
+  subjects?: string[];
+  studyGoal?: string | null;
+  dailyStudyMinutes?: number | null;
+  preferredStudyMethods?: string[];
+  targetExamDate?: string | null;
+  onboardingCompletedAt?: Date | null;
+  /** True until the mandatory onboarding profile is complete. */
+  needsOnboarding?: boolean;
 };
 
 declare module 'hono' {
@@ -55,6 +64,12 @@ export async function requireAuth(c: Context, next: Next) {
       schoolClass: true,
       universityYear: true,
       department: true,
+      subjects: true,
+      studyGoal: true,
+      dailyStudyMinutes: true,
+      preferredStudyMethods: true,
+      targetExamDate: true,
+      onboardingCompletedAt: true,
       trialStartsAt: true,
       trialEndsAt: true,
     },
@@ -86,6 +101,13 @@ export async function requireAuth(c: Context, next: Next) {
     schoolClass:    dbUser.schoolClass ?? null,
     universityYear: dbUser.universityYear ?? null,
     department:     dbUser.department ?? null,
+    subjects:               dbUser.subjects ?? [],
+    studyGoal:              dbUser.studyGoal ?? null,
+    dailyStudyMinutes:      dbUser.dailyStudyMinutes ?? null,
+    preferredStudyMethods:  dbUser.preferredStudyMethods ?? [],
+    targetExamDate:         dbUser.targetExamDate ?? null,
+    onboardingCompletedAt:  dbUser.onboardingCompletedAt ?? null,
+    needsOnboarding: !isStudentProfileComplete(dbUser),
   });
   c.set('session', session.session as any);
 

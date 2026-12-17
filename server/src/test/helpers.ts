@@ -53,6 +53,12 @@ export async function buildTestApp() {
       schoolClass?:    string | null;
       universityYear?: string | null;
       department?:     string | null;
+      subjects?:               string[];
+      studyGoal?:              string | null;
+      dailyStudyMinutes?:      number | null;
+      preferredStudyMethods?:  string[];
+      targetExamDate?:         string | null;
+      onboardingCompletedAt?:  Date | null;
     };
   }) => {
     globalThis.__testUser = user;
@@ -83,6 +89,12 @@ export async function buildTestApp() {
       schoolClass:    user.profile?.schoolClass    ?? null,
       universityYear: user.profile?.universityYear ?? null,
       department:     user.profile?.department     ?? null,
+      subjects:               user.profile?.subjects ?? [],
+      studyGoal:              user.profile?.studyGoal ?? null,
+      dailyStudyMinutes:      user.profile?.dailyStudyMinutes ?? null,
+      preferredStudyMethods:  user.profile?.preferredStudyMethods ?? [],
+      targetExamDate:         user.profile?.targetExamDate ?? null,
+      onboardingCompletedAt:  user.profile?.onboardingCompletedAt ?? null,
       trialStartsAt,
       trialEndsAt,
     } as any);

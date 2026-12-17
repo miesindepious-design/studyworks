@@ -20,6 +20,7 @@ import { prisma } from '../lib/prisma.js';
 import { computeEffectiveTier } from '../lib/tier.js';
 import { limitsFor } from '../lib/plans.js';
 import { collabManager } from '../lib/collabManager.js';
+import { isStudentProfileComplete } from '../lib/studentProfile.js';
 
 export const syncRouter = new Hono();
 syncRouter.use('/*', requireAuth);
@@ -64,7 +65,12 @@ syncRouter.get('/', async c => {
   // Pro features without a second round-trip.
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { tier: true, trialStartsAt: true, trialEndsAt: true, schoolStage: true, schoolClass: true, universityYear: true, department: true },
+    select: {
+      tier: true, trialStartsAt: true, trialEndsAt: true,
+      schoolStage: true, schoolClass: true, universityYear: true, department: true,
+      subjects: true, studyGoal: true, dailyStudyMinutes: true,
+      preferredStudyMethods: true, targetExamDate: true,
+    },
   });
   const effective = computeEffectiveTier({
     tier: dbUser?.tier ?? 'FREE',
@@ -82,7 +88,22 @@ syncRouter.get('/', async c => {
       schoolClass:    dbUser?.schoolClass ?? null,
       universityYear: dbUser?.universityYear ?? null,
       department:     dbUser?.department ?? null,
+      subjects:               dbUser?.subjects ?? [],
+      studyGoal:              dbUser?.studyGoal ?? null,
+      dailyStudyMinutes:      dbUser?.dailyStudyMinutes ?? null,
+      preferredStudyMethods:  dbUser?.preferredStudyMethods ?? [],
+      targetExamDate:         dbUser?.targetExamDate ?? null,
     },
+    needsOnboarding: !isStudentProfileComplete({
+      schoolStage: dbUser?.schoolStage ?? null,
+      schoolClass: dbUser?.schoolClass ?? null,
+      universityYear: dbUser?.universityYear ?? null,
+      department: dbUser?.department ?? null,
+      subjects: dbUser?.subjects ?? [],
+      studyGoal: dbUser?.studyGoal ?? null,
+      dailyStudyMinutes: dbUser?.dailyStudyMinutes ?? null,
+      preferredStudyMethods: dbUser?.preferredStudyMethods ?? [],
+    }),
     notes,
     contacts,
     flashcards,
