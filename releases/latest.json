@@ -1,11 +1,11 @@
 {
-  "version": "0.2.46",
-  "notes": "New accounts now answer a short, mandatory setup before the app opens: level and class (or university year and department), subjects, study goal, daily study time, preferred study methods and an optional exam date. Mia and the study plan use these to personalise lessons, examples and pacing. Only learning details are collected — never a phone number, home address, school name or age — and everything can be edited in Settings. The profile is also what makes Google sign-ins start with the same personalisation as password sign-ups.",
-  "pub_date": "2026-12-17T12:22:46.774Z",
+  "version": "0.2.47",
+  "notes": "The update notice is now a small card in the bottom-right corner instead of a wide banner across the window. It shows the version and a short note, with Install now and Later; choosing Later hides that release until the next one. Installing shows a slim progress bar. Pro is now 1,500 naira a month for students (2,500 regular) and Max is 2,500 (4,000 regular), with yearly prices at ten months.",
+  "pub_date": "2026-12-17T13:21:50.323Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzJ5UFdVYk9FKzh5em1hYXdvNC9JMnkwbHR1cDNuZW9NZ3M3SFYwczdBU2JIRWtaNW5iTm5DZnY3VnZiWTlrTE1RNHQxOWVTNUthWWd1dU1SbEdFT3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEwMTU5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NgpjckIrOCthV3N1Tk1rRFhmU1dwdXY0RnRRWlRPNi94VGk1SHlWVnAzYnZsNHliZUxMWGk2OEtwRXJ6eC9ncDRVSG15UUlSWVU5RWNubjJIQnpvbkdEQT09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.46/StudyWorks_0.2.46_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzBVYWY5TFFJN0xLSkgyMXZtcStsWDFSMm15dE9TTXFQaS94MXp5S0ZwNjBPdS9MQnU1dVJsNUJ6dFpGY0dQSWI4b1NhYzhHK2o0TnlLdUFmTGxjcXdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEzNzAzCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NwpCQi9SUjBpUHNmOVA0eU9haE1lTThqMUl1SFcxMTBtUVdlcmJMczJNSWVxVHVFY2VuODRvTE83UUJIMHFFK3FVc3dodzNRVWNVNUJEczVyMWdpVGpDQT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.47/StudyWorks_0.2.47_x64-setup.exe"
     }
   }
 }
