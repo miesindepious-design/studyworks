@@ -12,7 +12,7 @@ import FocusDial from './FocusDial';
 import TimerSettingsPanel from './TimerSettingsPanel';
 import ShortcutEditor from './ShortcutEditor';
 import { useTimerSettings } from '../hooks/useTimerSettings';
-import { useStudyGoals } from '../hooks/useStudyGoals';
+import { useStudyGoals, applyDailyStudyMinutes } from '../hooks/useStudyGoals';
 import { useDeckSettings } from '../hooks/useDeckSettings';
 import { MAX_LIMIT } from '../utils/deckSettings';
 import {
@@ -20,10 +20,17 @@ import {
   SCHOOL_STAGES,
   UNIVERSITY_DEPARTMENTS,
   UNIVERSITY_YEARS,
+  STUDY_GOALS,
+  STUDY_METHODS,
+  STUDY_TIME_OPTIONS,
+  PROFILE_LIMITS,
   classesForStage,
   describeProfile,
+  formatStudyTime,
   levelForStage,
   type SchoolStage,
+  type StudyGoal,
+  type StudyMethod,
 } from '../config/studentProfile';
 import { buildExportPayload, downloadJSON, openPrintableExport } from '../utils/dataExport';
 import AnkiPanel from './AnkiPanel';
@@ -65,6 +72,13 @@ interface ProfileState {
   department: string;
   departmentCustom: string;
   educationLevel: string;
+  // Onboarding answers — learning details only, editable here at any time.
+  subjects: string[];
+  subjectDraft: string;
+  studyGoal: StudyGoal | '';
+  dailyStudyMinutes: number | null;
+  preferredStudyMethods: StudyMethod[];
+  targetExamDate: string;
 }
 
 const EMPTY_PROFILE: ProfileState = {
@@ -74,6 +88,12 @@ const EMPTY_PROFILE: ProfileState = {
   department: '',
   departmentCustom: '',
   educationLevel: '',
+  subjects: [],
+  subjectDraft: '',
+  studyGoal: '',
+  dailyStudyMinutes: null,
+  preferredStudyMethods: [],
+  targetExamDate: '',
 };
 
 export default function SettingsView({
@@ -172,6 +192,12 @@ export default function SettingsView({
         department: u.department ? (known ? u.department : 'Other') : '',
         departmentCustom: u.department && !known ? u.department : '',
         educationLevel: u.educationLevel ?? (u.schoolStage ? levelForStage(u.schoolStage as SchoolStage) : ''),
+        subjects: Array.isArray(u.subjects) ? u.subjects : [],
+        subjectDraft: '',
+        studyGoal: (u.studyGoal ?? '') as StudyGoal | '',
+        dailyStudyMinutes: typeof u.dailyStudyMinutes === 'number' ? u.dailyStudyMinutes : null,
+        preferredStudyMethods: Array.isArray(u.preferredStudyMethods) ? (u.preferredStudyMethods as StudyMethod[]) : [],
+        targetExamDate: u.targetExamDate ?? '',
       });
     }).catch(() => {});
   }, []);
@@ -212,13 +238,42 @@ export default function SettingsView({
             : null,
         universityYear: profile.schoolStage === 'university' ? (profile.universityYear || null) : null,
         department: profile.schoolStage === 'university' ? (department || null) : null,
+        subjects: profile.subjects,
+        studyGoal: profile.studyGoal || null,
+        dailyStudyMinutes: profile.dailyStudyMinutes,
+        preferredStudyMethods: profile.preferredStudyMethods,
+        targetExamDate: profile.targetExamDate || null,
       });
+      if (profile.dailyStudyMinutes) applyDailyStudyMinutes(profile.dailyStudyMinutes);
       onAddToast('Student profile saved — your AI now teaches at your level.', 'success');
     } catch (err: any) {
       onAddToast(err.message || 'Failed to save profile', 'error');
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  const addProfileSubject = (raw: string) => {
+    const value = raw.trim().replace(/\s+/g, ' ').slice(0, PROFILE_LIMITS.maxSubjectLength);
+    if (!value) return;
+    setProfile(p => {
+      if (p.subjects.length >= PROFILE_LIMITS.maxSubjects) return { ...p, subjectDraft: '' };
+      if (p.subjects.some(s => s.toLowerCase() === value.toLowerCase())) return { ...p, subjectDraft: '' };
+      return { ...p, subjects: [...p.subjects, value], subjectDraft: '' };
+    });
+  };
+
+  const removeProfileSubject = (value: string) => {
+    setProfile(p => ({ ...p, subjects: p.subjects.filter(s => s !== value) }));
+  };
+
+  const toggleProfileMethod = (value: StudyMethod) => {
+    setProfile(p => ({
+      ...p,
+      preferredStudyMethods: p.preferredStudyMethods.includes(value)
+        ? p.preferredStudyMethods.filter(m => m !== value)
+        : [...p.preferredStudyMethods, value],
+    }));
   };
 
   // ── Data management helpers ───────────────────────────────────────────────
@@ -615,7 +670,114 @@ export default function SettingsView({
                       {EDUCATION_LEVELS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
                     </select>
                   </div>
+
+                  {/* Onboarding answers — editable here at any time. */}
+                  <div className="sw-field" style={{ gridColumn: '1 / -1' }}>
+                    <label className="form-label" htmlFor="sw-profile-subject">Subjects you are studying</label>
+                    <div className="setup-subject-add">
+                      <input
+                        id="sw-profile-subject"
+                        className="input"
+                        type="text"
+                        value={profile.subjectDraft}
+                        onChange={e => setProfile(p => ({ ...p, subjectDraft: e.target.value }))}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') { e.preventDefault(); addProfileSubject(profile.subjectDraft); }
+                        }}
+                        placeholder="Add a subject and press Enter"
+                        maxLength={PROFILE_LIMITS.maxSubjectLength}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => addProfileSubject(profile.subjectDraft)}
+                        disabled={!profile.subjectDraft.trim() || profile.subjects.length >= PROFILE_LIMITS.maxSubjects}
+                      >Add</button>
+                    </div>
+                    {profile.subjects.length > 0 && (
+                      <div className="setup-chip-wrap" style={{ marginTop: '0.5rem' }}>
+                        {profile.subjects.map(sub => (
+                          <span key={sub} className="setup-selected-chip">
+                            {sub}
+                            <button
+                              type="button"
+                              aria-label={`Remove ${sub}`}
+                              onClick={() => removeProfileSubject(sub)}
+                            >×</button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="sw-field">
+                    <label className="form-label" htmlFor="sw-profile-goal">Study goal</label>
+                    <select
+                      id="sw-profile-goal"
+                      className="select"
+                      value={profile.studyGoal}
+                      onChange={e => setProfile(p => ({ ...p, studyGoal: e.target.value as StudyGoal | '' }))}
+                    >
+                      <option value="">Select a goal…</option>
+                      {STUDY_GOALS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+                    </select>
+                  </div>
+
+                  <div className="sw-field">
+                    <label className="form-label" htmlFor="sw-profile-time">Daily study time</label>
+                    <select
+                      id="sw-profile-time"
+                      className="select"
+                      value={profile.dailyStudyMinutes ?? ''}
+                      onChange={e => setProfile(p => ({ ...p, dailyStudyMinutes: e.target.value ? Number(e.target.value) : null }))}
+                    >
+                      <option value="">Select time…</option>
+                      {STUDY_TIME_OPTIONS.map(m => (
+                        <option key={m} value={m}>{formatStudyTime(m)} a day</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="sw-field" style={{ gridColumn: '1 / -1' }}>
+                    <span className="form-label">How you like to study</span>
+                    <div className="setup-chip-wrap">
+                      {STUDY_METHODS.map(m => {
+                        const picked = profile.preferredStudyMethods.includes(m.value);
+                        return (
+                          <button
+                            key={m.value}
+                            type="button"
+                            className={`setup-pick-chip${picked ? ' active' : ''}`}
+                            onClick={() => toggleProfileMethod(m.value)}
+                            aria-pressed={picked}
+                          >{m.label}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="sw-field">
+                    <label className="form-label" htmlFor="sw-profile-exam">
+                      Next exam or deadline <span className="text-muted">(optional)</span>
+                    </label>
+                    <input
+                      id="sw-profile-exam"
+                      className="input"
+                      type="date"
+                      value={profile.targetExamDate}
+                      onChange={e => setProfile(p => ({ ...p, targetExamDate: e.target.value }))}
+                    />
+                  </div>
                 </div>
+
+                <p className="card-note" style={{ display: 'flex', gap: '0.4rem', alignItems: 'flex-start', marginTop: '0.75rem' }}>
+                  <IconLock size={13} />
+                  <span>
+                    Only learning details are stored here — no phone number, home address, school name or age.
+                    They are used to personalise Mia and your study plan, never sold or shared, and you can
+                    change or remove them at any time.
+                  </span>
+                </p>
 
                 <div className="sw-card-foot">
                   <button

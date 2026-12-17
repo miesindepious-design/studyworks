@@ -31,6 +31,7 @@ import TutorView from './components/TutorView';
 import MultiplayerQuiz from './components/MultiplayerQuiz';
 import LobbyView from './components/LobbyView';
 import AuthPage from './components/AuthPage';
+import ProfileSetup from './components/ProfileSetup';
 import DesktopAuthView from './components/DesktopAuthView';
 import { startDesktopAuth, completeDesktopSignIn } from './lib/desktopAuth';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -54,8 +55,8 @@ import { getAccent, accentCssVars, accentGlow } from './config/accents';
 import Achievements from './components/Achievements';
 import AdminDashboard from './components/AdminDashboard';
 import { NAV_ITEMS, PAGE_TITLES, type View } from './config/nav';
-import { fetchStudentProfile } from './api/ai';
-import { describeProfile, describeTeachingLevel } from './config/studentProfile';
+import { fetchStudentProfile, type StudentProfileResponse } from './api/ai';
+import { describeProfile, describeTeachingLevel, type StudentProfileAnswers } from './config/studentProfile';
 import { IconBell, IconCloud, IconComponent, IconDownload, IconKeyboard, IconLogout, IconMonitor, IconMoon, IconNotes, IconSpinner, IconSun, IconTarget, IconUpload } from './components/icons';
 import { ProgressionProvider } from './game/ProgressionContext';
 import LevelBadge from './components/LevelBadge';
@@ -584,32 +585,74 @@ export default function App() {
    */
   const [studentLevel, setStudentLevel] = useState<string | null>(null);
   const [teachingLevel, setTeachingLevel] = useState<string>('');
+  /**
+   * Mandatory onboarding: until the profile questions are answered the app
+   * does not open. A network failure never locks anyone out — the check
+   * fails open, and the profile can still be completed from Settings.
+   */
+  const [profileStatus, setProfileStatus] = useState<'idle' | 'loading' | 'needed' | 'ready'>('idle');
+  const [profileInitial, setProfileInitial] = useState<Partial<StudentProfileAnswers> | undefined>(undefined);
+
+  const applyProfileSummary = useCallback((u: {
+    schoolStage?: string | null;
+    schoolClass?: string | null;
+    universityYear?: string | null;
+    department?: string | null;
+    educationLevel?: string | null;
+  }) => {
+    const summary = describeProfile({
+      schoolStage: u.schoolStage ?? null,
+      schoolClass: u.schoolClass ?? null,
+      universityYear: u.universityYear ?? null,
+      department: u.department ?? null,
+    });
+    setProfileSummary(summary === 'Not set yet' ? '' : summary);
+    setStudentLevel(u.educationLevel ?? null);
+    setTeachingLevel(describeTeachingLevel({
+      schoolStage: u.schoolStage ?? null,
+      schoolClass: u.schoolClass ?? null,
+      universityYear: u.universityYear ?? null,
+      department: u.department ?? null,
+      educationLevel: u.educationLevel ?? null,
+    }));
+  }, []);
+
   useEffect(() => {
-    if (session.status !== 'authenticated') return;
+    if (session.status !== 'authenticated') {
+      setProfileStatus('idle');
+      setProfileInitial(undefined);
+      return;
+    }
     let alive = true;
+    setProfileStatus('loading');
     fetchStudentProfile()
       .then(res => {
-        if (!alive || !res) return;
+        if (!alive) return;
+        if (!res) { setProfileStatus('ready'); return; }
         const u = res.user;
-        const summary = describeProfile({
-          schoolStage: u.schoolStage ?? null,
-          schoolClass: u.schoolClass ?? null,
-          universityYear: u.universityYear ?? null,
-          department: u.department ?? null,
+        applyProfileSummary(u);
+        setProfileInitial({
+          schoolStage: (u.schoolStage ?? '') as StudentProfileAnswers['schoolStage'],
+          schoolClass: u.schoolClass ?? '',
+          universityYear: u.universityYear ?? '',
+          department: u.department ?? '',
+          subjects: u.subjects ?? [],
+          studyGoal: (u.studyGoal ?? '') as StudentProfileAnswers['studyGoal'],
+          dailyStudyMinutes: u.dailyStudyMinutes ?? null,
+          preferredStudyMethods: (u.preferredStudyMethods ?? []) as StudentProfileAnswers['preferredStudyMethods'],
+          targetExamDate: u.targetExamDate ?? '',
         });
-        setProfileSummary(summary === 'Not set yet' ? '' : summary);
-        setStudentLevel(u.educationLevel ?? null);
-        setTeachingLevel(describeTeachingLevel({
-          schoolStage: u.schoolStage ?? null,
-          schoolClass: u.schoolClass ?? null,
-          universityYear: u.universityYear ?? null,
-          department: u.department ?? null,
-          educationLevel: u.educationLevel ?? null,
-        }));
+        setProfileStatus(res.needsOnboarding ? 'needed' : 'ready');
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setProfileStatus('ready'); });
     return () => { alive = false; };
-  }, [session.status]);
+  }, [session.status, applyProfileSummary]);
+
+  const handleProfileComplete = useCallback((u: StudentProfileResponse['user']) => {
+    applyProfileSummary(u);
+    setProfileStatus('ready');
+    setProfileInitial(undefined);
+  }, [applyProfileSummary]);
 
   const handleGenerateInsights = useCallback(async () => {
     if (!tierAtLeast(tier, 'max')) { addToast('Weekly insights are a Max feature!', 'info'); setCurrentView('pricing'); return; }
@@ -1056,6 +1099,22 @@ export default function App() {
 
   if (session.status === 'unauthenticated') {
     return <AuthPage onAuth={user => { session.setUser(user); }} desktopAuthError={desktopAuthError} resetToken={passwordResetToken} />;
+  }
+
+  // Mandatory first-run questions. Nothing else in the app renders until the
+  // student has answered them — password and Google accounts alike.
+  if (profileStatus === 'needed') {
+    return (
+      <ProfileSetup
+        userName={session.user?.name?.trim() || session.user?.email}
+        initial={profileInitial}
+        onComplete={handleProfileComplete}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+  if (profileStatus !== 'ready') {
+    return <OpeningSequence reducedMotion={prefersReducedMotion} productName={productProfile.name} />;
   }
 
   // ── Render ────────────────────────────────────────────────────────────────

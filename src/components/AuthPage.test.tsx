@@ -137,10 +137,6 @@ describe('signing up', () => {
     setValue(passwords[1] as HTMLInputElement, 'Studyworks123');
     await flush();
 
-    // The level of study — not strictly required, but a real student
-    // always picks one.
-    await click(container, 'primary');
-
     await click(container, 'Create Account');
 
     expect(authMock.signUp).toHaveBeenCalledTimes(1);

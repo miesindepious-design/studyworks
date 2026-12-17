@@ -7,14 +7,6 @@ import { useState, useEffect } from 'react';
 import { signIn, signUp, forgotPassword, resetPassword, signInWithGoogle } from '../api/auth';
 import { requestWelcomeTour } from '../lib/welcomeTour';
 import type { AuthUser } from '../api/auth';
-import { saveStudentProfile } from '../api/ai';
-import {
-  PRIMARY_CLASSES,
-  SECONDARY_CLASSES,
-  UNIVERSITY_YEARS,
-  UNIVERSITY_DEPARTMENTS,
-  type SchoolStage,
-} from '../config/studentProfile';
 
 import { IconBulb, IconCap, IconCheck, IconClose, IconEye, IconEyeOff, IconGift, IconLink, IconLock, IconNotes, IconVideo } from '../components/icons';
 type AuthMode = 'signin' | 'signup' | 'forgot' | 'reset';
@@ -51,12 +43,6 @@ export default function AuthPage({ onAuth, desktopAuthError, resetToken }: AuthP
   const [email, setEmail] = useState('');
   const [pass,  setPass]  = useState('');
   const [confirmPass, setConfirmPass] = useState('');
-  // Student credentials — collected at signup, drive the AI tutor's level.
-  const [schoolStage, setSchoolStage] = useState<SchoolStage | ''>('');
-  const [schoolClass, setSchoolClass] = useState('');
-  const [universityYear, setUniversityYear] = useState('');
-  const [department, setDepartment] = useState('');
-  const [departmentOther, setDepartmentOther] = useState('');
   const [rememberMe, setRememberMe] = useState(() => {
     try { return localStorage.getItem('studyworks:rememberMe') === '1'; } catch { return false; }
   });
@@ -162,34 +148,9 @@ export default function AuthPage({ onAuth, desktopAuthError, resetToken }: AuthP
           setError(`Password is too ${strength.label.toLowerCase()}. Use at least 8 characters with a mix of uppercase, lowercase, and numbers.`);
           setLoading(false); return;
         }
-        if (schoolStage === 'university') {
-          if (!universityYear) {
-            setError('Please select your university year so the AI can teach at your level.');
-            setLoading(false); return;
-          }
-          if (!department || (department === 'Other' && !departmentOther.trim())) {
-            setError('Please select your department (or choose "Other" and type it) so the AI can personalise your study materials.');
-            setLoading(false); return;
-          }
-        }
         const session = await signUp(email, pass, name);
-        // Persist the student credentials (best-effort — the account exists
-        // either way, and the AI Tutor lets them change the level later).
-        if (schoolStage) {
-          const finalDepartment = schoolStage === 'university'
-            ? (department === 'Other' ? departmentOther.trim() : department) || null
-            : null;
-          try {
-            await saveStudentProfile({
-              schoolStage,
-              schoolClass: schoolStage === 'university' ? null : schoolClass || null,
-              universityYear: schoolStage === 'university' ? (universityYear || null) : null,
-              department: finalDepartment,
-            });
-          } catch (profileErr) {
-            console.warn('[Auth] Student profile save failed (non-blocking):', profileErr);
-          }
-        }
+        // The profile questions are asked once, right after sign-in, on the
+        // mandatory setup screen — for password and Google accounts alike.
         // A new account is shown the welcome tour — the request is written
         // here and picked up by the app when it mounts, so the tour still
         // appears if the app is closed and reopened straight after signing up.
@@ -365,98 +326,6 @@ export default function AuthPage({ onAuth, desktopAuthError, resetToken }: AuthP
                   autoComplete="name"
                 />
               </div>
-            )}
-
-            {/* Student credentials — signup only. The AI Tutor uses these to
-                pitch every lesson at the student's exact class/year. */}
-            {isSignup && (
-              <>
-                <div className="form-group">
-                  <label className="form-label">Level of study</label>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    {(['primary', 'secondary', 'university'] as SchoolStage[]).map(stage => (
-                      <button
-                        key={stage}
-                        type="button"
-                        onClick={() => { setSchoolStage(stage); setSchoolClass(''); setUniversityYear(''); setDepartment(''); setDepartmentOther(''); }}
-                        className="btn btn-sm"
-                        style={{
-                          flex: 1,
-                          background: schoolStage === stage ? 'var(--accent)' : 'var(--surface-2)',
-                          color: schoolStage === stage ? 'var(--accent-ink)' : 'var(--text-2)',
-                          border: `1px solid ${schoolStage === stage ? 'var(--accent)' : 'var(--border)'}`,
-                          fontWeight: 600,
-                          textTransform: 'capitalize',
-                        }}
-                      >
-                        {stage}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {(schoolStage === 'primary' || schoolStage === 'secondary') && (
-                  <div className="form-group">
-                    <label className="form-label">Which class are you in?</label>
-                    <select
-                      className="select"
-                      value={schoolClass}
-                      onChange={e => setSchoolClass(e.target.value)}
-                    >
-                      <option value="">Select your class…</option>
-                      {(schoolStage === 'primary' ? PRIMARY_CLASSES : SECONDARY_CLASSES).map(cls => (
-                        <option key={cls} value={cls}>{cls}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                {schoolStage === 'university' && (
-                  <>
-                    <div className="form-group">
-                      <label className="form-label">Which year?</label>
-                      <select
-                        className="select"
-                        value={universityYear}
-                        onChange={e => setUniversityYear(e.target.value)}
-                      >
-                        <option value="">Select your year…</option>
-                        {UNIVERSITY_YEARS.map(y => (
-                          <option key={y} value={y}>{y}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group">
-                      <label className="form-label">Your department</label>
-                      <select
-                        className="select"
-                        value={department}
-                        onChange={e => { setDepartment(e.target.value); if (e.target.value !== 'Other') setDepartmentOther(''); }}
-                      >
-                        <option value="">Select your department…</option>
-                        {UNIVERSITY_DEPARTMENTS.map(d => (
-                          <option key={d} value={d}>{d}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {department === 'Other' && (
-                      <div className="form-group">
-                        <label className="form-label">Type your department</label>
-                        <input
-                          className="input"
-                          type="text"
-                          value={departmentOther}
-                          onChange={e => setDepartmentOther(e.target.value)}
-                          placeholder="e.g. Agricultural Engineering"
-                          maxLength={80}
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
             )}
 
             {/* Email — a reset link proves who the student is already. */}

@@ -361,6 +361,15 @@ export interface StudentProfile {
   schoolClass:    string | null;
   universityYear: string | null;
   department?:    string | null;
+  educationLevel?: string | null;
+  /** Onboarding answers — learning details only. */
+  subjects?: string[];
+  studyGoal?: string | null;
+  dailyStudyMinutes?: number | null;
+  preferredStudyMethods?: string[];
+  targetExamDate?: string | null;
+  /** True when the payload is the mandatory onboarding submission. */
+  onboarding?: boolean;
 }
 
 export interface StudentProfileResponse {
@@ -372,7 +381,14 @@ export interface StudentProfileResponse {
     schoolClass:    string | null;
     universityYear: string | null;
     department:     string | null;
+    subjects?:               string[];
+    studyGoal?:              string | null;
+    dailyStudyMinutes?:      number | null;
+    preferredStudyMethods?:  string[];
+    targetExamDate?:         string | null;
+    onboardingCompletedAt?:  string | null;
   };
+  needsOnboarding?: boolean;
 }
 
 /**
@@ -389,9 +405,10 @@ export async function fetchStudentProfile(): Promise<StudentProfileResponse | nu
 }
 
 /**
- * Persist the student credentials captured at signup (exact class in
- * primary/secondary school, exact year + department at university). The AI
- * tutor reads these server-side to tailor lessons to the student's exact level.
+ * Persist the student credentials captured during onboarding (exact class in
+ * primary/secondary school, exact year + department at university, subjects,
+ * goal and study habits). The AI tutor reads these server-side to tailor
+ * lessons to the student's exact level.
  */
 export async function saveStudentProfile(profile: StudentProfile) {
   return apiPut<StudentProfileResponse>('/api/ai/profile', profile);

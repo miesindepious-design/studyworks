@@ -103,3 +103,88 @@ export function describeTeachingLevel(p: {
   if (base.toLowerCase().includes(level.toLowerCase())) return base;
   return `${base} · ${level}`;
 }
+
+// ── Onboarding answers ───────────────────────────────────────────────────────
+// Everything the mandatory onboarding flow asks for. These are learning
+// details only — never a phone number, home address, school name or age.
+
+export type StudyGoal = 'exams' | 'understand' | 'catch-up' | 'get-ahead' | 'assignments';
+
+export const STUDY_GOALS: { value: StudyGoal; label: string; hint: string }[] = [
+  { value: 'exams',       label: 'Ace my exams',        hint: 'Prepare for tests and final exams' },
+  { value: 'understand',  label: 'Understand deeply',   hint: 'Really grasp the material, not just memorise it' },
+  { value: 'catch-up',    label: 'Catch up',            hint: 'Cover ground I missed or fell behind on' },
+  { value: 'get-ahead',   label: 'Get ahead',           hint: 'Study ahead of the class' },
+  { value: 'assignments', label: 'Keep up with work',   hint: 'Stay on top of assignments and homework' },
+];
+
+export type StudyMethod = 'flashcards' | 'practice' | 'notes' | 'tutor' | 'quizzes';
+
+export const STUDY_METHODS: { value: StudyMethod; label: string; hint: string }[] = [
+  { value: 'flashcards', label: 'Flashcards',       hint: 'Quick recall with cards' },
+  { value: 'practice',   label: 'Practice questions', hint: 'Learn by answering questions' },
+  { value: 'notes',      label: 'Short notes',      hint: 'Read and write summaries' },
+  { value: 'tutor',      label: 'Tutor explanations', hint: 'Talk it through with Mia' },
+  { value: 'quizzes',    label: 'Quizzes & games',  hint: 'Compete and test yourself' },
+];
+
+/** Minutes a day the onboarding flow offers. Kept in step with the Settings slider. */
+export const STUDY_TIME_OPTIONS = [15, 30, 45, 60, 90, 120];
+
+export const PROFILE_LIMITS = {
+  maxSubjects: 8,
+  maxSubjectLength: 40,
+};
+
+/** Subject chips suggested at each stage — students can always type their own. */
+export const SUBJECT_SUGGESTIONS: Record<SchoolStage, string[]> = {
+  primary: [
+    'Mathematics', 'English', 'Basic Science', 'Social Studies',
+    'Civic Education', 'Computer Studies', 'Creative Arts',
+  ],
+  secondary: [
+    'Mathematics', 'English', 'Physics', 'Chemistry', 'Biology',
+    'Economics', 'Government', 'Literature', 'Geography', 'History',
+    'Agricultural Science', 'Computer Studies', 'Civic Education',
+  ],
+  university: [
+    'Mathematics', 'Statistics', 'Physics', 'Chemistry', 'Biology',
+    'Computer Science', 'Economics', 'Accounting', 'Law', 'Medicine',
+    'Engineering', 'Psychology', 'Mass Communication',
+  ],
+};
+
+export function formatStudyTime(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = minutes / 60;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hr${hours === 1 ? '' : 's'}`;
+}
+
+export interface StudentProfileAnswers {
+  schoolStage?: SchoolStage | '' | null;
+  schoolClass?: string | null;
+  universityYear?: string | null;
+  department?: string | null;
+  subjects?: string[] | null;
+  studyGoal?: StudyGoal | '' | null;
+  dailyStudyMinutes?: number | null;
+  preferredStudyMethods?: StudyMethod[] | null;
+  targetExamDate?: string | null;
+}
+
+/** Mirrors the server's isStudentProfileComplete — same rules, same gate. */
+export function isProfileComplete(p: StudentProfileAnswers): boolean {
+  if (!p.schoolStage) return false;
+  if (p.schoolStage === 'primary' || p.schoolStage === 'secondary') {
+    if (!p.schoolClass) return false;
+  } else if (p.schoolStage === 'university') {
+    if (!p.universityYear || !p.department) return false;
+  } else {
+    return false;
+  }
+  if (!p.subjects || p.subjects.length === 0) return false;
+  if (!p.studyGoal) return false;
+  if (typeof p.dailyStudyMinutes !== 'number' || p.dailyStudyMinutes < 5) return false;
+  if (!p.preferredStudyMethods || p.preferredStudyMethods.length === 0) return false;
+  return true;
+}

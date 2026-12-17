@@ -92,3 +92,15 @@ export function useStudyGoals() {
 
   return { goals, updateGoal, setGoals, resetGoals };
 }
+
+/**
+ * Seed the local daily goal from onboarding without a hook.
+ *
+ * The onboarding answer is stored on the account (for Mia and the plan);
+ * this keeps the Dashboard and Settings slider on the same number straight
+ * after setup, even before anything else is opened.
+ */
+export function applyDailyStudyMinutes(minutes: number): void {
+  if (!Number.isFinite(minutes) || minutes < 5) return;
+  write({ ...getSnapshot(), dailyStudyMinutes: minutes });
+}
