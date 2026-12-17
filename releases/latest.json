@@ -1,11 +1,11 @@
 {
-  "version": "0.2.45",
-  "notes": "Study Room and Quiz Battle are now open to everyone. Free can open 3 Study Rooms a day and Pro 20, with Max unlimited; joining a friend's room is always free. Quiz Battle rooms, rematches and lobbies are free on every plan, and only Duels stay on Max. The most advanced AI tools moved to Max: Smart Q&A, semantic search and related notes, weekly insights, custom AI prompts and the AI leech fixer. The pricing page shows the new plans.",
-  "pub_date": "2026-12-15T16:38:29.315Z",
+  "version": "0.2.46",
+  "notes": "New accounts now answer a short, mandatory setup before the app opens: level and class (or university year and department), subjects, study goal, daily study time, preferred study methods and an optional exam date. Mia and the study plan use these to personalise lessons, examples and pacing. Only learning details are collected — never a phone number, home address, school name or age — and everything can be edited in Settings. The profile is also what makes Google sign-ins start with the same personalisation as password sign-ups.",
+  "pub_date": "2026-12-17T12:22:46.774Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzdmMUsveWdrNElRY2tMYXMyVkF6bW4vRVdDZm5lTitpamFOaVExbkFqR2liZHRLZkM2bmw2eWRSclJqbkNUK3lqaGRMV3h2T3VwTFAreE1rRU1FbFEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzUyNzAyCWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NQpjV08xOUthdWE5eVZ6ZjR2WTZuK0RocmJLVmUyTXZYUFRQeTAyV0hQaDlXejE3cUdqVEwwUVp4ZzdFMFY4eGxWNUk0R0s5QVlkYStOT0NLY2paU0RCdz09Cg==",
-      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.45/StudyWorks_0.2.45_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRdTU5SG1nUTkrLzJ5UFdVYk9FKzh5em1hYXdvNC9JMnkwbHR1cDNuZW9NZ3M3SFYwczdBU2JIRWtaNW5iTm5DZnY3VnZiWTlrTE1RNHQxOWVTNUthWWd1dU1SbEdFT3djPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3NTEwMTU5CWZpbGU6U3R1ZHlXb3Jrc18wLjIuNDZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuMi40NgpjckIrOCthV3N1Tk1rRFhmU1dwdXY0RnRRWlRPNi94VGk1SHlWVnAzYnZsNHliZUxMWGk2OEtwRXJ6eC9ncDRVSG15UUlSWVU5RWNubjJIQnpvbkdEQT09Cg==",
+      "url": "https://github.com/miesindepious-design/studyworks/releases/download/v0.2.46/StudyWorks_0.2.46_x64-setup.exe"
     }
   }
 }
